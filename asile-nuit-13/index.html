@@ -2,22 +2,23 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>ASILE — Nuit 13</title>
 <style>
   :root{ --accent:#a41f1f; }
-  *{ margin:0; padding:0; box-sizing:border-box; }
-  html,body{ width:100%; height:100%; overflow:hidden; background:#000; font-family:'Courier New',monospace; color:#cfcfcf; }
-  canvas{ display:block; }
+  *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ width:100%; height:100%; overflow:hidden; background:#000; font-family:'Courier New',monospace; color:#cfcfcf; touch-action:none; }
+  canvas{ display:block; touch-action:none; }
   #hud{ position:fixed; inset:0; pointer-events:none; z-index:5; }
-  .bar{ position:absolute; left:24px; bottom:24px; width:220px; }
+  .bar{ position:absolute; left:24px; bottom:24px; width:200px; }
   .bar label{ font-size:12px; letter-spacing:2px; color:#9a9a9a; }
   .bar .track{ height:8px; background:#1a1a1a; border:1px solid #333; margin-top:4px; }
   .bar .fill{ height:100%; width:100%; background:#7fae4c; transition:width .2s linear; }
   #battery-fill{ background:#c9a83c; }
   #fuses{ position:absolute; left:24px; top:20px; font-size:14px; letter-spacing:3px; color:#bdbdbd; text-shadow:0 0 8px #000; }
-  #objective{ position:absolute; left:24px; top:44px; font-size:12px; letter-spacing:1px; color:#777; max-width:340px; }
-  #toast{ position:absolute; left:50%; top:64%; transform:translateX(-50%); font-size:16px; letter-spacing:2px; color:#e8e8e8; text-shadow:0 0 10px #000; opacity:0; transition:opacity .4s; text-align:center; }
+  #carnet-count{ position:absolute; left:24px; top:40px; font-size:11px; letter-spacing:2px; color:#7d8fa0; }
+  #objective{ position:absolute; left:24px; top:62px; font-size:12px; letter-spacing:1px; color:#777; max-width:340px; }
+  #toast{ position:absolute; left:50%; top:60%; transform:translateX(-50%); width:min(86vw,640px); font-size:15px; letter-spacing:1px; color:#e8e8e8; text-shadow:0 0 10px #000; opacity:0; transition:opacity .4s; text-align:center; }
   #crosshair{ position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px; background:rgba(255,255,255,.35); border-radius:50%; }
   #vignette{ position:fixed; inset:0; pointer-events:none; z-index:6;
     background:radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,.55) 78%, rgba(0,0,0,.92) 100%); }
@@ -26,22 +27,65 @@
     animation:grain .4s steps(3) infinite; }
   @keyframes grain{ 0%{transform:translate(0,0)} 33%{transform:translate(-30px,12px)} 66%{transform:translate(18px,-22px)} 100%{transform:translate(0,0)} }
   #bloodflash{ position:fixed; inset:0; pointer-events:none; z-index:8; background:radial-gradient(ellipse at center, rgba(120,0,0,.0) 30%, rgba(120,0,0,.75) 100%); opacity:0; transition:opacity .15s; }
-  .screen{ position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,.92); text-align:center; }
-  .screen h1{ font-size:64px; letter-spacing:14px; color:#b8b8b8; text-shadow:0 0 30px rgba(164,31,31,.6); margin-bottom:8px; }
-  .screen h2{ font-size:15px; letter-spacing:4px; color:#8a2222; margin-bottom:28px; font-weight:normal; }
-  .screen p{ max-width:560px; font-size:13px; line-height:1.8; color:#8f8f8f; margin-bottom:26px; }
-  .screen .keys{ font-size:12px; color:#666; letter-spacing:1px; line-height:2; margin-bottom:34px; }
-  .screen button{ pointer-events:auto; background:#141414; color:#cfcfcf; border:1px solid #4a1010; padding:14px 42px; font-family:inherit; font-size:15px; letter-spacing:4px; cursor:pointer; transition:all .2s; }
-  .screen button:hover{ background:#2a0808; border-color:#a41f1f; color:#fff; }
+
+  .icon-btn{ position:fixed; z-index:9; pointer-events:auto; background:rgba(10,10,10,.7); color:#bdbdbd;
+    border:1px solid #3a3a3a; border-radius:6px; width:46px; height:46px; font-size:20px; font-family:inherit;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .icon-btn:active{ background:#2a0808; border-color:#a41f1f; }
+  #fs-btn{ top:14px; right:14px; }
+  #journal-btn{ top:70px; right:14px; width:auto; padding:0 12px; font-size:12px; letter-spacing:2px; }
+
+  .screen{ position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.94); text-align:center; padding:20px; }
+  .screen h1{ font-size:clamp(34px,8vw,64px); letter-spacing:14px; color:#b8b8b8; text-shadow:0 0 30px rgba(164,31,31,.6); margin-bottom:8px; }
+  .screen h2{ font-size:15px; letter-spacing:4px; color:#8a2222; margin-bottom:24px; font-weight:normal; }
+  .screen p{ max-width:620px; font-size:13px; line-height:1.9; color:#8f8f8f; margin-bottom:24px; }
+  .screen .keys{ font-size:12px; color:#666; letter-spacing:1px; line-height:2; margin-bottom:30px; }
+  .screen button{ pointer-events:auto; background:#141414; color:#cfcfcf; border:1px solid #4a1010; padding:14px 42px;
+    font-family:inherit; font-size:15px; letter-spacing:4px; cursor:pointer; transition:all .2s; }
+  .screen button:hover, .screen button:active{ background:#2a0808; border-color:#a41f1f; color:#fff; }
   .hidden{ display:none !important; }
   #death-screen h1{ color:#8a1616; text-shadow:0 0 40px rgba(200,0,0,.8); }
   #win-screen h1{ color:#7fae4c; text-shadow:0 0 30px rgba(120,200,60,.5); }
+  #prologue-text{ font-size:14px; line-height:2; color:#a8a8a8; max-width:600px; min-height:150px; font-style:italic; }
+  #prologue-page{ font-size:11px; letter-spacing:3px; color:#555; margin-bottom:18px; }
+
+  #note-modal{ z-index:25; }
+  #note-paper{ background:#d8d2c2; color:#2a2620; max-width:560px; width:92vw; max-height:56vh; overflow-y:auto;
+    padding:26px 28px; text-align:left; box-shadow:0 0 40px rgba(0,0,0,.9); transform:rotate(-.6deg);
+    border:1px solid #b3ab97; }
+  #note-paper h3{ font-family:Georgia,serif; font-size:16px; letter-spacing:1px; border-bottom:1px solid #b3ab97;
+    padding-bottom:8px; margin-bottom:12px; }
+  #note-paper p{ font-family:Georgia,serif; font-size:14px; line-height:1.8; color:#3a332a; margin:0; white-space:pre-line; }
+
+  #journal-list{ list-style:none; max-width:560px; width:92vw; max-height:52vh; overflow-y:auto; margin-bottom:24px; text-align:left; }
+  #journal-list li{ padding:10px 14px; border:1px solid #2c2c2c; margin-bottom:8px; font-size:13px; letter-spacing:1px; }
+  #journal-list li.found{ cursor:pointer; color:#c9c2a8; background:rgba(40,36,26,.4); }
+  #journal-list li.found:active{ border-color:#a41f1f; }
+  #journal-list li.missing{ color:#4a4a4a; font-style:italic; }
+
+  /* ---- Commandes tactiles ---- */
+  #mobile-ui{ display:none; }
+  body.touch #mobile-ui{ display:block; }
+  body.touch #crosshair{ display:none; }
+  #joystick{ position:fixed; left:22px; bottom:30px; width:124px; height:124px; border-radius:50%;
+    background:rgba(20,20,20,.45); border:1px solid rgba(120,120,120,.5); z-index:9; pointer-events:auto; touch-action:none; }
+  #joy-knob{ position:absolute; left:50%; top:50%; width:52px; height:52px; border-radius:50%;
+    background:rgba(160,160,160,.45); border:1px solid rgba(220,220,220,.5); transform:translate(-50%,-50%); }
+  #touch-buttons{ position:fixed; right:16px; bottom:26px; z-index:9; display:flex; flex-direction:column; gap:12px; align-items:flex-end; }
+  .tbtn{ pointer-events:auto; touch-action:none; width:74px; height:52px; border-radius:10px;
+    background:rgba(20,20,20,.55); border:1px solid rgba(120,120,120,.5); color:#cfcfcf;
+    font-family:inherit; font-size:11px; letter-spacing:1px; }
+  .tbtn.on, .tbtn:active{ background:rgba(90,16,16,.6); border-color:#a41f1f; }
+  body.touch .bar{ width:150px; }
+  body.touch .bar label{ font-size:10px; }
 </style>
 </head>
 <body>
 <div id="hud">
   <div id="fuses">FUSIBLES 0 / 4</div>
-  <div id="objective">Trouve les 4 fusibles puis rejoins la porte de sortie.</div>
+  <div id="carnet-count">CARNET 0 / 8</div>
+  <div id="objective">Trouve les 4 fusibles du bloc sécurité pour ouvrir la porte de sortie.</div>
   <div class="bar"><label>LAMPE [F]</label><div class="track"><div class="fill" id="battery-fill"></div></div></div>
   <div class="bar" style="bottom:60px"><label>SOUFFLE</label><div class="track"><div class="fill" id="stamina-fill"></div></div></div>
   <div id="toast"></div>
@@ -51,19 +95,39 @@
 <div id="grain"></div>
 <div id="bloodflash"></div>
 
+<button id="fs-btn" class="icon-btn" title="Plein écran">⛶</button>
+<button id="journal-btn" class="icon-btn" title="Carnet">CARNET [J]</button>
+
+<div id="mobile-ui">
+  <div id="joystick"><div id="joy-knob"></div></div>
+  <div id="touch-buttons">
+    <button class="tbtn" id="btn-flash">LAMPE</button>
+    <button class="tbtn" id="btn-crouch">S'ACCROUPIR</button>
+    <button class="tbtn" id="btn-run">COURIR</button>
+    <button class="tbtn" id="btn-pause">PAUSE</button>
+  </div>
+</div>
+
 <div id="menu" class="screen">
   <h1>ASILE</h1>
   <h2>— NUIT 13 —</h2>
-  <p>Le courant est mort depuis des années. Quelque chose patrouille encore dans les couloirs.
-     Retrouve les 4 fusibles épars dans l'aile abandonnée, réactive la porte de sécurité... et sors avant que IT te trouve.
-     La lampe attire son regard. Marche doucement quand tu l'entends.</p>
-  <div class="keys">
+  <p>Asile psychiatrique Saint-Aubin, fermé en 1974. Le protocole ÉCHO y a « extrait »
+     la peur de quarante patients. Un seul n'a jamais été retrouvé.<br><br>
+     Ce soir, Léa Vasseur revient chercher la vérité sur son grand-père.<br>
+     Quelque chose, quelque part, vient d'ouvrir les yeux.</p>
+  <div class="keys" id="desktop-keys">
     ZQSD / WASD — se déplacer &nbsp;·&nbsp; SOURIS — regarder<br>
     MAJ — courir (bruyant) &nbsp;·&nbsp; C — s'accroupir (silencieux)<br>
-    F — lampe torche &nbsp;·&nbsp; ÉCHAP — pause
+    F — lampe torche &nbsp;·&nbsp; J — carnet &nbsp;·&nbsp; ÉCHAP — pause
   </div>
   <button id="start-btn">ENTRER</button>
-  <p style="margin-top:22px;font-size:11px;color:#555">Casque audio fortement recommandé · Desktop uniquement</p>
+  <p style="margin-top:20px;font-size:11px;color:#555">Casque audio fortement recommandé · 8 documents à découvrir</p>
+</div>
+
+<div id="prologue" class="screen hidden">
+  <div id="prologue-page">— I —</div>
+  <div id="prologue-text"></div>
+  <button id="prologue-next">SUIVANT</button>
 </div>
 
 <div id="pause-screen" class="screen hidden">
@@ -71,15 +135,28 @@
   <button id="resume-btn">REPRENDRE</button>
 </div>
 
+<div id="note-modal" class="screen hidden">
+  <div id="note-paper"><h3 id="note-title"></h3><p id="note-body"></p></div>
+  <button id="note-close" style="margin-top:22px">REPLIER LA PAGE</button>
+</div>
+
+<div id="journal" class="screen hidden">
+  <h1 style="font-size:28px;letter-spacing:6px">CARNET</h1>
+  <ul id="journal-list"></ul>
+  <button id="journal-close">FERMER</button>
+</div>
+
 <div id="death-screen" class="screen hidden">
   <h1>IL T'A TROUVÉ</h1>
   <h2>— FIN DE LA NUIT 13 —</h2>
+  <p id="death-line"></p>
   <button id="retry-btn">REESSAYER</button>
 </div>
 
 <div id="win-screen" class="screen hidden">
-  <h1>ÉVADÉ</h1>
-  <h2>— MAIS QUELQUE CHOSE T'A SUIVI —</h2>
+  <h1>ÉVADÉE</h1>
+  <h2>— AUBE SUR SAINT-AUBIN —</h2>
+  <p id="win-line"></p>
   <button id="again-btn">REJOUER</button>
 </div>
 

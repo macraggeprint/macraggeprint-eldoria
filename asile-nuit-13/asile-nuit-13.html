@@ -2,22 +2,23 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>ASILE — Nuit 13</title>
 <style>
   :root{ --accent:#a41f1f; }
-  *{ margin:0; padding:0; box-sizing:border-box; }
-  html,body{ width:100%; height:100%; overflow:hidden; background:#000; font-family:'Courier New',monospace; color:#cfcfcf; }
-  canvas{ display:block; }
+  *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ width:100%; height:100%; overflow:hidden; background:#000; font-family:'Courier New',monospace; color:#cfcfcf; touch-action:none; }
+  canvas{ display:block; touch-action:none; }
   #hud{ position:fixed; inset:0; pointer-events:none; z-index:5; }
-  .bar{ position:absolute; left:24px; bottom:24px; width:220px; }
+  .bar{ position:absolute; left:24px; bottom:24px; width:200px; }
   .bar label{ font-size:12px; letter-spacing:2px; color:#9a9a9a; }
   .bar .track{ height:8px; background:#1a1a1a; border:1px solid #333; margin-top:4px; }
   .bar .fill{ height:100%; width:100%; background:#7fae4c; transition:width .2s linear; }
   #battery-fill{ background:#c9a83c; }
   #fuses{ position:absolute; left:24px; top:20px; font-size:14px; letter-spacing:3px; color:#bdbdbd; text-shadow:0 0 8px #000; }
-  #objective{ position:absolute; left:24px; top:44px; font-size:12px; letter-spacing:1px; color:#777; max-width:340px; }
-  #toast{ position:absolute; left:50%; top:64%; transform:translateX(-50%); font-size:16px; letter-spacing:2px; color:#e8e8e8; text-shadow:0 0 10px #000; opacity:0; transition:opacity .4s; text-align:center; }
+  #carnet-count{ position:absolute; left:24px; top:40px; font-size:11px; letter-spacing:2px; color:#7d8fa0; }
+  #objective{ position:absolute; left:24px; top:62px; font-size:12px; letter-spacing:1px; color:#777; max-width:340px; }
+  #toast{ position:absolute; left:50%; top:60%; transform:translateX(-50%); width:min(86vw,640px); font-size:15px; letter-spacing:1px; color:#e8e8e8; text-shadow:0 0 10px #000; opacity:0; transition:opacity .4s; text-align:center; }
   #crosshair{ position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px; background:rgba(255,255,255,.35); border-radius:50%; }
   #vignette{ position:fixed; inset:0; pointer-events:none; z-index:6;
     background:radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,.55) 78%, rgba(0,0,0,.92) 100%); }
@@ -26,22 +27,65 @@
     animation:grain .4s steps(3) infinite; }
   @keyframes grain{ 0%{transform:translate(0,0)} 33%{transform:translate(-30px,12px)} 66%{transform:translate(18px,-22px)} 100%{transform:translate(0,0)} }
   #bloodflash{ position:fixed; inset:0; pointer-events:none; z-index:8; background:radial-gradient(ellipse at center, rgba(120,0,0,.0) 30%, rgba(120,0,0,.75) 100%); opacity:0; transition:opacity .15s; }
-  .screen{ position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,.92); text-align:center; }
-  .screen h1{ font-size:64px; letter-spacing:14px; color:#b8b8b8; text-shadow:0 0 30px rgba(164,31,31,.6); margin-bottom:8px; }
-  .screen h2{ font-size:15px; letter-spacing:4px; color:#8a2222; margin-bottom:28px; font-weight:normal; }
-  .screen p{ max-width:560px; font-size:13px; line-height:1.8; color:#8f8f8f; margin-bottom:26px; }
-  .screen .keys{ font-size:12px; color:#666; letter-spacing:1px; line-height:2; margin-bottom:34px; }
-  .screen button{ pointer-events:auto; background:#141414; color:#cfcfcf; border:1px solid #4a1010; padding:14px 42px; font-family:inherit; font-size:15px; letter-spacing:4px; cursor:pointer; transition:all .2s; }
-  .screen button:hover{ background:#2a0808; border-color:#a41f1f; color:#fff; }
+
+  .icon-btn{ position:fixed; z-index:9; pointer-events:auto; background:rgba(10,10,10,.7); color:#bdbdbd;
+    border:1px solid #3a3a3a; border-radius:6px; width:46px; height:46px; font-size:20px; font-family:inherit;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .icon-btn:active{ background:#2a0808; border-color:#a41f1f; }
+  #fs-btn{ top:14px; right:14px; }
+  #journal-btn{ top:70px; right:14px; width:auto; padding:0 12px; font-size:12px; letter-spacing:2px; }
+
+  .screen{ position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.94); text-align:center; padding:20px; }
+  .screen h1{ font-size:clamp(34px,8vw,64px); letter-spacing:14px; color:#b8b8b8; text-shadow:0 0 30px rgba(164,31,31,.6); margin-bottom:8px; }
+  .screen h2{ font-size:15px; letter-spacing:4px; color:#8a2222; margin-bottom:24px; font-weight:normal; }
+  .screen p{ max-width:620px; font-size:13px; line-height:1.9; color:#8f8f8f; margin-bottom:24px; }
+  .screen .keys{ font-size:12px; color:#666; letter-spacing:1px; line-height:2; margin-bottom:30px; }
+  .screen button{ pointer-events:auto; background:#141414; color:#cfcfcf; border:1px solid #4a1010; padding:14px 42px;
+    font-family:inherit; font-size:15px; letter-spacing:4px; cursor:pointer; transition:all .2s; }
+  .screen button:hover, .screen button:active{ background:#2a0808; border-color:#a41f1f; color:#fff; }
   .hidden{ display:none !important; }
   #death-screen h1{ color:#8a1616; text-shadow:0 0 40px rgba(200,0,0,.8); }
   #win-screen h1{ color:#7fae4c; text-shadow:0 0 30px rgba(120,200,60,.5); }
+  #prologue-text{ font-size:14px; line-height:2; color:#a8a8a8; max-width:600px; min-height:150px; font-style:italic; }
+  #prologue-page{ font-size:11px; letter-spacing:3px; color:#555; margin-bottom:18px; }
+
+  #note-modal{ z-index:25; }
+  #note-paper{ background:#d8d2c2; color:#2a2620; max-width:560px; width:92vw; max-height:56vh; overflow-y:auto;
+    padding:26px 28px; text-align:left; box-shadow:0 0 40px rgba(0,0,0,.9); transform:rotate(-.6deg);
+    border:1px solid #b3ab97; }
+  #note-paper h3{ font-family:Georgia,serif; font-size:16px; letter-spacing:1px; border-bottom:1px solid #b3ab97;
+    padding-bottom:8px; margin-bottom:12px; }
+  #note-paper p{ font-family:Georgia,serif; font-size:14px; line-height:1.8; color:#3a332a; margin:0; white-space:pre-line; }
+
+  #journal-list{ list-style:none; max-width:560px; width:92vw; max-height:52vh; overflow-y:auto; margin-bottom:24px; text-align:left; }
+  #journal-list li{ padding:10px 14px; border:1px solid #2c2c2c; margin-bottom:8px; font-size:13px; letter-spacing:1px; }
+  #journal-list li.found{ cursor:pointer; color:#c9c2a8; background:rgba(40,36,26,.4); }
+  #journal-list li.found:active{ border-color:#a41f1f; }
+  #journal-list li.missing{ color:#4a4a4a; font-style:italic; }
+
+  /* ---- Commandes tactiles ---- */
+  #mobile-ui{ display:none; }
+  body.touch #mobile-ui{ display:block; }
+  body.touch #crosshair{ display:none; }
+  #joystick{ position:fixed; left:22px; bottom:30px; width:124px; height:124px; border-radius:50%;
+    background:rgba(20,20,20,.45); border:1px solid rgba(120,120,120,.5); z-index:9; pointer-events:auto; touch-action:none; }
+  #joy-knob{ position:absolute; left:50%; top:50%; width:52px; height:52px; border-radius:50%;
+    background:rgba(160,160,160,.45); border:1px solid rgba(220,220,220,.5); transform:translate(-50%,-50%); }
+  #touch-buttons{ position:fixed; right:16px; bottom:26px; z-index:9; display:flex; flex-direction:column; gap:12px; align-items:flex-end; }
+  .tbtn{ pointer-events:auto; touch-action:none; width:74px; height:52px; border-radius:10px;
+    background:rgba(20,20,20,.55); border:1px solid rgba(120,120,120,.5); color:#cfcfcf;
+    font-family:inherit; font-size:11px; letter-spacing:1px; }
+  .tbtn.on, .tbtn:active{ background:rgba(90,16,16,.6); border-color:#a41f1f; }
+  body.touch .bar{ width:150px; }
+  body.touch .bar label{ font-size:10px; }
 </style>
 </head>
 <body>
 <div id="hud">
   <div id="fuses">FUSIBLES 0 / 4</div>
-  <div id="objective">Trouve les 4 fusibles puis rejoins la porte de sortie.</div>
+  <div id="carnet-count">CARNET 0 / 8</div>
+  <div id="objective">Trouve les 4 fusibles du bloc sécurité pour ouvrir la porte de sortie.</div>
   <div class="bar"><label>LAMPE [F]</label><div class="track"><div class="fill" id="battery-fill"></div></div></div>
   <div class="bar" style="bottom:60px"><label>SOUFFLE</label><div class="track"><div class="fill" id="stamina-fill"></div></div></div>
   <div id="toast"></div>
@@ -51,19 +95,39 @@
 <div id="grain"></div>
 <div id="bloodflash"></div>
 
+<button id="fs-btn" class="icon-btn" title="Plein écran">⛶</button>
+<button id="journal-btn" class="icon-btn" title="Carnet">CARNET [J]</button>
+
+<div id="mobile-ui">
+  <div id="joystick"><div id="joy-knob"></div></div>
+  <div id="touch-buttons">
+    <button class="tbtn" id="btn-flash">LAMPE</button>
+    <button class="tbtn" id="btn-crouch">S'ACCROUPIR</button>
+    <button class="tbtn" id="btn-run">COURIR</button>
+    <button class="tbtn" id="btn-pause">PAUSE</button>
+  </div>
+</div>
+
 <div id="menu" class="screen">
   <h1>ASILE</h1>
   <h2>— NUIT 13 —</h2>
-  <p>Le courant est mort depuis des années. Quelque chose patrouille encore dans les couloirs.
-     Retrouve les 4 fusibles épars dans l'aile abandonnée, réactive la porte de sécurité... et sors avant que IT te trouve.
-     La lampe attire son regard. Marche doucement quand tu l'entends.</p>
-  <div class="keys">
+  <p>Asile psychiatrique Saint-Aubin, fermé en 1974. Le protocole ÉCHO y a « extrait »
+     la peur de quarante patients. Un seul n'a jamais été retrouvé.<br><br>
+     Ce soir, Léa Vasseur revient chercher la vérité sur son grand-père.<br>
+     Quelque chose, quelque part, vient d'ouvrir les yeux.</p>
+  <div class="keys" id="desktop-keys">
     ZQSD / WASD — se déplacer &nbsp;·&nbsp; SOURIS — regarder<br>
     MAJ — courir (bruyant) &nbsp;·&nbsp; C — s'accroupir (silencieux)<br>
-    F — lampe torche &nbsp;·&nbsp; ÉCHAP — pause
+    F — lampe torche &nbsp;·&nbsp; J — carnet &nbsp;·&nbsp; ÉCHAP — pause
   </div>
   <button id="start-btn">ENTRER</button>
-  <p style="margin-top:22px;font-size:11px;color:#555">Casque audio fortement recommandé · Desktop uniquement</p>
+  <p style="margin-top:20px;font-size:11px;color:#555">Casque audio fortement recommandé · 8 documents à découvrir</p>
+</div>
+
+<div id="prologue" class="screen hidden">
+  <div id="prologue-page">— I —</div>
+  <div id="prologue-text"></div>
+  <button id="prologue-next">SUIVANT</button>
 </div>
 
 <div id="pause-screen" class="screen hidden">
@@ -71,15 +135,28 @@
   <button id="resume-btn">REPRENDRE</button>
 </div>
 
+<div id="note-modal" class="screen hidden">
+  <div id="note-paper"><h3 id="note-title"></h3><p id="note-body"></p></div>
+  <button id="note-close" style="margin-top:22px">REPLIER LA PAGE</button>
+</div>
+
+<div id="journal" class="screen hidden">
+  <h1 style="font-size:28px;letter-spacing:6px">CARNET</h1>
+  <ul id="journal-list"></ul>
+  <button id="journal-close">FERMER</button>
+</div>
+
 <div id="death-screen" class="screen hidden">
   <h1>IL T'A TROUVÉ</h1>
   <h2>— FIN DE LA NUIT 13 —</h2>
+  <p id="death-line"></p>
   <button id="retry-btn">REESSAYER</button>
 </div>
 
 <div id="win-screen" class="screen hidden">
-  <h1>ÉVADÉ</h1>
-  <h2>— MAIS QUELQUE CHOSE T'A SUIVI —</h2>
+  <h1>ÉVADÉE</h1>
+  <h2>— AUBE SUR SAINT-AUBIN —</h2>
+  <p id="win-line"></p>
   <button id="again-btn">REJOUER</button>
 </div>
 
@@ -89,10 +166,11 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 /* ============================================================
    ASILE — Nuit 13
    Jeu d'horreur 3D — Three.js, audio procédural WebAudio
+   Desktop (clavier/souris) + mobile (joystick tactile)
    ============================================================ */
 
 // ---------- Carte (grille) ----------
-// '#' mur · '.' sol · 'S' spawn · 'E' sortie
+// '#' mur · '.' sol · 'S' spawn · 'E' sortie · 'B' borne
 const MAP = [
   "#######################",
   "#S....#.......#....B..#",
@@ -120,6 +198,10 @@ const ROWS = MAP.length, COLS = MAP[0].length;
 const CELL = 3, WALL_H = 3.4;
 const FUSES_NEEDED = 4;
 
+// ---------- Détection mobile ----------
+const isTouch = ('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer:coarse)').matches);
+if (isTouch) document.body.classList.add('touch');
+
 // ---------- Helpers grille ----------
 function cellAt(c, r) { return (r < 0 || r >= ROWS || c < 0 || c >= COLS) ? '#' : MAP[r][c]; }
 function isSolidCell(c, r) { return cellAt(c, r) === '#'; }
@@ -129,9 +211,7 @@ function cellCenterX(c) { return (c + 0.5) * CELL; }
 function cellCenterZ(r) { return (r + 0.5) * CELL; }
 
 function lineOfSight(x1, z1, x2, z2) {
-  // DDA entre deux points du monde : false si un mur coupe le trajet
   let c = worldToCellX(x1), r = worldToCellZ(z1);
-  const c2 = worldToCellX(x2), r2 = worldToCellZ(z2);
   const dx = x2 - x1, dz = z2 - z1;
   const steps = Math.ceil(Math.hypot(dx, dz) / (CELL * 0.4));
   for (let i = 1; i <= steps; i++) {
@@ -175,10 +255,10 @@ function bfsPath(fromC, fromR, toC, toR) {
   return null;
 }
 
-// ---------- Rendu de base ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+// ---------- Rendu ----------
+const renderer = new THREE.WebGLRenderer({ antialias: !isTouch });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -229,19 +309,17 @@ const wallTex = makeCanvas(256, 256, (ctx, w, h) => {
   noiseOver(ctx, w, h, 5000, 0.25);
   stains(ctx, w, h, 14, 'rgba(20,16,10,0.35)');
   ctx.strokeStyle = 'rgba(30,28,24,0.8)'; ctx.lineWidth = 2;
-  for (let i = 0; i < 5; i++) { // fissures
+  for (let i = 0; i < 5; i++) {
     ctx.beginPath();
     let x = Math.random() * w, y = 0;
     ctx.moveTo(x, y);
     while (y < h) { x += (Math.random() - 0.5) * 30; y += 12 + Math.random() * 22; ctx.lineTo(x, y); }
     ctx.stroke();
   }
-  // carrelage bas du mur
   ctx.fillStyle = 'rgba(38,36,33,0.9)'; ctx.fillRect(0, h * 0.7, w, h * 0.3);
   ctx.strokeStyle = 'rgba(18,17,15,1)'; ctx.lineWidth = 1;
   for (let x = 0; x <= w; x += 32) { ctx.beginPath(); ctx.moveTo(x, h * 0.7); ctx.lineTo(x, h); ctx.stroke(); }
 });
-wallTex.repeat.set(1, 1);
 
 const floorTex = makeCanvas(256, 256, (ctx, w, h) => {
   ctx.fillStyle = '#33312d'; ctx.fillRect(0, 0, w, h);
@@ -267,19 +345,18 @@ const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.95, 
 const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.9 });
 const ceilMat = new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 1 });
 
-// ---------- Construction du niveau ----------
+// ---------- Niveau ----------
 const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
 const floorCells = [];
 for (let r = 0; r < ROWS; r++) {
   for (let c = 0; c < COLS; c++) {
-    const ch = MAP[r][c];
-    if (ch === '#') {
+    if (MAP[r][c] === '#') {
       const m = new THREE.Mesh(wallGeo, wallMat);
       m.position.set(cellCenterX(c), WALL_H / 2, cellCenterZ(r));
       m.castShadow = true; m.receiveShadow = true;
       scene.add(m);
     } else {
-      floorCells.push({ c, r, ch });
+      floorCells.push({ c, r, ch: MAP[r][c] });
     }
   }
 }
@@ -294,32 +371,27 @@ ceilMesh.rotation.x = Math.PI / 2;
 ceilMesh.position.set(COLS * CELL / 2, WALL_H, ROWS * CELL / 2);
 scene.add(ceilMesh);
 
-// Lumières ambiantes très faibles
 scene.add(new THREE.HemisphereLight(0x2a2f38, 0x0a0a0c, 0.14));
 const moon = new THREE.DirectionalLight(0x33404f, 0.08);
 moon.position.set(20, 40, 10);
 scene.add(moon);
 
-// Néons clignotants au plafond
-const lampSpots = floorCells.filter(() => Math.random() < 0.10).slice(0, 12);
+const lampSpots = floorCells.filter(() => Math.random() < 0.10).slice(0, isTouch ? 7 : 12);
 const flickerLights = [];
 for (const s of lampSpots) {
   const l = new THREE.PointLight(0xbfd4c2, 0.0, 9, 2);
   l.position.set(cellCenterX(s.c), WALL_H - 0.25, cellCenterZ(s.r));
   scene.add(l);
-  flickerLights.push({ light: l, base: 0.55 + Math.random() * 0.5, t: Math.random() * 10 });
   const panel = new THREE.Mesh(
     new THREE.PlaneGeometry(1.4, 0.5),
     new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x99b8a0, emissiveIntensity: 0 })
   );
   panel.rotation.x = Math.PI / 2;
   panel.position.set(l.position.x, WALL_H - 0.02, l.position.z);
-  panel.userData.light = l;
   scene.add(panel);
-  flickerLights[flickerLights.length - 1].panel = panel;
+  flickerLights.push({ light: l, panel, base: 0.55 + Math.random() * 0.5, t: Math.random() * 10 });
 }
 
-// Props : caisses et sacs mortuaires collés aux murs
 const propMat = new THREE.MeshStandardMaterial({ color: 0x4a3b28, roughness: 0.95 });
 const bagMat = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.7 });
 let propCount = 0;
@@ -338,7 +410,7 @@ for (const s of floorCells) {
   propCount++;
 }
 
-// ---------- Items ----------
+// ---------- Glow partagé ----------
 function glowSprite(color, size) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
   const ctx = cv.getContext('2d');
@@ -352,12 +424,19 @@ function glowSprite(color, size) {
   return sp;
 }
 
+// ---------- Items ----------
+let spawnCell = null, exitCell = null;
+for (const s of floorCells) {
+  if (s.ch === 'S') spawnCell = s;
+  if (s.ch === 'E') exitCell = s;
+}
+
 const items = [];
 function spawnItems() {
   const candidates = floorCells.filter(s => s.ch === '.' &&
-    Math.abs(s.c - spawnCell.c) + Math.abs(s.r - spawnCell.r) > 7);
+    Math.abs(s.c - spawnCell.c) + Math.abs(s.r - spawnCell.r) > 6);
   const pick = (minGap, taken) => {
-    for (let tries = 0; tries < 400; tries++) {
+    for (let tries = 0; tries < 500; tries++) {
       const s = candidates[Math.floor(Math.random() * candidates.length)];
       if (taken.every(t => Math.abs(t.c - s.c) + Math.abs(t.r - s.r) >= minGap)) return s;
     }
@@ -367,15 +446,14 @@ function spawnItems() {
   for (let i = 0; i < FUSES_NEEDED; i++) {
     const s = pick(4, taken); taken.push(s);
     const g = new THREE.Group();
-    const fuse = new THREE.Mesh(
+    g.add(new THREE.Mesh(
       new THREE.BoxGeometry(0.14, 0.34, 0.14),
       new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xd08a1e, emissiveIntensity: 1.6, roughness: 0.4 })
-    );
-    g.add(fuse);
+    ));
     g.add(glowSprite('rgba(255,170,40,1)', 1.6));
     g.position.set(cellCenterX(s.c) + (Math.random() - 0.5), 0.9, cellCenterZ(s.r) + (Math.random() - 0.5));
     scene.add(g);
-    items.push({ mesh: g, kind: 'fuse', taken: false });
+    items.push({ mesh: g, kind: 'fuse', taken: false, data: i });
   }
   for (let i = 0; i < 4; i++) {
     const s = pick(3, taken); taken.push(s);
@@ -391,15 +469,29 @@ function spawnItems() {
     scene.add(g);
     items.push({ mesh: g, kind: 'battery', taken: false });
   }
+  NOTES.forEach((n, i) => {
+    const s = pick(3, taken); taken.push(s);
+    const g = new THREE.Group();
+    const paper = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.34, 0.46),
+      new THREE.MeshStandardMaterial({ color: 0xd8d2c2, emissive: 0x5a6c80, emissiveIntensity: 0.7, side: THREE.DoubleSide, roughness: 0.8 })
+    );
+    g.add(paper);
+    g.add(glowSprite('rgba(150,190,255,1)', 1.1));
+    g.position.set(cellCenterX(s.c) + (Math.random() - 0.5), 1.0, cellCenterZ(s.r) + (Math.random() - 0.5));
+    g.rotation.z = (Math.random() - 0.5) * 0.4;
+    scene.add(g);
+    items.push({ mesh: g, kind: 'note', taken: false, data: i });
+  });
 }
 
 // ---------- Porte de sortie ----------
 let exitDoor, exitSign;
-let exitCell = null;
-for (const s of floorCells) if (s.ch === 'E') exitCell = s;
 function buildExit() {
-  const doorMat = new THREE.MeshStandardMaterial({ color: 0x2e2a24, roughness: 0.6, metalness: 0.5 });
-  exitDoor = new THREE.Mesh(new THREE.BoxGeometry(CELL * 0.9, WALL_H * 0.85, 0.3), doorMat);
+  exitDoor = new THREE.Mesh(
+    new THREE.BoxGeometry(CELL * 0.9, WALL_H * 0.85, 0.3),
+    new THREE.MeshStandardMaterial({ color: 0x2e2a24, roughness: 0.6, metalness: 0.5 })
+  );
   exitDoor.position.set(cellCenterX(exitCell.c), WALL_H * 0.425, cellCenterZ(exitCell.r) + CELL * 0.35);
   exitDoor.castShadow = true;
   scene.add(exitDoor);
@@ -413,20 +505,19 @@ function buildExit() {
 }
 
 // ---------- Joueur ----------
-let spawnCell = null;
-for (const s of floorCells) if (s.ch === 'S') spawnCell = s;
 const player = {
   x: cellCenterX(spawnCell.c), z: cellCenterZ(spawnCell.r),
   yaw: Math.PI, pitch: 0,
   walkSpeed: 3.4, sprintSpeed: 6.2, crouchSpeed: 1.5,
   stamina: 1, battery: 1, flashOn: true, crouch: false,
-  radius: 0.35, fuses: 0, alive: true, won: false,
+  radius: 0.35, fuses: 0, alive: true, won: false, stepAcc: 0,
 };
 const EYE_H = 1.68, EYE_CROUCH = 1.0;
 let bobT = 0;
 
+const input = { fwd: 0, strafe: 0, sprint: false, crouch: false };
+
 function collideMove(px, pz, dx, dz, radius) {
-  // déplacement séparé par axe + collision cercle/grille
   const solid = (x, z) => {
     const minC = worldToCellX(x - radius), maxC = worldToCellX(x + radius);
     const minR = worldToCellZ(z - radius), maxR = worldToCellZ(z + radius);
@@ -444,10 +535,9 @@ function collideMove(px, pz, dx, dz, radius) {
   return { x: nx, z: nz };
 }
 
-// Lampe torche
 const flashlight = new THREE.SpotLight(0xfff2d0, 26, 26, 0.44, 0.45, 1.6);
 flashlight.castShadow = true;
-flashlight.shadow.mapSize.set(1024, 1024);
+flashlight.shadow.mapSize.set(isTouch ? 512 : 1024, isTouch ? 512 : 1024);
 flashlight.shadow.camera.near = 0.2;
 flashlight.shadow.camera.far = 28;
 flashlight.shadow.bias = -0.004;
@@ -526,7 +616,7 @@ function respawnMonster() {
 }
 
 // ---------- Audio procédural ----------
-let AC = null, master = null, growlGain = null, growlOsc = null;
+let AC = null, master = null, growlGain = null;
 let heartbeatAcc = 0, creakTimer = 6;
 function initAudio() {
   if (AC) return;
@@ -546,7 +636,7 @@ function initAudio() {
   const wg = AC.createGain(); wg.gain.value = 0.028;
   wind.connect(bp); bp.connect(wg); wg.connect(master); wind.start();
 
-  growlOsc = AC.createOscillator(); growlOsc.type = 'sawtooth'; growlOsc.frequency.value = 58;
+  const growlOsc = AC.createOscillator(); growlOsc.type = 'sawtooth'; growlOsc.frequency.value = 58;
   const lfo = AC.createOscillator(); lfo.frequency.value = 7;
   const lfoG = AC.createGain(); lfoG.gain.value = 14;
   lfo.connect(lfoG); lfoG.connect(growlOsc.frequency);
@@ -608,6 +698,17 @@ function pickupSound(good) {
   g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + 0.3);
   o.connect(g); g.connect(master); o.start(); o.stop(AC.currentTime + 0.32);
 }
+function whisper() {
+  if (!AC) return;
+  const src = AC.createBufferSource(); src.buffer = noiseBuffer(1.2);
+  const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 6;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.0001, AC.currentTime);
+  g.gain.linearRampToValueAtTime(0.06, AC.currentTime + 0.3);
+  g.gain.linearRampToValueAtTime(0.0001, AC.currentTime + 1.1);
+  src.connect(f); f.connect(g); g.connect(master);
+  src.start();
+}
 function scream() {
   if (!AC) return;
   playNoise(1.4, 1400, 0.9, 'highpass');
@@ -633,34 +734,40 @@ function creak() {
   o.connect(f); f.connect(g); g.connect(master); o.start(); o.stop(AC.currentTime + 0.85);
 }
 
-// ---------- Contrôles ----------
-const keys = {};
-let locked = false;
-let running = false;
+// ---------- Histoire ----------
+const PROLOGUE = [
+  { page: "— I —", text: "12 octobre 1963. L'asile psychiatrique Saint-Aubin lance le protocole ÉCHO : quarante jours d'obscurité totale, pour « extraire » la peur des patients et la recueillir à part. On l'appela le Vestige.\n\nQuarante jours plus tard, les néons s'éteignirent pour de bon." },
+  { page: "— II —", text: "1974. L'asile ferme définitivement. Quarante-deux patients sont transférés vers d'autres murs.\n\nUn seul manque à l'appel : le patient 13. Sa cellule était verrouillée de l'intérieur. On ne l'a jamais retrouvé." },
+  { page: "— III —", text: "Aujourd'hui. Tu t'appelles Léa Vasseur.\n\nDans ta poche : la dernière lettre de ton grand-père, disparu ici il y a un mois. Et une lampe torche à moitié morte.\n\nLa porte se referme derrière toi. Quelque part dans le noir, quelque chose vient d'ouvrir les yeux." },
+];
 
-document.addEventListener('keydown', e => {
-  keys[e.code] = true;
-  if (e.code === 'KeyF' && running) toggleFlash();
-});
-document.addEventListener('keyup', e => { keys[e.code] = false; });
-renderer.domElement.addEventListener('click', () => { if (running && !locked) lockPointer(); });
-document.addEventListener('pointerlockchange', () => {
-  locked = document.pointerLockElement === renderer.domElement;
-  if (!locked && running && player.alive && !player.won) showPause();
-});
-document.addEventListener('mousemove', e => {
-  if (!locked) return;
-  player.yaw -= e.movementX * 0.0022;
-  player.pitch -= e.movementY * 0.0022;
-  player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch));
-});
-function lockPointer() { renderer.domElement.requestPointerLock(); }
-function toggleFlash() {
-  player.flashOn = !player.flashOn;
-  playNoise(0.05, 2000, 0.06, 'highpass');
-}
+const NOTES = [
+  { title: "Registre d'admission — 12/10/1963", text: "Patient 13 : Élias MAROQUE, 34 ans. Transféré de Saint-Dizier.\nDiagnostic : névrose phobique aiguë — peur violente de la lumière artificielle.\n\nNote du Dr Vasseur : « Sujet idéal pour le protocole ÉCHO. Sa peur est déjà si grandie qu'on pourrait presque la voir. »" },
+  { title: "Protocole ÉCHO — extrait confidentiel", text: "Principe : priver le sujet de tout stimulus lumineux pendant quarante jours.\n\n« La peur, privée d'objet, finit par se détacher du corps. Nous la recueillerons dans les cuves du sous-sol. Nous la nommerons le Vestige. »" },
+  { title: "Journal de l'infirmière Roux — jour 11", text: "Le patient 13 ne parle plus. Il dessine, dans le noir complet, des couloirs qui n'existent pas.\n\nCette nuit, j'ai trouvé ses dessins affichés sur tout le service. Ils mènent tous au même endroit : la porte de sécurité du bloc est." },
+  { title: "Rapport de gendarmerie — 03/11/1963", text: "Neuf soignants introuvables après la panne générale.\n\nLes caméras du couloir B montrent une silhouette se déplaçant à quatre pattes, au plafond. La pellicule a fondu avant d'être développée. Aucune trace d'effraction." },
+  { title: "Page arrachée — carnet du Dr Vasseur", text: "Nous avions tout faux. La peur ne se détache pas du sujet. Elle S'ACCUMULE, dans les murs, dans l'eau des cuves.\n\nLe Vestige se nourrit de ce qui reste quand on éteint la lumière.\n\nConsignes : éteindre les néons. Ne pas courir. Ne jamais prononcer son prénom." },
+  { title: "Ordre d'évacuation — mars 1974", text: "Fermeture définitive de l'établissement. 42 patients transférés.\n\nConstat du huissier : la cellule 13 est vide, mais la porte était verrouillée de l'intérieur. Les scellés n'ont jamais été retirés.\n\nLes cuves du sous-sol, elles, ont été retrouvées ouvertes." },
+  { title: "Lettre de grand-père — adressée à Léa", text: "Si tu lis ceci, il me reste peu de temps, et j'y suis retourné. Pardonne-moi de te laisser cela.\n\nJ'ai compris comment l'affaiblir : le bloc sécurité. Quatre fusibles, comme pour la porte. Tant que le Vestige existe, il chasse tout ce qui porte le sang des Vasseur.\n\nNe lui montre pas ta lampe. Et surtout, Léa : il m'a appelé par mon prénom." },
+  { title: "Le dernier dessin", text: "Une chambre d'enfant, fusain sur papier. Une femme qui court vers une porte ouverte. Derrière elle, une silhouette sans visage tend la main.\n\nSous le dessin, la même phrase, répétée cent fois, de plus en plus grande :\n\nLE SANG APPELLE LE SANG." },
+];
+const notesFound = [];
 
-// ---------- HUD ----------
+const FUSE_BEATS = [
+  "L'intercom crépite : « ...éteins la lumière... ELLE VOIT LA LUMIÈRE... »",
+  "Du sang frais coule sur le mur du fond. Quelque chose a traîné un corps vers la morgue, il y a quelques minutes à peine.",
+  "Une voix chuchote ton prénom. Elle ne vient pas des couloirs. Elle vient des murs.",
+  "« Tu lui ressembles tant, Léa. »\nLa porte de sortie gronde et s'ouvre.",
+];
+const DEATH_LINES = [
+  "Le Vestige ne laisse jamais personne partir de Saint-Aubin.",
+  "« Tu lui ressembles tant », disait la lettre.",
+  "Les murs de Saint-Aubin gardent tout. Surtout toi.",
+  "La peur, privée d'objet, t'a enfin trouvée.",
+];
+const WIN_LINE = "Tu déboules dehors, dans le froid de l'aube. Derrière toi, la porte de sécurité se referme seule, et les scellés se reforment comme en 1974.\n\nDans ton carnet, la dernière page du dessin s'est complétée pendant la nuit : la silhouette sans visage est maintenant dehors, derrière la grille.\n\nLe sang appelle le sang.";
+
+// ---------- HUD & UI ----------
 const $ = id => document.getElementById(id);
 const toastEl = $('toast');
 let toastTimer = null;
@@ -675,26 +782,205 @@ function updateHUD() {
   $('battery-fill').style.background = player.battery < 0.25 ? '#a41f1f' : '#c9a83c';
   $('stamina-fill').style.width = (player.stamina * 100).toFixed(0) + '%';
   $('fuses').textContent = `FUSIBLES ${player.fuses} / ${FUSES_NEEDED}`;
+  $('carnet-count').textContent = `CARNET ${notesFound.length} / ${NOTES.length}`;
 }
 
-// ---------- Menus ----------
+// ---------- Plein écran ----------
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
+$('fs-btn').addEventListener('click', toggleFullscreen);
+
+// ---------- États d'interface ----------
+let running = false, locked = false;
+let noteOpen = false, journalOpen = false, prologueOpen = false;
 function show(id) { $(id).classList.remove('hidden'); }
 function hide(id) { $(id).classList.add('hidden'); }
-function showPause() { show('pause-screen'); }
-$('start-btn').addEventListener('click', startGame);
-$('resume-btn').addEventListener('click', () => { hide('pause-screen'); lockPointer(); });
+function uiPaused() { return noteOpen || journalOpen || prologueOpen; }
+
+function showPause() { if (!uiPaused()) show('pause-screen'); }
+function resume() {
+  hide('pause-screen');
+  if (!isTouch) lockPointer();
+}
+function lockPointer() { renderer.domElement.requestPointerLock(); }
+function toggleFlash() {
+  player.flashOn = !player.flashOn;
+  playNoise(0.05, 2000, 0.06, 'highpass');
+}
+
+function openNote(idx) {
+  noteOpen = true;
+  $('note-title').textContent = NOTES[idx].title;
+  $('note-body').textContent = NOTES[idx].text;
+  show('note-modal');
+  if (locked) document.exitPointerLock();
+}
+$('note-close').addEventListener('click', () => {
+  noteOpen = false;
+  hide('note-modal');
+  if (running && !isTouch) lockPointer();
+});
+
+function renderJournal() {
+  const ul = $('journal-list');
+  ul.innerHTML = '';
+  NOTES.forEach((n, i) => {
+    const li = document.createElement('li');
+    if (notesFound.includes(i)) {
+      li.textContent = '▸ ' + n.title;
+      li.className = 'found';
+      li.addEventListener('click', () => { journalOpen = false; hide('journal'); openNote(i); });
+    } else {
+      li.textContent = '— page non trouvée —';
+      li.className = 'missing';
+    }
+    ul.appendChild(li);
+  });
+}
+function openJournal() {
+  if (!running || !player.alive || player.won) return;
+  journalOpen = true;
+  renderJournal();
+  show('journal');
+  if (locked) document.exitPointerLock();
+}
+function closeJournal() {
+  journalOpen = false;
+  hide('journal');
+  if (running && !isTouch && !uiPaused()) lockPointer();
+}
+$('journal-close').addEventListener('click', closeJournal);
+$('journal-btn').addEventListener('click', () => {
+  if (journalOpen) closeJournal();
+  else openJournal();
+});
+
+// ---------- Contrôles clavier / souris ----------
+const keys = {};
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (!running) return;
+  if (e.code === 'KeyF' && !uiPaused()) toggleFlash();
+  if (e.code === 'KeyJ') {
+    if (noteOpen) return;
+    if (journalOpen) closeJournal();
+    else openJournal();
+  }
+  if (e.code === 'Escape' && (noteOpen || journalOpen)) {
+    noteOpen = journalOpen = false;
+    hide('note-modal'); hide('journal');
+  }
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+renderer.domElement.addEventListener('click', () => { if (running && !isTouch && !locked && !uiPaused()) lockPointer(); });
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === renderer.domElement;
+  if (!locked && running && player.alive && !player.won && !isTouch && !uiPaused()) showPause();
+});
+document.addEventListener('mousemove', e => {
+  if (!locked) return;
+  player.yaw -= e.movementX * 0.0022;
+  player.pitch -= e.movementY * 0.0022;
+  player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch));
+});
+
+// ---------- Contrôles tactiles ----------
+let joyId = null, joyCx = 0, joyCy = 0;
+const joy = $('joystick'), knob = $('joy-knob');
+function setKnob(t) {
+  let dx = t.clientX - joyCx, dy = t.clientY - joyCy;
+  const max = 46, d = Math.hypot(dx, dy);
+  if (d > max) { dx = dx / d * max; dy = dy / d * max; }
+  knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  input.strafe = dx / max;
+  input.fwd = -dy / max;
+}
+joy.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  joyId = t.identifier;
+  const r = joy.getBoundingClientRect();
+  joyCx = r.left + r.width / 2; joyCy = r.top + r.height / 2;
+  setKnob(t);
+}, { passive: false });
+joy.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) if (t.identifier === joyId) setKnob(t);
+}, { passive: false });
+['touchend', 'touchcancel'].forEach(ev => joy.addEventListener(ev, e => {
+  for (const t of e.changedTouches) if (t.identifier === joyId) {
+    joyId = null; input.strafe = 0; input.fwd = 0;
+    knob.style.transform = 'translate(-50%,-50%)';
+  }
+}, { passive: false }));
+
+let lookId = null, lookX = 0, lookY = 0;
+renderer.domElement.addEventListener('touchstart', e => {
+  if (lookId === null) {
+    const t = e.changedTouches[0];
+    lookId = t.identifier; lookX = t.clientX; lookY = t.clientY;
+  }
+}, { passive: true });
+renderer.domElement.addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) if (t.identifier === lookId) {
+    player.yaw -= (t.clientX - lookX) * 0.005;
+    player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch - (t.clientY - lookY) * 0.005));
+    lookX = t.clientX; lookY = t.clientY;
+  }
+}, { passive: true });
+['touchend', 'touchcancel'].forEach(ev => renderer.domElement.addEventListener(ev, e => {
+  for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null;
+}, { passive: true }));
+
+function bindHold(el, fn) {
+  el.addEventListener('touchstart', e => { e.preventDefault(); fn(true); el.classList.add('on'); }, { passive: false });
+  ['touchend', 'touchcancel'].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); fn(false); el.classList.remove('on'); }, { passive: false }));
+}
+bindHold($('btn-run'), v => { input.sprint = v; });
+$('btn-crouch').addEventListener('touchstart', e => {
+  e.preventDefault();
+  input.crouch = !input.crouch;
+  $('btn-crouch').classList.toggle('on', input.crouch);
+}, { passive: false });
+$('btn-flash').addEventListener('touchstart', e => { e.preventDefault(); if (running && !uiPaused()) toggleFlash(); }, { passive: false });
+$('btn-pause').addEventListener('touchstart', e => { e.preventDefault(); if (running) showPause(); }, { passive: false });
+
+// ---------- Menus / prologue ----------
+let prologuePage = 0;
+$('start-btn').addEventListener('click', () => {
+  hide('menu');
+  prologueOpen = true;
+  prologuePage = 0;
+  showProloguePage();
+  show('prologue');
+});
+function showProloguePage() {
+  $('prologue-page').textContent = PROLOGUE[prologuePage].page;
+  $('prologue-text').textContent = PROLOGUE[prologuePage].text;
+  $('prologue-next').textContent = prologuePage === PROLOGUE.length - 1 ? 'ENTRER DANS L\'ASILE' : 'SUIVANT';
+}
+$('prologue-next').addEventListener('click', () => {
+  prologuePage++;
+  if (prologuePage < PROLOGUE.length) { showProloguePage(); return; }
+  prologueOpen = false;
+  hide('prologue');
+  startGame();
+});
+$('resume-btn').addEventListener('click', resume);
 $('retry-btn').addEventListener('click', () => location.reload());
 $('again-btn').addEventListener('click', () => location.reload());
 
 function startGame() {
-  hide('menu');
   initAudio();
   spawnItems();
   buildExit();
   respawnMonster();
   running = true;
-  lockPointer();
-  toast('Trouve 4 fusibles. Ne cours pas inutilement...', 4000);
+  if (isTouch) document.documentElement.requestFullscreen().catch(() => {});
+  else lockPointer();
+  toast('Quatre fusibles pour la porte de sécurité. Trouve-les avant que lui te trouve...', 5000);
 }
 
 // ---------- État de partie ----------
@@ -703,23 +989,25 @@ function die() {
   player.alive = false;
   scream();
   $('bloodflash').style.opacity = 1;
-  document.exitPointerLock();
+  if (locked) document.exitPointerLock();
   scareTimer = 1.2;
 }
 function afterDeath() {
   $('bloodflash').style.opacity = 0;
   running = false;
+  $('death-line').textContent = DEATH_LINES[Math.floor(Math.random() * DEATH_LINES.length)];
   show('death-screen');
 }
 function win() {
   player.won = true;
   running = false;
-  document.exitPointerLock();
+  if (locked) document.exitPointerLock();
   if (AC) {
     const o = AC.createOscillator(); o.type = 'triangle'; o.frequency.value = 220;
     const g = AC.createGain(); g.gain.value = 0.08;
     o.connect(g); g.connect(master); o.start(); o.stop(AC.currentTime + 0.6);
   }
+  $('win-line').textContent = WIN_LINE;
   show('win-screen');
 }
 
@@ -737,11 +1025,11 @@ function updateMonster(dt) {
   const dx = player.x - monster.x, dz = player.z - monster.z;
   const dist = Math.hypot(dx, dz);
 
-  // ouïe : course > marche > accroupi
   let noiseRadius = 0;
-  const moving = keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD'];
+  const moving = Math.abs(input.fwd) > 0.1 || Math.abs(input.strafe) > 0.1 ||
+    keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD'];
   if (moving) {
-    if (keys['ShiftLeft'] || keys['ShiftRight']) noiseRadius = 13;
+    if (input.sprint || keys['ShiftLeft'] || keys['ShiftRight']) noiseRadius = 13;
     else if (player.crouch) noiseRadius = 2.5;
     else noiseRadius = 7;
   }
@@ -751,7 +1039,7 @@ function updateMonster(dt) {
     if (monster.state !== 'chase') {
       monster.state = 'chase';
       playNoise(0.5, 200, 0.25);
-      toast('IL T\'A VU — COURS !', 1600);
+      toast('IL T\'A VUE — COURS !', 1600);
     }
     monster.lastKnown = { x: player.x, z: player.z };
     monster.loseTimer = 0;
@@ -774,7 +1062,6 @@ function updateMonster(dt) {
     }
   }
 
-  // objectif de déplacement
   let target = null, speed = monster.speed;
   if (monster.state === 'chase') {
     speed = 4.7;
@@ -789,7 +1076,6 @@ function updateMonster(dt) {
     }
   }
 
-  // (re)calcul du chemin
   monster.pathTimer -= dt;
   if (target && (monster.pathTimer <= 0 || monster.path.length === 0)) {
     const p = bfsPath(worldToCellX(monster.x), worldToCellZ(monster.z), target.c, target.r);
@@ -797,7 +1083,6 @@ function updateMonster(dt) {
     monster.pathTimer = monster.state === 'chase' ? 0.4 : 1.5;
   }
 
-  // suivi de chemin
   let mvx = 0, mvz = 0;
   if (monster.path.length > 0) {
     const wp = monster.path[0];
@@ -811,7 +1096,6 @@ function updateMonster(dt) {
   monster.x += mvx * speed * dt;
   monster.z += mvz * speed * dt;
 
-  // orientation + animation
   if (mvx || mvz) {
     const targetRot = Math.atan2(mvx, mvz);
     let d = targetRot - mon.group.rotation.y;
@@ -836,7 +1120,6 @@ function updateMonster(dt) {
   mon.group.position.x = monster.x;
   mon.group.position.z = monster.z;
 
-  // bruits de pas audibles
   monster.stepAcc += spd * dt;
   if (monster.stepAcc > 1.1) {
     monster.stepAcc = 0;
@@ -844,14 +1127,12 @@ function updateMonster(dt) {
     if (v > 0.01) monsterStep(v);
   }
 
-  // grognement
   if (growlGain) {
     const targetGain = monster.state === 'chase' ? Math.max(0.05, 0.28 - dist * 0.012)
       : monster.state === 'search' ? 0.05 : 0.015;
     growlGain.gain.value += (targetGain - growlGain.gain.value) * Math.min(1, dt * 3);
   }
 
-  // capture
   if (dist < 1.15 && player.alive && scareTimer <= 0) die();
   return dist;
 }
@@ -863,39 +1144,37 @@ let msgCooldown = 0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
-
-  // néons qui clignotent
   const t = clock.elapsedTime;
+
   for (const f of flickerLights) {
     const flick = (Math.sin(t * 13 + f.t) > 0.92 || Math.sin(t * 47 + f.t * 3) > 0.97) ? 0.1 : 1;
     const v = f.base * flick;
     f.light.intensity = v;
-    if (f.panel) f.panel.material.emissiveIntensity = v * 1.6;
+    f.panel.material.emissiveIntensity = v * 1.6;
   }
 
-  if (running && player.alive && !player.won) {
-    // déplacement
-    let fx = 0, fz = 0;
-    if (keys['KeyW']) fz -= 1;
-    if (keys['KeyS']) fz += 1;
-    if (keys['KeyA']) fx -= 1;
-    if (keys['KeyD']) fx += 1;
-    player.crouch = !!keys['KeyC'];
-    const wantSprint = (keys['ShiftLeft'] || keys['ShiftRight']) && fz < 0 && !player.crouch;
+  if (running && player.alive && !player.won && !uiPaused()) {
+    let mvF = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0) + input.fwd;
+    let mvR = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0) + input.strafe;
+    mvF = Math.max(-1, Math.min(1, mvF));
+    mvR = Math.max(-1, Math.min(1, mvR));
+    player.crouch = input.crouch || !!keys['KeyC'];
+    const sprintKey = input.sprint || keys['ShiftLeft'] || keys['ShiftRight'];
+    const wantSprint = sprintKey && mvF > 0.1 && !player.crouch;
     const sprinting = wantSprint && player.stamina > 0.02;
     const speed = player.crouch ? player.crouchSpeed : (sprinting ? player.sprintSpeed : player.walkSpeed);
 
-    if (fx || fz) {
-      const len = Math.hypot(fx, fz);
-      fx /= len; fz /= len;
+    if (mvF || mvR) {
+      const len = Math.hypot(mvF, mvR);
+      const nf = mvF / len, nr = mvR / len;
       const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-      const dx = (fx * cos - fz * sin) * speed * dt;
-      const dz = (fx * sin + fz * cos) * speed * dt;
+      const dx = (nr * cos - nf * sin) * speed * dt;
+      const dz = (-nr * sin - nf * cos) * speed * dt;
       const np = collideMove(player.x, player.z, dx, dz, player.radius);
       player.x = np.x; player.z = np.z;
 
       bobT += speed * dt * 1.6;
-      player.stepAcc = (player.stepAcc || 0) + speed * dt;
+      player.stepAcc += speed * dt;
       if (player.stepAcc > (sprinting ? 1.6 : 1.9)) {
         player.stepAcc = 0;
         footstep(player.crouch ? 0.03 : sprinting ? 0.12 : 0.06, sprinting ? 300 : 420);
@@ -904,21 +1183,18 @@ function animate() {
     if (sprinting) player.stamina = Math.max(0, player.stamina - dt * 0.22);
     else player.stamina = Math.min(1, player.stamina + dt * 0.14);
 
-    // caméra
     const eye = player.crouch ? EYE_CROUCH : EYE_H;
     camera.position.set(player.x, eye + Math.sin(bobT * 2) * 0.035, player.z);
     camera.rotation.order = 'YXZ';
     camera.rotation.y = player.yaw;
     camera.rotation.x = player.pitch;
 
-    // batterie
     if (player.flashOn) {
       player.battery = Math.max(0, player.battery - dt * 0.012);
       if (player.battery <= 0) { player.flashOn = false; toast('Lampe à plat... Trouve une pile.', 3000); }
     }
     flashlight.intensity = player.flashOn ? 26 * (0.55 + player.battery * 0.45) * (Math.sin(t * 60) > 0.995 ? 0.3 : 1) : 0;
 
-    // items
     for (const it of items) {
       if (it.taken) continue;
       it.mesh.rotation.y += dt * 1.5;
@@ -930,21 +1206,24 @@ function animate() {
         if (it.kind === 'fuse') {
           player.fuses++;
           pickupSound(true);
-          toast(player.fuses >= FUSES_NEEDED
-            ? 'Dernier fusible ! La porte de sortie est ouverte.'
-            : `Fusible récupéré (${player.fuses}/${FUSES_NEEDED})`);
-        } else {
+          whisper();
+          toast(FUSE_BEATS[player.fuses - 1], 6000);
+          if (player.fuses >= FUSES_NEEDED) $('objective').textContent = 'La porte de sortie est ouverte — FUIS.';
+        } else if (it.kind === 'battery') {
           player.battery = Math.min(1, player.battery + 0.4);
           pickupSound(false);
           toast('Pile récupérée (+40%)');
+        } else {
+          notesFound.push(it.data);
+          pickupSound(false);
+          whisper();
+          openNote(it.data);
         }
       }
     }
 
-    // monstre
     const mDist = updateMonster(dt);
 
-    // battement de coeur
     if (mDist < 14) {
       heartbeatAcc += dt;
       const interval = 0.35 + (mDist / 14) * 0.85;
@@ -954,11 +1233,9 @@ function animate() {
       }
     }
 
-    // grincements ambiants
     creakTimer -= dt;
     if (creakTimer <= 0) { creak(); creakTimer = 6 + Math.random() * 14; }
 
-    // sortie
     const dExit = Math.hypot(cellCenterX(exitCell.c) - player.x, cellCenterZ(exitCell.r) - player.z);
     if (exitSign) exitSign.material.emissive.set(player.fuses >= FUSES_NEEDED ? 0x35c04c : 0xa41f1f);
     if (dExit < 2.2 && msgCooldown <= 0) {
@@ -976,7 +1253,6 @@ function animate() {
     updateHUD();
   }
 
-  // séquence de mort (jumpscare)
   if (scareTimer > 0) {
     scareTimer -= dt;
     mon.group.position.x = player.x - Math.sin(player.yaw) * 0.9;
@@ -995,9 +1271,9 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-// état initial de la caméra (menu)
 camera.position.set(cellCenterX(spawnCell.c), EYE_H, cellCenterZ(spawnCell.r));
 flashlight.intensity = 0;
+updateHUD();
 animate();
 
 </script>
