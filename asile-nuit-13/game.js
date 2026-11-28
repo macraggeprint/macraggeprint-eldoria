@@ -1442,9 +1442,14 @@ function uiPaused() { return noteOpen || journalOpen || prologueOpen; }
 function showPause() { if (!uiPaused()) show('pause-screen'); }
 function resume() {
   hide('pause-screen');
-  if (!isTouch) lockPointer();
+  grabControls();
 }
-function lockPointer() { renderer.domElement.requestPointerLock(); }
+function lockPointer() {
+  try {
+    const p = renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock();
+    if (p && p.catch) p.catch(() => {});
+  } catch (err) {}
+}
 
 // Note modal
 function openNote(idx) {
@@ -1549,6 +1554,24 @@ function setKnob(t) {
   input.strafe = dx / max;
   input.fwd = -dy / max;
 }
+joy.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  joyId = e.pointerId;
+  const r = joy.getBoundingClientRect();
+  joyCx = r.left + r.width / 2; joyCy = r.top + r.height / 2;
+  if (joy.setPointerCapture) { try { joy.setPointerCapture(e.pointerId); } catch (err) {} }
+  setKnob(e);
+});
+joy.addEventListener('pointermove', e => {
+  if (e.pointerId !== joyId) return;
+  e.preventDefault();
+  setKnob(e);
+});
+['pointerup', 'pointercancel'].forEach(ev => joy.addEventListener(ev, e => {
+  if (e.pointerId !== joyId) return;
+  joyId = null; input.strafe = 0; input.fwd = 0;
+  knob.style.transform = 'translate(-50%,-50%)';
+}));
 joy.addEventListener('touchstart', e => {
   e.preventDefault();
   const t = e.changedTouches[0];
@@ -1661,13 +1684,19 @@ function showProloguePage() {
   $('prologue-text').textContent = PROLOGUE[prologuePage].text;
   $('prologue-next').textContent = prologuePage === PROLOGUE.length - 1 ? 'ENTRER DANS L\'ASILE' : 'SUIVANT';
 }
-$('prologue-next').addEventListener('click', () => {
+let lastPrologueAdv = 0;
+function advancePrologue() {
+  const now = performance.now();
+  if (now - lastPrologueAdv < 450) return;
+  lastPrologueAdv = now;
   prologuePage++;
   if (prologuePage < PROLOGUE.length) { showProloguePage(); return; }
   prologueOpen = false;
   hide('prologue');
   lockOrNot();
-});
+}
+$('prologue-next').addEventListener('click', e => { e.stopPropagation(); advancePrologue(); });
+$('prologue').addEventListener('click', () => { if (prologueOpen) advancePrologue(); });
 function grabControls() {
   try {
     if (isTouch) {

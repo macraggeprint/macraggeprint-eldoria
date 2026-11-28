@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>ASILE — Nuit 13</title>
 <style>
   :root{ --accent:#a41f1f; }
@@ -39,7 +39,7 @@
   #journal-btn{ top:70px; right:14px; width:auto; padding:0 12px; font-size:12px; letter-spacing:2px; }
 
   .screen{ position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    background:rgba(0,0,0,.94); text-align:center; padding:20px; }
+    background:rgba(0,0,0,.94); text-align:center; padding:20px; overflow-y:auto; }
   .screen h1{ font-size:clamp(30px,7vw,60px); letter-spacing:12px; color:#b8b8b8; text-shadow:0 0 30px rgba(164,31,31,.6); margin-bottom:8px; }
   .screen h2{ font-size:15px; letter-spacing:4px; color:#8a2222; margin-bottom:24px; font-weight:normal; }
   .screen p{ max-width:620px; font-size:13px; line-height:1.9; color:#8f8f8f; margin-bottom:24px; white-space:pre-line; }
@@ -68,25 +68,27 @@
   #journal-list li.found:active{ border-color:#a41f1f; }
   #journal-list li.missing{ color:#4a4a4a; font-style:italic; }
 
-  /* ---- Commandes tactiles ---- */
-  #mobile-ui{ display:none; }
-  body.touch #mobile-ui{ display:block; }
-  body.touch #crosshair{ display:none; }
-  #joystick{ position:fixed; left:22px; bottom:30px; width:124px; height:124px; border-radius:50%;
+  /* ---- Commandes tactiles (toujours visibles) ---- */
+  #mobile-ui{ display:block; }
+  #joystick{ position:fixed; left:22px; bottom:calc(30px + env(safe-area-inset-bottom)); width:124px; height:124px; border-radius:50%;
     background:rgba(20,20,20,.45); border:1px solid rgba(120,120,120,.5); z-index:9; pointer-events:auto; touch-action:none; }
   #joy-knob{ position:absolute; left:50%; top:50%; width:52px; height:52px; border-radius:50%;
     background:rgba(160,160,160,.45); border:1px solid rgba(220,220,220,.5); transform:translate(-50%,-50%); }
-  #touch-buttons{ position:fixed; right:14px; bottom:22px; z-index:9; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .tbtn{ pointer-events:auto; touch-action:none; width:80px; height:52px; border-radius:10px;
+  #touch-buttons{ position:fixed; right:14px; bottom:calc(22px + env(safe-area-inset-bottom)); z-index:9; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tbtn{ pointer-events:auto; touch-action:none; width:84px; height:56px; border-radius:10px;
     background:rgba(20,20,20,.55); border:1px solid rgba(120,120,120,.5); color:#cfcfcf;
-    font-family:inherit; font-size:11px; letter-spacing:1px; }
+    font-family:inherit; font-size:12px; letter-spacing:1px; -webkit-user-select:none; user-select:none; }
   .tbtn.on, .tbtn:active{ background:rgba(90,16,16,.6); border-color:#a41f1f; }
   #btn-fire{ height:64px; background:rgba(70,14,14,.55); }
   #btn-use{ background:rgba(30,40,20,.55); border-color:rgba(140,180,90,.5); }
   body.touch .bar{ width:140px; }
   body.touch .bar label{ font-size:10px; }
-  body.touch #btn-use{ display:none; }
-  body.touch #btn-use.available{ display:block; }
+  #btn-use{ display:none; }
+  #btn-use.available{ display:block; }
+  @media (max-height:720px){
+    #prologue-text{ font-size:12px !important; }
+    .screen p{ font-size:12px; }
+  }
 </style>
 </head>
 <body>
@@ -95,7 +97,7 @@
   <div id="carnet-count">CARNET 0 / 8</div>
   <div id="ammo">MUNITIONS 7 + 7</div>
   <div id="objective">Trouve les 4 fusibles du bloc sécurité pour ouvrir la porte de sortie.</div>
-  <div class="bar"><label>LAMPE [F]</label><div class="track"><div class="fill" id="battery-fill"></div></div></div>
+  <div class="bar"><label>LAMPE</label><div class="track"><div class="fill" id="battery-fill"></div></div></div>
   <div class="bar" style="bottom:60px"><label>SOUFFLE</label><div class="track"><div class="fill" id="stamina-fill"></div></div></div>
   <div id="toast"></div>
   <div id="interact-hint">[ E ] — OUVRIR LA VANNE</div>
@@ -1650,9 +1652,14 @@ function uiPaused() { return noteOpen || journalOpen || prologueOpen; }
 function showPause() { if (!uiPaused()) show('pause-screen'); }
 function resume() {
   hide('pause-screen');
-  if (!isTouch) lockPointer();
+  grabControls();
 }
-function lockPointer() { renderer.domElement.requestPointerLock(); }
+function lockPointer() {
+  try {
+    const p = renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock();
+    if (p && p.catch) p.catch(() => {});
+  } catch (err) {}
+}
 
 // Note modal
 function openNote(idx) {
@@ -1757,6 +1764,24 @@ function setKnob(t) {
   input.strafe = dx / max;
   input.fwd = -dy / max;
 }
+joy.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  joyId = e.pointerId;
+  const r = joy.getBoundingClientRect();
+  joyCx = r.left + r.width / 2; joyCy = r.top + r.height / 2;
+  if (joy.setPointerCapture) { try { joy.setPointerCapture(e.pointerId); } catch (err) {} }
+  setKnob(e);
+});
+joy.addEventListener('pointermove', e => {
+  if (e.pointerId !== joyId) return;
+  e.preventDefault();
+  setKnob(e);
+});
+['pointerup', 'pointercancel'].forEach(ev => joy.addEventListener(ev, e => {
+  if (e.pointerId !== joyId) return;
+  joyId = null; input.strafe = 0; input.fwd = 0;
+  knob.style.transform = 'translate(-50%,-50%)';
+}));
 joy.addEventListener('touchstart', e => {
   e.preventDefault();
   const t = e.changedTouches[0];
@@ -1869,13 +1894,19 @@ function showProloguePage() {
   $('prologue-text').textContent = PROLOGUE[prologuePage].text;
   $('prologue-next').textContent = prologuePage === PROLOGUE.length - 1 ? 'ENTRER DANS L\'ASILE' : 'SUIVANT';
 }
-$('prologue-next').addEventListener('click', () => {
+let lastPrologueAdv = 0;
+function advancePrologue() {
+  const now = performance.now();
+  if (now - lastPrologueAdv < 450) return;
+  lastPrologueAdv = now;
   prologuePage++;
   if (prologuePage < PROLOGUE.length) { showProloguePage(); return; }
   prologueOpen = false;
   hide('prologue');
   lockOrNot();
-});
+}
+$('prologue-next').addEventListener('click', e => { e.stopPropagation(); advancePrologue(); });
+$('prologue').addEventListener('click', () => { if (prologueOpen) advancePrologue(); });
 function grabControls() {
   try {
     if (isTouch) {
