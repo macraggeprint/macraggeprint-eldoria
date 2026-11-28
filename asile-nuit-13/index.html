@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASILE — Nuit 13</title>
+<style>
+  :root{ --accent:#a41f1f; }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ width:100%; height:100%; overflow:hidden; background:#000; font-family:'Courier New',monospace; color:#cfcfcf; }
+  canvas{ display:block; }
+  #hud{ position:fixed; inset:0; pointer-events:none; z-index:5; }
+  .bar{ position:absolute; left:24px; bottom:24px; width:220px; }
+  .bar label{ font-size:12px; letter-spacing:2px; color:#9a9a9a; }
+  .bar .track{ height:8px; background:#1a1a1a; border:1px solid #333; margin-top:4px; }
+  .bar .fill{ height:100%; width:100%; background:#7fae4c; transition:width .2s linear; }
+  #battery-fill{ background:#c9a83c; }
+  #fuses{ position:absolute; left:24px; top:20px; font-size:14px; letter-spacing:3px; color:#bdbdbd; text-shadow:0 0 8px #000; }
+  #objective{ position:absolute; left:24px; top:44px; font-size:12px; letter-spacing:1px; color:#777; max-width:340px; }
+  #toast{ position:absolute; left:50%; top:64%; transform:translateX(-50%); font-size:16px; letter-spacing:2px; color:#e8e8e8; text-shadow:0 0 10px #000; opacity:0; transition:opacity .4s; text-align:center; }
+  #crosshair{ position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px; background:rgba(255,255,255,.35); border-radius:50%; }
+  #vignette{ position:fixed; inset:0; pointer-events:none; z-index:6;
+    background:radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,.55) 78%, rgba(0,0,0,.92) 100%); }
+  #grain{ position:fixed; inset:0; pointer-events:none; z-index:7; opacity:.10; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.9'/></svg>");
+    animation:grain .4s steps(3) infinite; }
+  @keyframes grain{ 0%{transform:translate(0,0)} 33%{transform:translate(-30px,12px)} 66%{transform:translate(18px,-22px)} 100%{transform:translate(0,0)} }
+  #bloodflash{ position:fixed; inset:0; pointer-events:none; z-index:8; background:radial-gradient(ellipse at center, rgba(120,0,0,.0) 30%, rgba(120,0,0,.75) 100%); opacity:0; transition:opacity .15s; }
+  .screen{ position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,.92); text-align:center; }
+  .screen h1{ font-size:64px; letter-spacing:14px; color:#b8b8b8; text-shadow:0 0 30px rgba(164,31,31,.6); margin-bottom:8px; }
+  .screen h2{ font-size:15px; letter-spacing:4px; color:#8a2222; margin-bottom:28px; font-weight:normal; }
+  .screen p{ max-width:560px; font-size:13px; line-height:1.8; color:#8f8f8f; margin-bottom:26px; }
+  .screen .keys{ font-size:12px; color:#666; letter-spacing:1px; line-height:2; margin-bottom:34px; }
+  .screen button{ pointer-events:auto; background:#141414; color:#cfcfcf; border:1px solid #4a1010; padding:14px 42px; font-family:inherit; font-size:15px; letter-spacing:4px; cursor:pointer; transition:all .2s; }
+  .screen button:hover{ background:#2a0808; border-color:#a41f1f; color:#fff; }
+  .hidden{ display:none !important; }
+  #death-screen h1{ color:#8a1616; text-shadow:0 0 40px rgba(200,0,0,.8); }
+  #win-screen h1{ color:#7fae4c; text-shadow:0 0 30px rgba(120,200,60,.5); }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="fuses">FUSIBLES 0 / 4</div>
+  <div id="objective">Trouve les 4 fusibles puis rejoins la porte de sortie.</div>
+  <div class="bar"><label>LAMPE [F]</label><div class="track"><div class="fill" id="battery-fill"></div></div></div>
+  <div class="bar" style="bottom:60px"><label>SOUFFLE</label><div class="track"><div class="fill" id="stamina-fill"></div></div></div>
+  <div id="toast"></div>
+  <div id="crosshair"></div>
+</div>
+<div id="vignette"></div>
+<div id="grain"></div>
+<div id="bloodflash"></div>
+
+<div id="menu" class="screen">
+  <h1>ASILE</h1>
+  <h2>— NUIT 13 —</h2>
+  <p>Le courant est mort depuis des années. Quelque chose patrouille encore dans les couloirs.
+     Retrouve les 4 fusibles épars dans l'aile abandonnée, réactive la porte de sécurité... et sors avant que IT te trouve.
+     La lampe attire son regard. Marche doucement quand tu l'entends.</p>
+  <div class="keys">
+    ZQSD / WASD — se déplacer &nbsp;·&nbsp; SOURIS — regarder<br>
+    MAJ — courir (bruyant) &nbsp;·&nbsp; C — s'accroupir (silencieux)<br>
+    F — lampe torche &nbsp;·&nbsp; ÉCHAP — pause
+  </div>
+  <button id="start-btn">ENTRER</button>
+  <p style="margin-top:22px;font-size:11px;color:#555">Casque audio fortement recommandé · Desktop uniquement</p>
+</div>
+
+<div id="pause-screen" class="screen hidden">
+  <h1 style="font-size:40px">PAUSE</h1>
+  <button id="resume-btn">REPRENDRE</button>
+</div>
+
+<div id="death-screen" class="screen hidden">
+  <h1>IL T'A TROUVÉ</h1>
+  <h2>— FIN DE LA NUIT 13 —</h2>
+  <button id="retry-btn">REESSAYER</button>
+</div>
+
+<div id="win-screen" class="screen hidden">
+  <h1>ÉVADÉ</h1>
+  <h2>— MAIS QUELQUE CHOSE T'A SUIVI —</h2>
+  <button id="again-btn">REJOUER</button>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
