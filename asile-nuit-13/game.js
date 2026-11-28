@@ -1,4 +1,13 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+let THREE;
+try {
+  THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+} catch (e1) {
+  try {
+    THREE = await import('https://unpkg.com/three@0.160.0/build/three.module.js');
+  } catch (e2) {
+    THREE = await import('https://esm.sh/three@0.160.0');
+  }
+}
 
 /* ============================================================
    ASILE — Nuit 13 · v2
@@ -694,6 +703,8 @@ flashlight.position.set(0.22, -0.18, 0.1);
 const flashTarget = new THREE.Object3D();
 scene.add(flashTarget);
 flashlight.target = flashTarget;
+const eyeAdapt = new THREE.PointLight(0x7d8aa0, 1.1, 7, 1.7);
+camera.add(eyeAdapt);
 
 // ============================================================
 //  PISTOLET 3D
@@ -1164,7 +1175,7 @@ function initAudio() {
   if (AC.state === 'suspended' && AC.resume) AC.resume().catch(() => {});
   master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
 
-  const droneGain = AC.createGain(); droneGain.gain.value = 0.045;
+  const droneGain = AC.createGain(); droneGain.gain.value = 0.07;
   const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160;
   const o1 = AC.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 47;
   const o2 = AC.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = 47.6;
@@ -1174,7 +1185,7 @@ function initAudio() {
   const nBuf = noiseBuffer(3);
   const wind = AC.createBufferSource(); wind.buffer = nBuf; wind.loop = true;
   const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 280; bp.Q.value = 0.6;
-  const wg = AC.createGain(); wg.gain.value = 0.028;
+  const wg = AC.createGain(); wg.gain.value = 0.045;
   wind.connect(bp); bp.connect(wg); wg.connect(master); wind.start();
 
   const growlOsc = AC.createOscillator(); growlOsc.type = 'sawtooth'; growlOsc.frequency.value = 58;
@@ -1331,6 +1342,20 @@ function paperSound() {
   if (!AC) return;
   playNoise(0.22, 2600, 0.07, 'highpass');
   setTimeout(() => playNoise(0.15, 3100, 0.04, 'highpass'), 120);
+}
+function distantScream() {
+  if (!AC) return;
+  const o = AC.createOscillator(); o.type = 'sawtooth';
+  const f0 = 500 + Math.random() * 300;
+  o.frequency.setValueAtTime(f0, AC.currentTime);
+  o.frequency.linearRampToValueAtTime(f0 * 1.4, AC.currentTime + 0.4);
+  o.frequency.exponentialRampToValueAtTime(90, AC.currentTime + 1.6);
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.0001, AC.currentTime);
+  g.gain.linearRampToValueAtTime(0.035, AC.currentTime + 0.25);
+  g.gain.linearRampToValueAtTime(0.0001, AC.currentTime + 1.7);
+  o.connect(f); f.connect(g); g.connect(master); o.start(); o.stop(AC.currentTime + 1.75);
 }
 
 // ============================================================
@@ -1761,6 +1786,7 @@ function tryInteract() {
 // ============================================================
 const clock = new THREE.Clock();
 let msgCooldown = 0, breathAcc = 0, battBeepAcc = 0, exitDoorMoving = false;
+let ambientTimer = 8;
 
 function animate() {
   requestAnimationFrame(animate);
@@ -1893,6 +1919,17 @@ function animate() {
     creakTimer -= dt;
     if (creakTimer <= 0) { creak(); creakTimer = 6 + Math.random() * 14; }
 
+    ambientTimer -= dt;
+    if (ambientTimer <= 0) {
+      ambientTimer = 12 + Math.random() * 22;
+      const r = Math.random();
+      if (r < 0.22) playNoise(0.6, 150, 0.14);
+      else if (r < 0.42) distantScream();
+      else if (r < 0.62) playNoise(0.8, 2400, 0.05, 'highpass');
+      else if (r < 0.8) { playNoise(0.4, 700, 0.08); setTimeout(() => playNoise(0.35, 600, 0.05), 260); }
+      else creak();
+    }
+
     // sortie / vannes
     const dExit = Math.hypot(cellCenterX(exitCell.c) - player.x, cellCenterZ(exitCell.r) - player.z);
     if (levelIdx === 0) {
@@ -1998,3 +2035,4 @@ if (notesFound.length !== save.notes.length) { save.notes = notesFound.slice(); 
 updateMenuButtons();
 updateHUD();
 animate();
+window.__BOOT_OK__ = true;

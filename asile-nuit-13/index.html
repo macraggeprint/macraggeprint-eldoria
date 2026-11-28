@@ -177,6 +177,34 @@
   <button id="win-again" class="small">REJOUER</button>
 </div>
 
+<div id="boot-error" class="screen hidden" style="z-index:60">
+  <h1 style="font-size:24px">ERREUR DE CHARGEMENT</h1>
+  <p id="boot-why"></p>
+  <p style="color:#777">Ouvre la version autonome <b>asile-nuit-13.html</b> (un seul fichier, marche partout).</p>
+</div>
+<script>
+  function showBootErr(msg) {
+    if (window.__BOOT_OK__) return;
+    var el = document.getElementById('boot-error');
+    if (el) el.classList.remove('hidden');
+    var why = document.getElementById('boot-why');
+    if (!why) return;
+    if (msg) { why.textContent = 'Erreur : ' + msg; return; }
+    var msgs = [];
+    if (location.protocol === 'file:') msgs.push('Tu as ouvert « index.html » en local : il ne marche pas en local. Ouvre la version autonome « asile-nuit-13.html ».');
+    msgs.push('Le moteur 3D (Three.js) est chargé depuis Internet — vérifie ta connexion.');
+    msgs.push('Ou navigateur trop ancien : mets-le à jour (Chrome ou Safari récents).');
+    why.textContent = msgs.join('\n');
+  }
+  window.addEventListener('error', function (ev) { showBootErr(ev.message); });
+  window.addEventListener('unhandledrejection', function (ev) {
+    showBootErr(String(ev.reason && ev.reason.message ? ev.reason.message : ev.reason));
+  });
+  setTimeout(function () {
+    if (window.__BOOT_OK__) return;
+    showBootErr(null);
+  }, 4500);
+</script>
 <script type="module" src="game.js"></script>
 </body>
 </html>
