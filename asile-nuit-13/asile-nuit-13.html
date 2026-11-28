@@ -112,7 +112,6 @@
   <div id="joystick"><div id="joy-knob"></div></div>
   <div id="touch-buttons">
     <button class="tbtn" id="btn-use">UTILISER</button>
-    <button class="tbtn" id="btn-flash">LAMPE</button>
     <button class="tbtn" id="btn-reload">RECHARGER</button>
     <button class="tbtn" id="btn-crouch">ACCROUPI</button>
     <button class="tbtn" id="btn-run">COURIR</button>
@@ -131,8 +130,9 @@
      Quelque chose, quelque part, vient d'ouvrir les yeux.</p>
   <div class="keys" id="desktop-keys">
     ZQSD / WASD — se déplacer &nbsp;·&nbsp; SOURIS — regarder &nbsp;·&nbsp; CLIC — tirer<br>
-    MAJ — courir (bruyant) &nbsp;·&nbsp; C — s'accroupir &nbsp;·&nbsp; F — lampe<br>
-    E — utiliser &nbsp;·&nbsp; R — recharger &nbsp;·&nbsp; J — carnet &nbsp;·&nbsp; ÉCHAP — pause
+    MAJ — courir (bruyant) &nbsp;·&nbsp; C — s'accroupir &nbsp;·&nbsp; J — carnet<br>
+    E — utiliser &nbsp;·&nbsp; R — recharger (auto quand le chargeur est vide) &nbsp;·&nbsp; ÉCHAP — pause<br>
+    La lampe reste allumée — surveille la jauge de pile et ramasse des piles
   </div>
   <button id="start-btn">NUIT 13 — ENTRER</button>
   <button id="level2-btn" class="small">LES CUVES — VERROUILLÉ</button>
@@ -836,12 +836,12 @@ function buildValves() {
 const player = {
   x: 0, z: 0, yaw: Math.PI, pitch: 0,
   walkSpeed: 3.4, sprintSpeed: 6.2, crouchSpeed: 1.5,
-  stamina: 1, battery: 1, flashOn: true, crouch: false,
+  stamina: 1, battery: 1, crouch: false,
   radius: 0.35, fuses: 0, valvesOpened: 0,
   alive: true, won: false, stepAcc: 0,
 };
 const EYE_H = 1.68, EYE_CROUCH = 1.0;
-let bobT = 0;
+let bobT = 0, camShake = 0;
 
 const input = { fwd: 0, strafe: 0, sprint: false, crouch: false };
 
@@ -872,8 +872,7 @@ flashlight.shadow.bias = -0.004;
 camera.add(flashlight);
 flashlight.position.set(0.22, -0.18, 0.1);
 const flashTarget = new THREE.Object3D();
-flashTarget.position.set(0, -0.15, -6);
-camera.add(flashTarget);
+scene.add(flashTarget);
 flashlight.target = flashTarget;
 
 // ============================================================
@@ -931,7 +930,9 @@ function shoot() {
   gunRig.mag--;
   gunRig.recoil = 1;
   gunRig.flashTimer = 0.06;
+  camShake = 1;
   gunshotSound();
+  ejectShell();
   emitNoise(player.x, player.z, 22);
   camera.getWorldDirection(_v3);
   let best = null, bestD = Infinity;
@@ -950,6 +951,10 @@ function shoot() {
   updateHUD();
 }
 function hitMonster(m) {
+  const kd = Math.hypot(m.x - player.x, m.z - player.z) || 1;
+  m.x += (m.x - player.x) / kd * 0.5;
+  m.z += (m.z - player.z) / kd * 0.5;
+  m.path = [];
   if (m.type === 'vestige') {
     m.stun = 2.6;
     playNoise(0.4, 150, 0.3);
@@ -972,8 +977,10 @@ function tryReload() {
   if (gunRig.reloading > 0 || gunRig.mag >= gunRig.magSize || gunRig.reserve <= 0) return;
   gunRig.reloading = 1.7;
   playNoise(0.08, 1800, 0.12, 'highpass');
+  setTimeout(() => playNoise(0.07, 2400, 0.1, 'highpass'), 850);
 }
 function updateGun(dt) {
+  if (gunRig.reloading <= 0 && gunRig.mag <= 0 && gunRig.reserve > 0) tryReload();
   gunRig.recoil *= Math.exp(-dt * 11);
   if (gunRig.flashTimer > 0) {
     gunRig.flashTimer -= dt;
@@ -996,8 +1003,49 @@ function updateGun(dt) {
     -0.22 + Math.abs(Math.sin(bobT)) * 0.008 - (gunRig.reloading > 0 ? 0.18 : 0),
     -0.45 + gunRig.recoil * 0.07
   );
-  gunGroup.rotation.x = gunRig.recoil * 0.22;
+  const rl = gunRig.reloading > 0 ? Math.sin((1.7 - gunRig.reloading) / 1.7 * Math.PI) : 0;
+  gunGroup.rotation.x = gunRig.recoil * 0.22 - rl * 0.55;
   gunSlide.position.z = -0.06 + gunRig.recoil * 0.05;
+}
+
+// douilles éjectées + fumée de bouche
+const shells = [];
+const shellGeo = new THREE.CylinderGeometry(0.008, 0.0095, 0.032, 6);
+const shellMat = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 0.9, roughness: 0.3 });
+for (let i = 0; i < 10; i++) {
+  const s = new THREE.Mesh(shellGeo, shellMat);
+  s.visible = false; scene.add(s);
+  shells.push({ mesh: s, life: 0, vx: 0, vy: 0, vz: 0, rx: 0, rz: 0 });
+}
+const smokes = [];
+for (let i = 0; i < 5; i++) {
+  const sp = glowSprite('rgba(150,140,125,0.55)', 0.14);
+  sp.visible = false; scene.add(sp);
+  smokes.push({ sp, life: 0, vy: 0 });
+}
+const _right = new THREE.Vector3();
+function ejectShell() {
+  const s = shells.find(x => x.life <= 0) || shells[0];
+  camera.getWorldDirection(_v3);
+  _right.crossVectors(_v3, camera.up).normalize();
+  s.mesh.position.copy(camera.position).addScaledVector(_right, 0.24).addScaledVector(_v3, 0.3);
+  s.mesh.position.y -= 0.15;
+  s.vx = _right.x * 1.7 + (Math.random() - 0.5) * 0.6;
+  s.vy = 1.7 + Math.random();
+  s.vz = _right.z * 1.7 + (Math.random() - 0.5) * 0.6;
+  s.rx = (Math.random() - 0.5) * 18; s.rz = (Math.random() - 0.5) * 18;
+  s.life = 1.6;
+  s.mesh.visible = true;
+  setTimeout(() => { playNoise(0.06, 4200, 0.05, 'highpass'); }, 320);
+  const sm = smokes.find(x => x.life <= 0);
+  if (sm) {
+    sm.sp.position.copy(camera.position).addScaledVector(_v3, 0.55);
+    sm.sp.position.y -= 0.18;
+    sm.sp.material.opacity = 0.5;
+    sm.sp.scale.set(0.12, 0.12, 1);
+    sm.life = 0.7; sm.vy = 0.55;
+    sm.sp.visible = true;
+  }
 }
 
 // ============================================================
@@ -1117,7 +1165,7 @@ function emitNoise(x, z, radius) {
 function monsterCanSee(m) {
   const dx = player.x - m.x, dz = player.z - m.z;
   const dist = Math.hypot(dx, dz);
-  const range = (player.flashOn ? m.sightRange : m.sightRange * 0.45) * (player.crouch ? 0.7 : 1);
+  const range = (player.battery > 0 ? m.sightRange : m.sightRange * 0.45) * (player.crouch ? 0.7 : 1);
   if (dist > range) return false;
   if (dist < 2.5) return true;
   return lineOfSight(m.x, m.z, player.x, player.z);
@@ -1291,8 +1339,9 @@ function updateMonsterAI(m, dt) {
 let AC = null, master = null, growlGain = null;
 let heartbeatAcc = 0, creakTimer = 6;
 function initAudio() {
-  if (AC) return;
+  if (AC) { unlockAudio(); return; }
   AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === 'suspended' && AC.resume) AC.resume().catch(() => {});
   master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
 
   const droneGain = AC.createGain(); droneGain.gain.value = 0.045;
@@ -1440,6 +1489,29 @@ function creak() {
   g.gain.linearRampToValueAtTime(0.0001, AC.currentTime + 0.8);
   o.connect(f); f.connect(g); g.connect(master); o.start(); o.stop(AC.currentTime + 0.85);
 }
+function doorGrind() {
+  if (!AC) return;
+  const src = AC.createBufferSource(); src.buffer = noiseBuffer(2.5);
+  const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 90; f.Q.value = 2;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.0001, AC.currentTime);
+  g.gain.linearRampToValueAtTime(0.28, AC.currentTime + 0.3);
+  g.gain.linearRampToValueAtTime(0.16, AC.currentTime + 1.6);
+  g.gain.linearRampToValueAtTime(0.0001, AC.currentTime + 2.4);
+  src.connect(f); f.connect(g); g.connect(master); src.start();
+  const o = AC.createOscillator(); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(55, AC.currentTime);
+  o.frequency.linearRampToValueAtTime(38, AC.currentTime + 2.2);
+  const og = AC.createGain();
+  og.gain.setValueAtTime(0.12, AC.currentTime);
+  og.gain.linearRampToValueAtTime(0.0001, AC.currentTime + 2.3);
+  o.connect(og); og.connect(master); o.start(); o.stop(AC.currentTime + 2.35);
+}
+function paperSound() {
+  if (!AC) return;
+  playNoise(0.22, 2600, 0.07, 'highpass');
+  setTimeout(() => playNoise(0.15, 3100, 0.04, 'highpass'), 120);
+}
 
 // ============================================================
 //  HISTOIRE
@@ -1528,14 +1600,11 @@ function resume() {
   if (!isTouch) lockPointer();
 }
 function lockPointer() { renderer.domElement.requestPointerLock(); }
-function toggleFlash() {
-  player.flashOn = !player.flashOn;
-  playNoise(0.05, 2000, 0.06, 'highpass');
-}
 
 // Note modal
 function openNote(idx) {
   noteOpen = true;
+  paperSound();
   $('note-title').textContent = NOTES[idx].title;
   $('note-body').textContent = NOTES[idx].text;
   show('note-modal');
@@ -1586,10 +1655,14 @@ $('journal-btn').addEventListener('click', () => {
 //  CONTRÔLES CLAVIER / SOURIS
 // ============================================================
 const keys = {};
+function unlockAudio() {
+  if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
+}
+document.addEventListener('pointerdown', unlockAudio, true);
+document.addEventListener('touchstart', unlockAudio, true);
 document.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (!running) return;
-  if (e.code === 'KeyF' && !uiPaused()) toggleFlash();
   if (e.code === 'KeyR') tryReload();
   if (e.code === 'KeyE') tryInteract();
   if (e.code === 'KeyJ') {
@@ -1650,39 +1723,58 @@ joy.addEventListener('touchmove', e => {
   }
 }, { passive: false }));
 
-let lookId = null, lookX = 0, lookY = 0;
+let lookId = null, lookX = 0, lookY = 0, tapT = 0, tapMoved = 0;
 renderer.domElement.addEventListener('touchstart', e => {
   if (lookId === null) {
     const t = e.changedTouches[0];
     lookId = t.identifier; lookX = t.clientX; lookY = t.clientY;
+    tapT = performance.now(); tapMoved = 0;
   }
 }, { passive: true });
 renderer.domElement.addEventListener('touchmove', e => {
   for (const t of e.changedTouches) if (t.identifier === lookId) {
+    tapMoved = Math.max(tapMoved, Math.hypot(t.clientX - lookX, t.clientY - lookY));
     player.yaw -= (t.clientX - lookX) * 0.005;
     player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch - (t.clientY - lookY) * 0.005));
     lookX = t.clientX; lookY = t.clientY;
   }
 }, { passive: true });
 ['touchend', 'touchcancel'].forEach(ev => renderer.domElement.addEventListener(ev, e => {
-  for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null;
+  for (const t of e.changedTouches) if (t.identifier === lookId) {
+    lookId = null;
+    if (ev === 'touchend' && performance.now() - tapT < 230 && tapMoved < 14) shoot();
+  }
 }, { passive: true }));
 
+function tapBtn(el, fn) {
+  let last = 0;
+  const go = e => {
+    e.preventDefault(); e.stopPropagation();
+    const now = performance.now();
+    if (now - last < 350) return;
+    last = now; fn();
+  };
+  el.addEventListener('pointerdown', go);
+  el.addEventListener('touchstart', go, { passive: false });
+  el.addEventListener('click', go);
+}
 function bindHold(el, fn) {
-  el.addEventListener('touchstart', e => { e.preventDefault(); fn(true); el.classList.add('on'); }, { passive: false });
-  ['touchend', 'touchcancel'].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); fn(false); el.classList.remove('on'); }, { passive: false }));
+  const down = e => { e.preventDefault(); el.classList.add('on'); fn(true); };
+  const up = e => { e.preventDefault(); el.classList.remove('on'); fn(false); };
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('touchstart', down, { passive: false });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, up));
+  ['touchend', 'touchcancel'].forEach(ev => el.addEventListener(ev, up, { passive: false }));
 }
 bindHold($('btn-run'), v => { input.sprint = v; });
-$('btn-crouch').addEventListener('touchstart', e => {
-  e.preventDefault();
+tapBtn($('btn-crouch'), () => {
   input.crouch = !input.crouch;
   $('btn-crouch').classList.toggle('on', input.crouch);
-}, { passive: false });
-$('btn-flash').addEventListener('touchstart', e => { e.preventDefault(); if (running && !uiPaused()) toggleFlash(); }, { passive: false });
-$('btn-fire').addEventListener('touchstart', e => { e.preventDefault(); shoot(); }, { passive: false });
-$('btn-use').addEventListener('touchstart', e => { e.preventDefault(); tryInteract(); }, { passive: false });
-$('btn-reload').addEventListener('touchstart', e => { e.preventDefault(); tryReload(); }, { passive: false });
-$('btn-pause').addEventListener('touchstart', e => { e.preventDefault(); if (running) showPause(); }, { passive: false });
+});
+tapBtn($('btn-fire'), () => shoot());
+tapBtn($('btn-use'), () => tryInteract());
+tapBtn($('btn-reload'), () => tryReload());
+tapBtn($('btn-pause'), () => { if (running) showPause(); });
 
 // ============================================================
 //  MENUS / PROLOGUE / FLUX DE JEU
@@ -1732,8 +1824,11 @@ $('prologue-next').addEventListener('click', () => {
   lockOrNot();
 });
 function grabControls() {
-  if (isTouch) document.documentElement.requestFullscreen().catch(() => {});
-  else lockPointer();
+  try {
+    if (isTouch) {
+      if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    } else lockPointer();
+  } catch (err) {}
 }
 function lockOrNot() {
   grabControls();
@@ -1758,11 +1853,12 @@ function startRun(idx) {
   player.x = cellCenterX(spawnCell.c);
   player.z = cellCenterZ(spawnCell.r);
   player.yaw = Math.PI; player.pitch = 0;
-  player.stamina = 1; player.battery = 1; player.flashOn = true;
+  player.stamina = 1; player.battery = 1; player.battWarned = false;
   player.fuses = 0; player.valvesOpened = 0;
   player.alive = true; player.won = false;
   gunRig.mag = gunRig.magSize; gunRig.reserve = idx === 0 ? 7 : Math.max(gunRig.reserve, 7);
   gunRig.reloading = 0; gunRig.recoil = 0;
+  exitDoorMoving = false;
   scareTimer = 0; killer = null;
   if (idx === 0) spawnMonster('vestige', 12);
   else {
@@ -1844,7 +1940,7 @@ function tryInteract() {
 //  BOUCLE PRINCIPALE
 // ============================================================
 const clock = new THREE.Clock();
-let msgCooldown = 0;
+let msgCooldown = 0, breathAcc = 0, battBeepAcc = 0, exitDoorMoving = false;
 
 function animate() {
   requestAnimationFrame(animate);
@@ -1887,18 +1983,38 @@ function animate() {
     }
     if (sprinting) player.stamina = Math.max(0, player.stamina - dt * 0.22);
     else player.stamina = Math.min(1, player.stamina + dt * 0.14);
+    if (player.stamina < 0.3) {
+      breathAcc += dt;
+      if (breathAcc > (player.stamina < 0.12 ? 0.7 : 1.1)) {
+        breathAcc = 0;
+        playNoise(0.28, 620, player.stamina < 0.12 ? 0.07 : 0.045, 'bandpass');
+      }
+    } else breathAcc = 0;
 
     const eye = player.crouch ? EYE_CROUCH : EYE_H;
     camera.position.set(player.x, eye + Math.sin(bobT * 2) * 0.035, player.z);
     camera.rotation.order = 'YXZ';
     camera.rotation.y = player.yaw;
     camera.rotation.x = player.pitch;
+    camShake = Math.max(0, camShake - dt * 5);
+    camera.rotation.z = Math.sin(bobT) * 0.008 + (Math.random() - 0.5) * camShake * 0.022;
+    camera.position.y += (Math.random() - 0.5) * camShake * 0.02;
 
-    if (player.flashOn) {
-      player.battery = Math.max(0, player.battery - dt * (isHard() ? 0.019 : 0.012));
-      if (player.battery <= 0) { player.flashOn = false; toast('Lampe à plat... Trouve une pile.', 3000); }
+    player.battery = Math.max(0, player.battery - dt * (isHard() ? 0.013 : 0.008));
+    if (player.battery <= 0 && !player.battWarned) {
+      player.battWarned = true;
+      playNoise(0.35, 1100, 0.1, 'highpass');
+      toast('Lampe à plat... Trouve une pile.', 3500);
     }
-    flashlight.intensity = player.flashOn ? 26 * (0.55 + player.battery * 0.45) * (Math.sin(t * 60) > 0.995 ? 0.3 : 1) : 0;
+    if (player.battery > 0 && player.battery < 0.16) {
+      battBeepAcc += dt;
+      if (battBeepAcc > 4) { battBeepAcc = 0; playNoise(0.07, 2600, 0.05, 'highpass'); }
+    }
+    const dying = player.battery > 0 && player.battery < 0.16 && Math.sin(t * 30) > 0.6;
+    flashlight.intensity = player.battery > 0 ? 26 * (0.55 + player.battery * 0.45) * (dying ? 0.25 : 1) : 0;
+    camera.getWorldDirection(_v3);
+    _v3.multiplyScalar(8).add(camera.position);
+    flashTarget.position.lerp(_v3, Math.min(1, dt * 10));
 
     updateGun(dt);
 
@@ -1922,6 +2038,7 @@ function animate() {
           }
         } else if (it.kind === 'battery') {
           player.battery = Math.min(1, player.battery + 0.4);
+          player.battWarned = false;
           pickupSound(false);
           toast('Pile récupérée (+40%)');
         } else if (it.kind === 'ammo') {
@@ -1962,7 +2079,10 @@ function animate() {
       if (exitSign) exitSign.material.emissive.set(player.fuses >= FUSES_NEEDED ? 0x35c04c : 0xa41f1f);
       if (dExit < 2.2 && msgCooldown <= 0) {
         if (player.fuses >= FUSES_NEEDED) {
-          if (exitDoor.position.z > cellCenterZ(exitCell.r) + CELL * 0.1) exitDoor.position.z -= dt * 1.2;
+          if (exitDoor.position.z > cellCenterZ(exitCell.r) + CELL * 0.1) {
+            if (!exitDoorMoving) { exitDoorMoving = true; doorGrind(); }
+            exitDoor.position.z -= dt * 1.2;
+          }
           else if (dExit < 1.2) winLevel();
         } else {
           toast(`Porte verrouillée — ${FUSES_NEEDED - player.fuses} fusible(s) manquant(s)`);
@@ -1977,6 +2097,13 @@ function animate() {
       }
     }
 
+    // éclat des objets à ramasser
+    for (const it of items) {
+      if (it.taken || !it.glint) continue;
+      if (it.ph === undefined) it.ph = Math.random() * Math.PI * 2;
+      it.glint.material.opacity = 0.55 + Math.sin(t * 2.4 + it.ph) * 0.3;
+    }
+
     // indice d'interaction
     const nv = levelIdx === 1 ? nearestValve() : null;
     $('interact-hint').style.opacity = nv ? 1 : 0;
@@ -1984,6 +2111,31 @@ function animate() {
     msgCooldown -= dt;
 
     updateHUD();
+  }
+
+  // douilles éjectées + fumée
+  for (const s of shells) {
+    if (s.life <= 0) continue;
+    s.life -= dt;
+    if (s.life <= 0) { s.mesh.visible = false; continue; }
+    s.vy -= 9.8 * dt;
+    s.mesh.position.x += s.vx * dt;
+    s.mesh.position.y += s.vy * dt;
+    s.mesh.position.z += s.vz * dt;
+    if (s.mesh.position.y < 0.02 && s.vy < 0) {
+      s.mesh.position.y = 0.02; s.vy *= -0.35; s.vx *= 0.6; s.vz *= 0.6;
+    }
+    s.mesh.rotation.x += s.rx * dt;
+    s.mesh.rotation.z += s.rz * dt;
+  }
+  for (const sm of smokes) {
+    if (sm.life <= 0) continue;
+    sm.life -= dt;
+    if (sm.life <= 0) { sm.sp.visible = false; continue; }
+    sm.sp.position.y += sm.vy * dt;
+    const sc = sm.sp.scale.x + dt * 0.5;
+    sm.sp.scale.set(sc, sc, 1);
+    sm.sp.material.opacity = 0.5 * (sm.life / 0.7);
   }
 
   // anim des vannes (même en pause courte)
