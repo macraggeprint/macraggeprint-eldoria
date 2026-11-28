@@ -438,11 +438,11 @@ function gpose(c){
   const G=c.gm;G.mix.update(LDT);
   const A=G.acts,r=c.run?1:0,at=c.st==="atk"?1:0;
   const wgt=(a,t,ts)=>{if(!a)return;if(ts)a.timeScale=ts;a.setEffectiveWeight(lerp(a.getEffectiveWeight(),t,Math.min(1,LDT*7)))};
-  if(c.st==="dead"){const k2=Math.min(1,c.t/.5);c.rig.rotation.x=-1.5*k2}
+  if(c.st==="dead"){c.rig.rotation.x=0;const k2=Math.min(1,c.t/.5);G.hold.rotation.x=-1.5*k2}
   else{c.rig.rotation.x*=Math.pow(.001,LDT);
-    if(c.st==="atk")G.hold.rotation.x=-.12*Math.sin(Math.min(1,c.t/(c.d[0]+c.d[1]+c.d[2]))*Math.PI);
+    if(c.st==="atk")G.hold.rotation.x=-.2*Math.sin(Math.min(1,c.t/(c.d[0]+c.d[1]+c.d[2]))*Math.PI);
     else G.hold.rotation.x*=Math.pow(.001,LDT)}
-  if(A.walk&&A.walk!==A.idle){wgt(A.idle,(r||at||c.st==="dead")?0:1);wgt(A.run,r&&!at?1:0,1.1);wgt(A.walk,at?1:0,2.2)}
+  if(A.walk&&A.walk!==A.idle){wgt(A.idle,(r||at||c.st==="dead")?0:1);wgt(A.run,r&&!at?1:0,1.1);wgt(A.walk,at?1:0,2.6)}
   else{wgt(A.idle,c.st==="dead"?0:(r?0:1));wgt(A.run,r?1:0)}
   const f=c.fl>0;c.mats.forEach(m=>m.emissive.setHex(f?0x995544:m.userData.e||0).convertSRGBToLinear())
 }
@@ -542,7 +542,7 @@ function think(f,d){
     else if(f.rage>=1&&f.ch<=0&&d>9&&d<30){strike(f,"charge",[.5,1.05,.6]);f.ch=8.5;f.lg=13}
     else if(d<f.o.rng)strike(f,"melee",[.7,.12,.6]);
     else if(d>6&&f.fb<=0){strike(f,f.rage?"breath":"fire",[.55,f.rage?1.5:.12,.5]);f.fb=f.rage?5.5:4.5}
-  }else if(f.k==="mage"&&d>6&&d<16&&f.fb<=0){strike(f,"fire",[.5,.1,.5]);f.fb=3}else if(d<f.o.rng)strike(f,"melee",[f.o.wu,.12,.5])
+  }else if(f.k==="mage"&&d>6&&d<16&&f.fb<=0){strike(f,"fire",[.5,.1,.5]);f.fb=3}else if(d<f.o.rng){strike(f,"melee",[f.o.wu,.12,.5]);f.lg=2.4}
 }
 function updFoe(f,dt){
   f.run=0;f.fl-=dt;
@@ -934,10 +934,10 @@ function loadKnight(){
       [].concat(o.material).forEach(m=>{
         if(m.name==="Sword"){sw.push(o);if(!m.map){m.map=swt;m.needsUpdate=true}}
         if(m.map)m.map.encoding=R.sRGBEncoding;
-        const st2=new R.MeshStandardMaterial({map:m.map||null,color:m.color.clone(),roughness:.7,metalness:.15,bumpMap:TXNM2,bumpScale:.018,envMapIntensity:.8}),n=(m.name||"").toLowerCase();
-        if(/blinn/.test(n)){st2.metalness=.95;st2.roughness=.22;st2.color=col(0xd6dce4);st2.envMapIntensity=1.15}
-        else if(/sword/.test(n)){st2.metalness=.95;st2.roughness=.26;st2.envMapIntensity=1.15}
-        else if(/lambert/.test(n)){st2.metalness=.4;st2.roughness=.55}
+        const st2=new R.MeshStandardMaterial({map:m.map||null,color:m.color.clone(),roughness:.7,metalness:.15,skinning:true,bumpMap:TXNM2,bumpScale:.018,envMapIntensity:.35}),n=(m.name||"").toLowerCase();
+        if(/blinn/.test(n)){st2.metalness=.85;st2.roughness=.32;st2.color=col(0xd6dce4);st2.envMapIntensity=.8}
+        else if(/sword/.test(n)){st2.metalness=.9;st2.roughness=.35;st2.envMapIntensity=.8}
+        else if(/lambert/.test(n)){st2.metalness=.15;st2.roughness=.7}
         else if(/skeleton/.test(n)){st2.metalness=0;st2.roughness=.92;st2.bumpScale=.03}
         st2.name=m.name;st2.userData.e=0;mats.push(st2);o.material=st2})
     }
