@@ -227,8 +227,8 @@ try {
 
 // ---------- Cartes ----------
 // '#' mur · '.' sol · 'S' spawn · 'E' sortie · 'V' vanne
-const MAPS = {
-  n1: {
+const MAPS = [
+  {
     name: "NUIT 13",
     fog: 0.085, hemi: 0.14,
     map: [
@@ -255,7 +255,7 @@ const MAPS = {
       "#######################",
     ],
   },
-  n2: {
+  {
     name: "LES CUVES",
     fog: 0.115, hemi: 0.09,
     map: [
@@ -280,7 +280,7 @@ const MAPS = {
       "#####################",
     ],
   },
-};
+];
 
 const CELL = 3, WALL_H = 3.4;
 const FUSES_NEEDED = 4, VALVES_NEEDED = 3;
@@ -371,7 +371,7 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
-scene.fog = new THREE.FogExp2(0x010102, MAPS.n1.fog);
+scene.fog = new THREE.FogExp2(0x010102, MAPS[0].fog);
 
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 120);
 scene.add(camera);
