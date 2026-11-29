@@ -20,14 +20,15 @@ Jeu 3D **multijoueur en ligne** (2 à 8 joueurs) en un seul fichier HTML : `la-r
 
 FPS d'arène **multijoueur en ligne** (2 à 8 joueurs) en un seul fichier HTML : `eldoria-strike.html`. Arène de 64×64 m, match de 3 minutes, éliminations, réapparition et régénération — le dernier à avoir le plus d'éliminations gagne le podium.
 
-- **5 armes** avec projectiles visibles et recul : pistolet, revolver, fusil d'assaut (auto), sniper (90 dégâts) et blaster (auto, cyan Eldoria).
-- **3 personnages riggés** (soldat, robot, xbot) avec animations Idle/Walk/Run/Saut/Mort, arme tenue dans la main droite.
-- **Arène close** style avant-poste sci-fi : sol d'acier, murs d'enceinte, conteneurs, caisses militaires, tonneaux, tourelle et antenne comme couvertures, ville en silhouette dans la brume.
+- **5 armes** avec projectiles visibles et recul : pistolet, revolver, fusil d'assaut (auto), sniper (90 dégâts) et blaster (auto, cyan Eldoria). Canon toujours orienté vers l'avant du personnage.
+- **3 personnages naturels** (Soldat avec poses de tir dédiées, Explorateur, Exploratrice) animés Idle/Marche/Course/Saut/Mort, arme attachée à la main droite (os de poing/doigts).
+- **Arène close** style avant-poste spatial pré-construite : plateformes modulaires, murs d'enceinte, conteneurs, caisses, casiers, tourelle et antenne — colorées avec les **vraies palettes Kenney** (embarquées dans le fichier), ville commerciale en silhouette dans la brume.
+- **Corps aligné sur la visée** pendant le tir et la visée ; caméra libre verticalement (regard vers le ciel inclus).
 - **Pads d'armes** flottants (5 sur la carte, réapparition 8 s).
 - **En ligne** : pair-à-pair via WebRTC (PeerJS), hôte arbitre (dégâts, éliminations, pads, chrono). Un joueur crée la partie et partage le code à 5 caractères.
 - **Commandes** : ZQSD/WASD/flèches, Maj sprint, Espace saut, clic gauche tir (maintien pour les armes auto), clic droit ou R pour viser (zoom), souris pour la caméra (glisser ou verrouillage du pointeur), molette distance. Mobile : joystick + boutons TIR / VISÉE / SAUT.
 - **En local** : téléchargez le fichier et ouvrez-le (connexion Internet requise).
-- Tous les objets 3D sont des modèles chargés en ligne : Soldier / Robot Expressive / Xbot (three.js examples), armes et décor de la bibliothèque CC0 [shooter-asset-library](https://github.com/Touhid-HZ/shooter-asset-library).
+- Tous les objets 3D sont des modèles chargés en ligne : personnages toon Quaternius et armes/décor Kenney de la bibliothèque CC0 [shooter-asset-library](https://github.com/Touhid-HZ/shooter-asset-library) (palettes de couleurs Kenney CC0 incluses en base64).
 
 ## Commandes
 
@@ -46,4 +47,4 @@ FPS d'arène **multijoueur en ligne** (2 à 8 joueurs) en un seul fichier HTML :
 - Modèles GLB : [Khronos glTF Sample Models](https://github.com/KhronosGroup/glTF-Sample-Models) (Fox, Duck, Box, DamagedHelmet), licences variées.
 - Modèle FBX du héros : fourni par l'auteur du jeu.
 - Moteur : [Three.js](https://threejs.org) r128, licence MIT. Réseau : [PeerJS](https://peerjs.com), licence MIT.
-- Armes et décor d'Eldoria Strike : [Touhid-HZ/shooter-asset-library](https://github.com/Touhid-HZ/shooter-asset-library) (modèles Kenney, CC0).
+- Armes, personnages et décor d'Eldoria Strike : [Touhid-HZ/shooter-asset-library](https://github.com/Touhid-HZ/shooter-asset-library) (modèles Quaternius et Kenney, CC0).
