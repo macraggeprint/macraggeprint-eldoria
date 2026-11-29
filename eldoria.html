@@ -374,6 +374,74 @@ function buildKeep() {
   else buildKeepFallback();
 }
 
+const CASTLE_RECTS = [
+  [-2.5,-25.5,6,3],
+  [-5.5,-24,3,3],
+  [3.5,-24,3,4.5],
+  [-8.5,-22.5,3,3],
+  [-2.5,-22.5,1.5,1.5],
+  [2,-22.5,1.5,1.5],
+  [6.5,-22.5,1.5,13.5],
+  [-5.5,-21,1.5,1.5],
+  [8,-21,1.5,4.5],
+  [-13,-19.5,6,3],
+  [9.5,-19.5,4.5,3],
+  [-16,-18,3,3],
+  [14,-18,1.5,22.5],
+  [24.5,-18,1.5,7.5],
+  [-17.5,-16.5,1.5,1.5],
+  [-13,-16.5,1.5,1.5],
+  [-8.5,-16.5,3,4.5],
+  [12.5,-16.5,1.5,1.5],
+  [15.5,-16.5,1.5,21],
+  [23,-16.5,1.5,4.5],
+  [26,-16.5,3,4.5],
+  [-16,-15,1.5,19.5],
+  [5,-15,1.5,4.5],
+  [-10,-13.5,1.5,1.5],
+  [-7,-12,4.5,1.5],
+  [2,-12,3,1.5],
+  [26,-12,1.5,1.5],
+  [-17.5,-10.5,1.5,1.5],
+  [-14.5,-10.5,1.5,3],
+  [-10,-10.5,4.5,1.5],
+  [-4,-10.5,7.5,1.5],
+  [8,-10.5,1.5,3],
+  [-13,-9,4.5,1.5],
+  [-1,-9,3,1.5],
+  [9.5,-9,4.5,1.5],
+  [-8.5,-7.5,1.5,16.5],
+  [6.5,-7.5,1.5,16.5],
+  [-13,-6,3,1.5],
+  [-4,-6,1.5,1.5],
+  [2,-6,1.5,1.5],
+  [9.5,-6,4.5,1.5],
+  [-14.5,-4.5,1.5,1.5],
+  [-10,-4.5,1.5,1.5],
+  [8,-4.5,3,1.5],
+  [12.5,-4.5,1.5,1.5],
+  [-17.5,-3,1.5,1.5],
+  [-7,-3,1.5,7.5],
+  [12.5,-1.5,1.5,9],
+  [-17.5,0,1.5,1.5],
+  [-13,0,3,6],
+  [11,0,1.5,6],
+  [-14.5,1.5,1.5,4.5],
+  [-17.5,3,1.5,1.5],
+  [-10,3,1.5,4.5],
+  [8,3,1.5,6],
+  [9.5,4.5,1.5,4.5],
+  [-7,6,1.5,4.5],
+  [5,7.5,1.5,3],
+  [-5.5,9,3,1.5],
+  [2,9,3,1.5],
+  [-26.5,28.5,1.5,7.5],
+  [-29.5,30,3,3],
+  [-25,30,1.5,4.5],
+  [-23.5,31.5,1.5,1.5],
+  [-28,33,1.5,3]
+];
+
 function buildEnterableCastle() {
   const src = MODELS.castle.scene.clone(true);
   let mesh = null;
@@ -432,16 +500,7 @@ function buildEnterableCastle() {
   g.position.set(0, 0, CZ);
   scene.add(regGLB(g));
   const hx = b.max.x * s, fz = CZ + b.max.z * s, bz = CZ + b.min.z * s, gateHalf = cutX * s + 0.3;
-  addCollider(-(gateHalf + hx) / 2, fz, hx - gateHalf, 2);
-  addCollider((gateHalf + hx) / 2, fz, hx - gateHalf, 2);
-  addCollider(hx, CZ, 2, (b.max.z - b.min.z) * s);
-  addCollider(-hx, CZ, 2, (b.max.z - b.min.z) * s);
-  addCollider(0, bz, hx * 2, 2);
-  addCollider(-4.6, 6.25, 3.5, 7.9);
-  addCollider(4.6, 6.25, 3.5, 7.9);
-  addCollider(0, -23.2, hx * 2, 7);
-  addCollider(-11.5, 1.5, 6, 6);
-  addCollider(11.5, 1.5, 6, 6);
+  for (const [rx, rz, rw, rd] of CASTLE_RECTS) addCollider(rx + rw / 2, rz + rd / 2, rw, rd);
   const door = new THREE.Group();
   door.add(box(4.6, 6.8, 0.5, MAT.woodD, 0, 3.4, 0));
   door.add(box(0.6, 0.6, 0.25, MAT.gold, 0, 3.4, 0.35));
@@ -464,24 +523,24 @@ function buildEnterableCastle() {
     const col = propInstance('p_column', 7.5);
     if (col) { col.position.set(sx, 0, -14); scene.add(regGLB(col)); addCollider(sx, -14, 1.7, 1.7); }
   }
-  buildTorch(-3, 0, -5, true);
-  buildTorch(3, 0, -5, true);
-  for (const [x, z] of [[-12, 1], [12, 1]]) {
+  buildTorch(-1.5, 0, -5, true);
+  buildTorch(4.5, 0, -5, true);
+  for (const [x, z] of [[-9, 1], [9.4, 2.5]]) {
     const wr = propInstance('wrack', 2.2);
     if (wr) { wr.position.set(x, 0, z); scene.add(regGLB(wr)); addCollider(x, z, 1.6, 1); }
   }
   const tg = propInstance('target', 2);
-  if (tg) { tg.position.set(9.8, 0, 7.8); scene.add(regGLB(tg)); addCollider(9.8, 7.8, 1.2, 1.2); }
-  for (const [x, z] of [[5.5, -13.6], [-8.8, -13], [13.5, 7]]) {
+  if (tg) { tg.position.set(12.4, 0, 9.3); scene.add(regGLB(tg)); addCollider(12.4, 9.3, 1.2, 1.2); }
+  for (const [x, z] of [[7, -13.6], [-8.05, -11.7], [15, 7]]) {
     const sk = propInstance('sack', 0.9);
     if (sk) { sk.position.set(x, 0, z); sk.rotation.y = Math.random() * 3; scene.add(regGLB(sk)); }
   }
   const wb = propInstance('wbarrow', 1.8);
-  if (wb) { wb.position.set(13.5, 0, 0); wb.rotation.y = 0.5; scene.add(regGLB(wb)); addCollider(13.5, 0, 1.8, 1); }
+  if (wb) { wb.position.set(13.5, 0, -2.5); wb.rotation.y = 0.5; scene.add(regGLB(wb)); addCollider(13.5, -2.5, 1.8, 1); }
   const tent1 = propInstance('tent', 4.5);
-  if (tent1) { tent1.position.set(26, 0, -14); tent1.rotation.y = -0.4; scene.add(regGLB(tent1)); addCollider(26, -14, 4.5, 4.5); }
+  if (tent1) { tent1.position.set(30.5, 0, -14); tent1.rotation.y = -0.4; scene.add(regGLB(tent1)); addCollider(30.5, -14, 4.5, 4.5); }
   const tent2 = propInstance('tent', 4.5);
-  if (tent2) { tent2.position.set(-26, 0, 32); tent2.rotation.y = 2.2; scene.add(regGLB(tent2)); addCollider(-26, 32, 4.5, 4.5); }
+  if (tent2) { tent2.position.set(-21.5, 0, 32); tent2.rotation.y = 2.2; scene.add(regGLB(tent2)); addCollider(-21.5, 32, 4.5, 4.5); }
 }
 
 function buildKeepFallback() {
@@ -572,21 +631,21 @@ function buildProps() {
     const fl = propInstance(k, 3.6);
     if (fl) { fl.position.set(x, 0, z); fl.rotation.y = Math.random() * 0.6 - 0.3; scene.add(regGLB(fl)); }
   }
-  for (const [x, z, ry] of [[-6.25, 3, Math.PI / 2], [6.25, 3, -Math.PI / 2], [-6.25, -5, Math.PI / 2], [6.25, -5, -Math.PI / 2]]) {
+  for (const [x, z, ry] of [[-5.35, 3, Math.PI / 2], [6.3, 3, -Math.PI / 2], [-6.85, -5, Math.PI / 2], [6.3, -5, -Math.PI / 2]]) {
     const sw = propInstance('p_swordwall', 1.5);
     if (sw) { sw.position.set(x, 1.9, z); sw.rotation.y = ry; scene.add(regGLB(sw)); }
   }
   const bed = propInstance('p_bed', 2.8);
   if (bed) { bed.position.set(-11.8, 0, -12.3); bed.rotation.y = Math.PI / 2; scene.add(regGLB(bed)); }
   const disp = propInstance('w_sword2h', 1.4);
-  if (disp) { disp.position.set(-3, 1.9, -15.55); scene.add(regGLB(disp)); }
+  if (disp) { disp.position.set(-5.35, 1.9, 2); disp.rotation.y = Math.PI / 2; scene.add(regGLB(disp)); }
   addModel(propInstance('d_candleT', 0.5), -1.6, 0, -7.6);
   addModel(propInstance('d_candleT', 0.5), 2.7, 0, -8.1);
-  addModel(propInstance('d_keyring', 0.7), 3, 2.4, -15.55);
+  addModel(propInstance('d_keyring', 0.7), -5.35, 2.4, 0.6);
   addModel(propInstance('d_swordB', 1.5), -20, 1.9, 40.9);
   addModel(propInstance('d_swordB', 1.5), 20, 1.9, 40.9);
   addModel(propInstance('d_stairs', 3), -13.5, 0, -13.5);
-  addModel(propInstance('d_shelfC', 2.4), -12, 0, -8);
+  addModel(propInstance('d_shelfC', 2.4), -12, 0, -9.6);
   addModel(propInstance('d_boxD', 1), 10.5, 0, 10);
   addModel(propInstance('d_boxD', 0.9), -10.5, 0, -1);
   addModel(propInstance('d_barrelD', 1.7), -19, 0, 18);
@@ -697,7 +756,7 @@ function buildProps() {
   cauldron.add(cyl(0.75, 0.55, 1, MAT.dark, 0, 0.6, 0, 12));
   cauldron.add(cyl(0.68, 0.68, 0.1, MAT.purple, 0, 1.05, 0, 12));
   for (const a of [0, 1, 2]) cauldron.add(box(0.12, 0.5, 0.12, MAT.dark, Math.cos(a * 2.1) * 0.7, 0.25, Math.sin(a * 2.1) * 0.7));
-  cauldron.position.set(-9.5, 0, -12.5); scene.add(reg(cauldron)); addCollider(-9.5, -12.5, 1.6, 1.6);
+  cauldron.position.set(-8.2, 0, -11.75); scene.add(reg(cauldron)); addCollider(-8.2, -11.75, 1.6, 1.6);
   const chestSpots = [
     { x: -24, z: -30, loot: 'heart' }, { x: 30, z: -20, loot: 'heart' }, { x: -32, z: 26, loot: 'coins' },
     { x: 20, z: 8, loot: 'heart' }, { x: -20, z: -4, loot: 'coins' }, { x: 26, z: 30, loot: 'coins' },
@@ -886,7 +945,9 @@ const KSK = KAY + 'KayKit-Character-Pack-Skeletons-1.0@main/addons/kaykit_charac
 const KHP = KAY + 'KayKit-Medieval-Hexagon-Pack-1.0@main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/';
 
 const MODEL_URLS = {
-  robot:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/RobotExpressive/RobotExpressive.glb',
+  cyclops: 'https://raw.githubusercontent.com/oosawak/cc0-monsters/main/files/converted/textured-cute-monster-pack/cyclops.glb',
+  crab:    'https://raw.githubusercontent.com/oosawak/cc0-monsters/main/files/converted/textured-cute-monster-pack/crab.glb',
+  cactus:  'https://raw.githubusercontent.com/oosawak/cc0-monsters/main/files/converted/textured-cute-monster-pack/cactus.glb',
   horse:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Horse.glb',
   fox:     KSK + 'Skeleton_Minion.glb',
   skelWar: KSK + 'Skeleton_Warrior.glb',
@@ -1081,7 +1142,7 @@ function makeGLBCharacter(key, targetH, faceCorrection, tint) {
     idle:   mk(findClip(key, ['idle', 'survey', 'stand'])),
     walk:   mk(findClip(key, ['walk'])),
     run:    mk(findClip(key, ['run', 'gallop', 'flying', 'flap'])),
-    attack: mk(findClip(key, ['punch', 'attack', 'jump'])),
+    attack: mk(findClip(key, ['punch', 'attack', 'bite', 'jump'])),
     death:  mk(findClip(key, ['death', 'die'])),
     jumpStart: mk(findClip(key, ['jump_start'])),
     jumpAir:   mk(findClip(key, ['jump_idle'])),
@@ -1090,6 +1151,7 @@ function makeGLBCharacter(key, targetH, faceCorrection, tint) {
     dodge:     mk(findClip(key, ['dodge_forward', 'dodge']))
   };
   if (!acts.walk) acts.walk = acts.run || acts.idle;
+  if (!acts.run) acts.run = acts.walk;
   if (!acts.idle) acts.idle = acts.walk;
   return { group, mixer, acts, gltf: true, mats };
 }
@@ -1214,6 +1276,14 @@ function buildPlayer() {
     player.handBone = findHandBone(player.group);
   }
   attachWeaponMesh('sword');
+  const rollPivot = new THREE.Group();
+  rollPivot.position.y = 0.55;
+  const rollInner = new THREE.Group();
+  rollInner.position.y = -0.55;
+  rollPivot.add(rollInner);
+  while (player.group.children.length) rollInner.add(player.group.children[0]);
+  player.group.add(rollPivot);
+  player.rollPivot = rollPivot;
   player.group.position.set(player.x, 0, player.z);
   scene.add(regGLB(player.group));
   if (player.acts.idle) setPlayerAction('idle');
@@ -1264,8 +1334,12 @@ function setPlayerWeapon(type) { attachWeaponMesh(type); }
 const MOB_TYPES = {
   fox:     { model: 'fox',    name: 'Squelette',       height: 0.95, face: 0,
              hp: 45,  dmg: 10, speed: 3.6, aggro: 16, atkRange: 1.4, coins: 12, r: 0.45 },
-  robot:   { model: 'robot',  name: 'Golem de fer',    height: 1.35, face: 0,
-             hp: 70,  dmg: 13, speed: 2.8, aggro: 14, atkRange: 1.6, coins: 22, r: 0.5 },
+  cyclops: { model: 'cyclops', name: 'Cyclope',        height: 1.5, face: 0,
+             hp: 70,  dmg: 13, speed: 2.8, aggro: 14, atkRange: 1.6, coins: 22, r: 0.55 },
+  crab:    { model: 'crab',    name: 'Crabe des rochers', height: 0.75, face: 0,
+             hp: 50,  dmg: 9,  speed: 2.9, aggro: 13, atkRange: 1.3, coins: 15, r: 0.5 },
+  cactus:  { model: 'cactus',  name: 'Cactus vivant',   height: 1.2, face: 0,
+             hp: 75,  dmg: 12, speed: 1.7, aggro: 12, atkRange: 1.4, coins: 20, r: 0.5 },
   bandit:  { model: 'bandit', name: 'Bandit masqué',   height: 1.3, face: 0,
              hp: 55,  dmg: 10, speed: 3.0, aggro: 14, atkRange: 1.5, coins: 18, r: 0.45 },
   knight:  { model: 'knight', name: 'Chevalier noir',  height: 1.5, face: 0, tint: 0x1a1a2e,
@@ -1274,23 +1348,24 @@ const MOB_TYPES = {
              hp: 85,  dmg: 14, speed: 3.0, aggro: 16, atkRange: 1.6, coins: 30, r: 0.5 },
   skelMage:{ model: 'skelMage', name: 'Nécromant', height: 1.4, face: 0, tint: 0x4a2d6b,
              hp: 60,  dmg: 16, speed: 2.4, aggro: 18, atkRange: 1.8, coins: 35, r: 0.5 },
-  boss:    { model: 'robot',  name: 'Gardien de Golem', height: 2.8, face: 0, tint: 0x8e1b1b, boss: true,
+  boss:    { model: 'cyclops', name: 'Gardien du Château', height: 2.8, face: 0, tint: 0x8e1b1b, boss: true,
              hp: 520, dmg: 28, speed: 2.6, aggro: 60, atkRange: 3.0, coins: 250, r: 1.2 }
 };
 
-const MOB_WPN = { fox: ['w_sword', 0.8], bandit: ['w_dagger', 0.45], knight: ['w_sword', 0.95], boss: ['w_axe2h', 2.0], skelWar: ['w_sword', 0.95], skelMage: ['w_staff', 1.5] };
+const MOB_WPN = { fox: ['w_sword', 0.8], bandit: ['w_dagger', 0.45], knight: ['w_sword', 0.95], skelWar: ['w_sword', 0.95], skelMage: ['w_staff', 1.5] };
 
 const WAVES = [
-  [ ['fox', -14, 24], ['fox', 14, 24], ['robot', -24, 10], ['robot', 24, 10], ['bandit', -22, -2],
-    ['bandit', 22, -2], ['fox', -30, 30], ['robot', 30, 30], ['bandit', -28, -32], ['fox', 28, -32],
-    ['skelWar', -20, 34] ],
-  [ ['fox', -14, 20], ['robot', 14, 20], ['bandit', -24, 4], ['bandit', 24, 4], ['knight', -8, 17],
-    ['knight', 8, 17], ['fox', -30, -10], ['robot', 30, -10], ['bandit', -26, 26], ['robot', 26, 26],
+  [ ['fox', -14, 24], ['fox', 14, 24], ['cyclops', -24, 10], ['cyclops', 24, 10], ['bandit', -22, -2],
+    ['bandit', 22, -2], ['fox', -30, 30], ['cyclops', 30, 30], ['bandit', -28, -32], ['fox', 28, -32],
+    ['skelWar', -20, 34], ['crab', -10, 40], ['cactus', 16, 26] ],
+  [ ['fox', -14, 20], ['cyclops', 14, 20], ['bandit', -24, 4], ['bandit', 24, 4], ['knight', -8, 17],
+    ['knight', 8, 17], ['fox', -30, -10], ['cyclops', 30, -10], ['bandit', -26, 26], ['cyclops', 26, 26],
     ['fox', -6, 16], ['knight', 6, 16],
-    ['skelWar', -32, -22], ['skelWar', 32, 18], ['skelMage', 0, 32] ],
-  [ ['knight', -8, 17], ['knight', 8, 17], ['robot', -20, 0], ['robot', 20, 0], ['fox', -20, -10],
-    ['fox', 20, -10], ['bandit', 0, 17], ['robot', -22, 18], ['fox', 22, 18], ['knight', 0, 18],
-    ['skelWar', -14, 30], ['skelWar', 14, 30], ['skelMage', -28, 8], ['skelMage', 28, -20] ]
+    ['skelWar', -32, -22], ['skelWar', 32, 18], ['skelMage', 0, 32], ['crab', -34, 8], ['cactus', 34, -18] ],
+  [ ['knight', -8, 17], ['knight', 8, 17], ['cyclops', -20, 0], ['cyclops', 20, 0], ['fox', -20, -10],
+    ['fox', 20, -10], ['bandit', 0, 17], ['cyclops', -22, 18], ['fox', 22, 18], ['knight', 0, 18],
+    ['skelWar', -14, 30], ['skelWar', 14, 30], ['skelMage', -28, 8], ['skelMage', 28, -20],
+    ['crab', 0, -32], ['cactus', -18, -28] ]
 ];
 
 function spawnMonster(type, x, z) {
@@ -1820,7 +1895,7 @@ const NPC_DEFS = [
       'Les torches t\'indiquent le chemin la nuit. Méfie-toi du Gardien dans la cour du château.',
       'La couronne d\'Eldoria vaut une fortune. Ramasse toutes les pièces sur ton chemin !'
     ] },
-  { key: 'npcBarb', name: 'Orim le Forgeron', x: 57, z: 27, face: 2.2, tint: 0x6b4423,
+  { key: 'npcBarb', name: 'Orim le Forgeron', x: 10.5, z: 21, face: 2.2, tint: 0x6b4423,
     lines: [
       'Bienvenue à la forge d\'Eldoria ! Mes meilleures armes dorment dans les coffres de la basse-cour.',
       'Hache, lance, marteau… ouvre-les tous, l\'épée de fer fait pâle figure à côté !',
@@ -1832,7 +1907,7 @@ const NPC_DEFS = [
       'Il faut réunir les 3 clés dorées : elles apparaissent aux coins de la cour quand la nuit tombe.',
       'Une fois la porte ouverte, le Gardien de Golem t\'attendra à l\'intérieur. Sois prêt !'
     ] },
-  { key: 'npcRogue', name: 'Maera la Marchande', x: 47, z: 36, face: 0.84,
+  { key: 'npcRogue', name: 'Maera la Marchande', x: -11, z: 24, face: 0.84,
     lines: [
       'Des pièces d\'or traînent partout dans le château, paraît-il… Ramasse-les, ça rapporte gros !',
       'La nuit, suis les torches : elles éclairent le chemin vers les clés et les coffres.',
@@ -1991,11 +2066,14 @@ function updatePlayer(dt) {
   const speed = state.dodging > 0 ? 11.5 : 7.0;
   const analog = input.joyId !== null ? Math.max(0.22, Math.min(1, input.mag)) : 1;
   const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
-  let vx = (input.fwd * sin + input.strafe * cos) * speed * analog;
-  let vz = (input.fwd * cos - input.strafe * sin) * speed * analog;
+  let vx = (input.fwd * sin - input.strafe * cos) * speed * analog;
+  let vz = (input.fwd * cos + input.strafe * sin) * speed * analog;
   if (state.attacking) { vx *= 0.35; vz *= 0.35; }
 
-  if (state.dodging > 0) { state.dodging -= dt; state.invuln = Math.max(state.invuln, 0.1); }
+  if (state.dodging > 0) {
+    state.dodging -= dt; state.invuln = Math.max(state.invuln, 0.1);
+    if (player.rollPivot) player.rollPivot.rotation.x = (1 - state.dodging / 0.4) * Math.PI * 2;
+  } else if (player.rollPivot && player.rollPivot.rotation.x !== 0) player.rollPivot.rotation.x = 0;
 
   const wasGround = state.onGround;
   if (input.wantJump && state.onGround) { state.vy = 7.5; state.onGround = false; sfx(300, 0.12, 'sine', 0.08, 200); }
