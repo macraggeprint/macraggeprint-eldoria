@@ -22,9 +22,10 @@ FPS d'arène **multijoueur en ligne** (2 à 8 joueurs) en un seul fichier HTML :
 
 - **5 armes** avec projectiles visibles et recul : pistolet, revolver, fusil d'assaut (auto), sniper (90 dégâts) et blaster (auto, cyan Eldoria).
 - **3 personnages riggés** (soldat, robot, xbot) avec animations Idle/Walk/Run/Saut/Mort, arme tenue dans la main droite.
-- **Pads d'armes** flottants (5 sur la carte, réapparition 8 s), caisses, colonnes et portails laser comme couverture.
+- **Arène close** style avant-poste sci-fi : sol d'acier, murs d'enceinte, conteneurs, caisses militaires, tonneaux, tourelle et antenne comme couvertures, ville en silhouette dans la brume.
+- **Pads d'armes** flottants (5 sur la carte, réapparition 8 s).
 - **En ligne** : pair-à-pair via WebRTC (PeerJS), hôte arbitre (dégâts, éliminations, pads, chrono). Un joueur crée la partie et partage le code à 5 caractères.
-- **Commandes** : ZQSD/WASD/flèches, Maj sprint, Espace saut, clic gauche tir (maintien pour les armes auto), clic droit ou R pour viser (zoom), molette caméra. Mobile : joystick + boutons TIR / VISÉE / SAUT.
+- **Commandes** : ZQSD/WASD/flèches, Maj sprint, Espace saut, clic gauche tir (maintien pour les armes auto), clic droit ou R pour viser (zoom), souris pour la caméra (glisser ou verrouillage du pointeur), molette distance. Mobile : joystick + boutons TIR / VISÉE / SAUT.
 - **En local** : téléchargez le fichier et ouvrez-le (connexion Internet requise).
 - Tous les objets 3D sont des modèles chargés en ligne : Soldier / Robot Expressive / Xbot (three.js examples), armes et décor de la bibliothèque CC0 [shooter-asset-library](https://github.com/Touhid-HZ/shooter-asset-library).
 
