@@ -1,11 +1,32 @@
-# Les Cendres d'Eldoria
+# Eldoria — Jeux 3D
+
+Jeux en fichiers HTML uniques (Three.js).
+
+## Les Cendres d'Eldoria
 
 Action-RPG 3D en un seul fichier HTML (Three.js r128). Ouvrez `les-cendres-deldoria.html` dans un navigateur (connexion Internet requise pour les bibliothèques et modèles CDN).
 
-## Jouer
+## La Ruée aux Canards d'Eldoria
 
-- **En local** : téléchargez le fichier (`raw` → clic droit → *Enregistrer sous*) puis double-cliquez dessus.
-- **En ligne** : activez GitHub Pages (*Settings → Pages → Branch: main*), puis ouvrez `https://macraggeprint.github.io/macraggeprint-eldoria/les-cendres-deldoria.html`.
+Jeu 3D **multijoueur en ligne** (2 à 8 joueurs) en un seul fichier HTML : `la-ruee-aux-canards.html`. Chacun incarne un renard ou un soldat animé sur une arène flottante et ramasse un maximum de canards en 2 minutes — les canards en or valent 3 points, et on peut tomber dans le vide.
+
+- **En ligne** : `https://macraggeprint.github.io/macraggeprint-eldoria/la-ruee-aux-canards.html`
+- **En local** : téléchargez le fichier et ouvrez-le (connexion Internet requise).
+- **Multijoueur** : pair-à-pair via WebRTC (PeerJS). Un joueur crée une partie et partage le code à 5 caractères ; les autres le saisissent pour rejoindre. L'hôte arbitre la partie (scores, canards, chrono).
+- **Commandes** : ZQSD/flèches pour courir, Maj pour marcher, Espace pour sauter, glisser + molette pour la caméra. Mobile : joystick tactile, bouton SAUT, glisser à droite pour tourner.
+- Tous les objets 3D du jeu sont des modèles chargés en ligne : Fox, Duck, Box, DamagedHelmet (Khronos glTF samples) et Soldier (three.js examples).
+
+## Eldoria Strike — Arena Royale
+
+FPS d'arène **multijoueur en ligne** (2 à 8 joueurs) en un seul fichier HTML : `eldoria-strike.html`. Arène de 64×64 m, match de 3 minutes, éliminations, réapparition et régénération — le dernier à avoir le plus d'éliminations gagne le podium.
+
+- **5 armes** avec projectiles visibles et recul : pistolet, revolver, fusil d'assaut (auto), sniper (90 dégâts) et blaster (auto, cyan Eldoria).
+- **3 personnages riggés** (soldat, robot, xbot) avec animations Idle/Walk/Run/Saut/Mort, arme tenue dans la main droite.
+- **Pads d'armes** flottants (5 sur la carte, réapparition 8 s), caisses, colonnes et portails laser comme couverture.
+- **En ligne** : pair-à-pair via WebRTC (PeerJS), hôte arbitre (dégâts, éliminations, pads, chrono). Un joueur crée la partie et partage le code à 5 caractères.
+- **Commandes** : ZQSD/WASD/flèches, Maj sprint, Espace saut, clic gauche tir (maintien pour les armes auto), clic droit ou R pour viser (zoom), molette caméra. Mobile : joystick + boutons TIR / VISÉE / SAUT.
+- **En local** : téléchargez le fichier et ouvrez-le (connexion Internet requise).
+- Tous les objets 3D sont des modèles chargés en ligne : Soldier / Robot Expressive / Xbot (three.js examples), armes et décor de la bibliothèque CC0 [shooter-asset-library](https://github.com/Touhid-HZ/shooter-asset-library).
 
 ## Commandes
 
@@ -21,5 +42,7 @@ Action-RPG 3D en un seul fichier HTML (Three.js r128). Ouvrez `les-cendres-deldo
 ## Crédits
 
 - Modèles GLB : exemples officiels three.js r128 (Soldier, Horse, Flamingo, Parrot, Stork) — [mrdoob/three.js](https://github.com/mrdoob/three.js), licence MIT.
+- Modèles GLB : [Khronos glTF Sample Models](https://github.com/KhronosGroup/glTF-Sample-Models) (Fox, Duck, Box, DamagedHelmet), licences variées.
 - Modèle FBX du héros : fourni par l'auteur du jeu.
-- Moteur : [Three.js](https://threejs.org) r128, licence MIT.
+- Moteur : [Three.js](https://threejs.org) r128, licence MIT. Réseau : [PeerJS](https://peerjs.com), licence MIT.
+- Armes et décor d'Eldoria Strike : [Touhid-HZ/shooter-asset-library](https://github.com/Touhid-HZ/shooter-asset-library) (modèles Kenney, CC0).
