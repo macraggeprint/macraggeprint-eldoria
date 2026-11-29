@@ -68,7 +68,7 @@
     <div id="weapon">Épée de fer</div>
   </div>
   <div id="objective">🎯 Nettoie la basse-cour des créatures</div>
-  <div id="modelCount">Modèles 3D : <b id="mc">0</b> • GLB animés : <b id="gcnt">0</b></div>
+  <div id="modelCount">Modèles 3D : <b id="mc">0</b> • modèles GLB réels : <b id="gcnt">0</b></div>
   <div id="hint"></div>
   <div id="toasts"></div>
   <div id="vignette"></div>
@@ -89,7 +89,7 @@
 </div>
 <div class="screen" id="intro" style="display:none">
   <h1>🏰 Le Château d'Eldoria</h1>
-  <p>Le château est envahi ! Traversez <b style="color:#ffd76e">3 niveaux</b> : la Basse-Cour, le Grand Hall et la Salle du Trône. Loups, golems de fer, bandits et chevaliers noirs (modèles GLB animés et texturés de three.js et Khronos) vous attendent. Trouvez les <b style="color:#ffd76e">3 clés dorées</b>, affrontez le Gardien de Golem et récupérez la couronne !</p>
+  <p>Le château est envahi ! Traversez <b style="color:#ffd76e">3 niveaux</b> : la Basse-Cour, le Grand Hall et la Salle du Trône. Loups, golems de fer, bandits et chevaliers noirs (vrais modèles GLB animés et texturés : three.js, Khronos et KayKit — château, tours, village, armes et décors compris) vous attendent. Trouvez les <b style="color:#ffd76e">3 clés dorées</b>, affrontez le Gardien de Golem et récupérez la couronne !</p>
   <div class="keys">
     🖥️ <b>ZQSD / WASD / Flèches</b> : se déplacer • <b>Souris (glisser)</b> : caméra<br>
     <b>Clic / J</b> : attaquer • <b>E</b> : interagir • <b>Espace</b> : sauter • <b>Maj</b> : esquive<br>
@@ -124,7 +124,8 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
    LE CHATEAU D'ELDORIA v2
    - Modeles GLB reels animes et textures depuis Internet
      (three.js r160 : Soldier, RobotExpressive, Horse, Flamingo,
-      Parrot, Stork — Khronos : Fox, CesiumMan)
+      Parrot, Stork — Khronos : Fox, CesiumMan — KayKit : Knight,
+      grand chateau medieval, tours, village, armes et props)
    - 3 niveaux avec vagues de monstres et ambiances evolutives
    - Fallback procedural si un modele ne charge pas
    ================================================================ */
@@ -338,16 +339,23 @@ function buildWalls() {
     addCollider(sx, 0, 2, half*2 + 2);
   }
   const corners = [[-half, -half], [half, -half], [-half, half], [half, half]];
+  let ti = 0;
   for (const [cx, cz] of corners) {
-    const t = new THREE.Group();
-    t.add(cyl(3.4, 3.8, H + 4, MAT.wall, 0, (H+4)/2, 0, 12));
-    t.add(cyl(4.1, 4.1, 1.4, MAT.dark, 0, H + 4.7, 0, 12));
-    t.add(cyl(4.3, 3.6, 2.4, MAT.roof, 0, H + 6.4, 0, 12));
-    t.add(cyl(0.06, 0.06, 3, MAT.iron, 0, H + 9, 0, 5));
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1), MAT.banner);
-    fl.position.set(0.85, H + 10, 0); t.add(fl);
-    t.position.set(cx, 0, cz);
-    scene.add(reg(t));
+    const t = propInstance(ti++ % 2 ? 'towerB' : 'towerA', 16);
+    if (t) {
+      t.position.set(cx, 0, cz);
+      scene.add(regGLB(t));
+    } else {
+      const t0 = new THREE.Group();
+      t0.add(cyl(3.4, 3.8, H + 4, MAT.wall, 0, (H+4)/2, 0, 12));
+      t0.add(cyl(4.1, 4.1, 1.4, MAT.dark, 0, H + 4.7, 0, 12));
+      t0.add(cyl(4.3, 3.6, 2.4, MAT.roof, 0, H + 6.4, 0, 12));
+      t0.add(cyl(0.06, 0.06, 3, MAT.iron, 0, H + 9, 0, 5));
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1), MAT.banner);
+      fl.position.set(0.85, H + 10, 0); t0.add(fl);
+      t0.position.set(cx, 0, cz);
+      scene.add(reg(t0));
+    }
     addCollider(cx, cz, 7.2, 7.2);
   }
 }
@@ -381,25 +389,30 @@ function buildKeep() {
   }
   scene.add(reg(cr));
   for (const px of [-8, 8]) for (const pz of [-7, 1]) {
-    scene.add(reg(cyl(0.7, 0.8, H, MAT.marble, px, H/2, pz, 10)));
+    const col = propInstance('p_column', 7.8);
+    if (col) { col.position.set(px, 0, pz); scene.add(regGLB(col)); }
+    else scene.add(reg(cyl(0.7, 0.8, H, MAT.marble, px, H/2, pz, 10)));
     addCollider(px, pz, 1.7, 1.7);
   }
 }
 
 function buildTorch(x, y, z, withLight) {
-  const t = new THREE.Group();
-  t.add(cyl(0.09, 0.12, 0.7, MAT.woodD, 0, -0.2, 0, 6));
-  t.add(cyl(0.22, 0.12, 0.3, MAT.dark, 0, 0.25, 0, 8));
+  let t = propInstance('p_torch', 1.2);
+  if (!t) {
+    t = new THREE.Group();
+    t.add(cyl(0.09, 0.12, 0.7, MAT.woodD, 0, -0.2, 0, 6));
+    t.add(cyl(0.22, 0.12, 0.3, MAT.dark, 0, 0.25, 0, 8));
+  }
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 7), MAT.flame.clone());
-  flame.position.y = 0.65; t.add(flame);
+  flame.position.y = t.userData.glb ? 0.85 : 0.65; t.add(flame);
   world.flames.push(flame);
   if (withLight) {
     const li = new THREE.PointLight(0xff9540, 14, 16, 1.6);
-    li.position.y = 0.7; t.add(li);
+    li.position.y = 0.9; t.add(li);
     flame.userData.light = li;
   }
   t.position.set(x, y, z);
-  scene.add(reg(t));
+  scene.add(t.userData.glb ? regGLB(t) : reg(t));
 }
 
 function buildProps() {
@@ -426,20 +439,39 @@ function buildProps() {
     const b = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.2), MAT.banner);
     b.position.set(x, y, z); b.castShadow = true; scene.add(reg(b));
   }
+  for (const [x, z, ry] of [[-12.1, -19, Math.PI / 2], [12.1, -19, -Math.PI / 2], [-12.1, 8, Math.PI / 2], [12.1, 8, -Math.PI / 2]]) {
+    const sw = propInstance('p_swordwall', 1.5);
+    if (sw) { sw.position.set(x, 1.9, z); sw.rotation.y = ry; scene.add(regGLB(sw)); }
+  }
+  const bed = propInstance('p_bed', 2.8);
+  if (bed) { bed.position.set(9, 0, -19); bed.rotation.y = Math.PI / 2; scene.add(regGLB(bed)); }
+  const disp = propInstance('w_sword2h', 1.8);
+  if (disp) { disp.position.set(0, 1.9, -24.6); scene.add(regGLB(disp)); }
   for (const [x, z] of [[-14, 14], [-15, 12.5], [14, 14], [15.4, 12.2], [-22, 24], [-21, 26], [22, 26],
     [24, -24], [-26, -28], [28, 20], [-30, -10], [12, -28]]) {
-    const b = new THREE.Group();
-    b.add(cyl(0.55, 0.55, 1.1, MAT.woodD, 0, 0.55, 0, 10));
-    b.add(cyl(0.58, 0.58, 0.08, MAT.dark, 0, 0.3, 0, 10));
-    b.add(cyl(0.58, 0.58, 0.08, MAT.dark, 0, 0.8, 0, 10));
-    b.position.set(x, 0, z); b.rotation.y = Math.random() * 3; scene.add(reg(b));
+    let b = propInstance(Math.random() < 0.5 ? 'p_barrel' : 'p_barrels', 1.6);
+    if (b) {
+      b.position.set(x, 0, z); b.rotation.y = Math.random() * 3; scene.add(regGLB(b));
+    } else {
+      b = new THREE.Group();
+      b.add(cyl(0.55, 0.55, 1.1, MAT.woodD, 0, 0.55, 0, 10));
+      b.add(cyl(0.58, 0.58, 0.08, MAT.dark, 0, 0.3, 0, 10));
+      b.add(cyl(0.58, 0.58, 0.08, MAT.dark, 0, 0.8, 0, 10));
+      b.position.set(x, 0, z); b.rotation.y = Math.random() * 3; scene.add(reg(b));
+    }
     addCollider(x, z, 1.2, 1.2);
   }
+  for (const [x, z] of [[-16, 18], [17, 17], [-24, 20]]) addModel(propInstance('p_keg', 1.1), x, 0, z);
   for (const [x, z] of [[-13, 15.5], [13.2, 15.8], [-23, 22], [26, 18], [-27, 18], [18, -26], [-18, -27], [8, -30], [-8, 29], [30, -6]]) {
-    const c = new THREE.Group();
-    c.add(box(1, 1, 1, MAT.wood, 0, 0.5, 0));
-    c.add(box(1.04, 0.12, 1.04, MAT.woodD, 0, 0.5, 0));
-    c.position.set(x, 0, z); c.rotation.y = Math.random(); scene.add(reg(c));
+    let c = propInstance('p_crates', 1.9);
+    if (c) {
+      c.position.set(x, 0, z); c.rotation.y = Math.random(); scene.add(regGLB(c));
+    } else {
+      c = new THREE.Group();
+      c.add(box(1, 1, 1, MAT.wood, 0, 0.5, 0));
+      c.add(box(1.04, 0.12, 1.04, MAT.woodD, 0, 0.5, 0));
+      c.position.set(x, 0, z); c.rotation.y = Math.random(); scene.add(reg(c));
+    }
     addCollider(x, z, 1, 1);
   }
   const fp = new THREE.Group();
@@ -454,18 +486,26 @@ function buildProps() {
   fp.position.set(0, 0, -12.9); scene.add(reg(fp));
   addCollider(0, -12.9, 4.4, 1.6);
   for (const [x, z] of [[-6, -4], [6, -4]]) {
-    const tb = new THREE.Group();
-    tb.add(box(4.6, 0.22, 1.6, MAT.wood, 0, 1.05, 0));
-    for (const lx of [-2, 2]) for (const lz of [-0.6, 0.6]) tb.add(box(0.18, 1, 0.18, MAT.woodD, lx, 0.5, lz));
-    tb.position.set(x, 0, z); scene.add(reg(tb)); addCollider(x, z, 4.6, 1.8);
-    for (const i of [-1, 1]) {
-      const bench = new THREE.Group();
-      bench.add(box(4, 0.16, 0.6, MAT.wood, 0, 0.55, 0));
-      bench.add(box(0.16, 0.5, 0.5, MAT.woodD, -1.7, 0.27, 0));
-      bench.add(box(0.16, 0.5, 0.5, MAT.woodD, 1.7, 0.27, 0));
-      bench.position.set(x, 0, z + i * 1.6); scene.add(reg(bench));
+    const tb = propInstance('p_table', 5);
+    if (tb) {
+      tb.position.set(x, 0, z); scene.add(regGLB(tb));
+    } else {
+      const tb0 = new THREE.Group();
+      tb0.add(box(4.6, 0.22, 1.6, MAT.wood, 0, 1.05, 0));
+      for (const lx of [-2, 2]) for (const lz of [-0.6, 0.6]) tb0.add(box(0.18, 1, 0.18, MAT.woodD, lx, 0.5, lz));
+      tb0.position.set(x, 0, z); scene.add(reg(tb0));
     }
+    addCollider(x, z, 4.6, 1.8);
+    for (const i of [-1, 1]) {
+      const bench = propInstance('p_stool', 0.9);
+      if (bench) { bench.position.set(x, 0, z + i * 1.7); scene.add(regGLB(bench)); }
+    }
+    addModel(propInstance('p_chair', 1.1), x + 2.9, 0, z);
+    addModel(propInstance('p_plate', 0.55), x - 1.1, 1.18, z);
+    addModel(propInstance('p_candle', 0.6), x + 1.2, 1.18, z);
+    addModel(propInstance('p_bottle', 0.45), x, 1.18, z + 0.4);
   }
+  for (const [x, z] of [[-9, -9], [9, -9]]) addModel(propInstance('p_tableS', 1.9), x, 0, z);
   const bt = new THREE.Group();
   bt.add(box(5, 0.22, 1.8, MAT.wood, 0, 1.05, 0));
   for (const lx of [-2.1, 2.1]) for (const lz of [-0.7, 0.7]) bt.add(box(0.2, 1, 0.2, MAT.woodD, lx, 0.5, lz));
@@ -477,14 +517,20 @@ function buildProps() {
   throne.add(box(0.3, 1.2, 1.6, MAT.gold, 0.8, 1, 0));
   throne.position.set(0, 0, -10.2); scene.add(reg(throne)); addCollider(0, -10.2, 1.8, 1.8);
   for (const [x, z] of [[-12, -1.4], [-12, 1.4], [12, -1.4], [12, 1.4], [-12, -5], [12, -5]]) {
-    const sh = new THREE.Group();
-    sh.add(box(2.4, 3.4, 0.5, MAT.woodD, 0, 1.7, 0));
-    for (let i = 0; i < 3; i++) {
-      sh.add(box(2.2, 0.1, 0.44, MAT.wood, 0, 0.9 + i * 1.05, 0.06));
-      for (let b = 0; b < 4; b++) sh.add(box(0.3, 0.7, 0.3,
-        [MAT.red, MAT.blue, MAT.purple, MAT.leaf][(i + b) % 4], -0.8 + b * 0.5, 1.35 + i * 1.05, 0.06));
+    const sh = propInstance('p_shelf', 3.8);
+    if (sh) {
+      sh.position.set(x, 0, z); scene.add(regGLB(sh));
+    } else {
+      const sh0 = new THREE.Group();
+      sh0.add(box(2.4, 3.4, 0.5, MAT.woodD, 0, 1.7, 0));
+      for (let i = 0; i < 3; i++) {
+        sh0.add(box(2.2, 0.1, 0.44, MAT.wood, 0, 0.9 + i * 1.05, 0.06));
+        for (let b = 0; b < 4; b++) sh0.add(box(0.3, 0.7, 0.3,
+          [MAT.red, MAT.blue, MAT.purple, MAT.leaf][(i + b) % 4], -0.8 + b * 0.5, 1.35 + i * 1.05, 0.06));
+      }
+      sh0.position.set(x, 0, z); scene.add(reg(sh0));
     }
-    sh.position.set(x, 0, z); scene.add(reg(sh)); addCollider(x, z, 2.4, 0.6);
+    addCollider(x, z, 2.4, 0.6);
   }
   const cauldron = new THREE.Group();
   cauldron.add(cyl(0.75, 0.55, 1, MAT.dark, 0, 0.6, 0, 12));
@@ -529,36 +575,87 @@ function buildProps() {
     const hay = sph(0.7, MAT.leafD, 0, 1.05, 0, 7); hay.scale.y = 0.7; cart.add(hay);
     cart.position.set(x, 0, z); cart.rotation.y = r; scene.add(reg(cart)); addCollider(x, z, 3, 2);
   }
+  let tri = 0;
   for (const [x, z] of [[-50, 10], [-55, -20], [52, 18], [48, -30], [-46, -38], [55, 40], [-58, 34],
     [40, 55], [-40, 52], [0, -58], [60, -5], [-62, -5], [35, -52], [-35, 50], [58, 30], [-52, 22]]) {
-    const tr = new THREE.Group();
-    const h = 2.5 + Math.random() * 2;
-    tr.add(cyl(0.25, 0.4, h, MAT.woodD, 0, h/2, 0, 7));
-    tr.add(sph(1.6 + Math.random() * 0.6, MAT.leaf, 0, h + 0.9, 0, 8));
-    tr.add(sph(1.1, MAT.leafD, 0.8, h + 0.2, 0.4, 8));
-    tr.add(sph(1, MAT.leafD, -0.7, h + 0.3, -0.4, 8));
-    tr.position.set(x, 0, z); scene.add(reg(tr));
+    const tr = propInstance(tri++ % 2 ? 'p_trunkB' : 'p_trunkA', 5 + Math.random() * 2.5);
+    if (tr) {
+      tr.position.set(x, 0, z); tr.rotation.y = Math.random() * 3; scene.add(regGLB(tr));
+    } else {
+      const tr0 = new THREE.Group();
+      const h = 2.5 + Math.random() * 2;
+      tr0.add(cyl(0.25, 0.4, h, MAT.woodD, 0, h/2, 0, 7));
+      tr0.add(sph(1.6 + Math.random() * 0.6, MAT.leaf, 0, h + 0.9, 0, 8));
+      tr0.add(sph(1.1, MAT.leafD, 0.8, h + 0.2, 0.4, 8));
+      tr0.add(sph(1, MAT.leafD, -0.7, h + 0.3, -0.4, 8));
+      tr0.position.set(x, 0, z); scene.add(reg(tr0));
+    }
   }
   for (const [x, z] of [[-45, 0], [45, 5], [-38, -34], [38, 34], [-56, 12], [56, -12], [-30, 38], [30, -38], [48, 44], [-48, -44]]) {
-    const rk = new THREE.Group();
-    const s = 0.7 + Math.random() * 0.9;
-    const m = sph(s, MAT.stone, 0, s * 0.6, 0, 6); m.scale.set(1, 0.7, 1.2);
-    rk.add(m);
-    rk.add(sph(s * 0.5, MAT.stone, s * 0.7, s * 0.3, s * 0.4, 5));
-    rk.position.set(x, 0, z); rk.rotation.y = Math.random() * 3; scene.add(reg(rk));
+    const rk = propInstance('p_rubble', 1.7 + Math.random() * 0.8);
+    if (rk) {
+      rk.position.set(x, 0, z); rk.rotation.y = Math.random() * 3; scene.add(regGLB(rk));
+    } else {
+      const rk0 = new THREE.Group();
+      const s = 0.7 + Math.random() * 0.9;
+      const m = sph(s, MAT.stone, 0, s * 0.6, 0, 6); m.scale.set(1, 0.7, 1.2);
+      rk0.add(m);
+      rk0.add(sph(s * 0.5, MAT.stone, s * 0.7, s * 0.3, s * 0.4, 5));
+      rk0.position.set(x, 0, z); rk0.rotation.y = Math.random() * 3; scene.add(reg(rk0));
+    }
   }
-  const well = new THREE.Group();
-  well.add(cyl(1.3, 1.4, 1, MAT.stone, 0, 0.5, 0, 12));
-  well.add(cyl(1.1, 1.1, 0.15, MAT.dark, 0, 1, 0, 12));
-  for (const wx of [-1.2, 1.2]) well.add(box(0.15, 2.2, 0.15, MAT.woodD, wx, 2, 0));
-  well.add(box(3, 0.15, 1.6, MAT.roof, 0, 3.1, 0));
-  well.add(box(0.3, 0.3, 0.3, MAT.woodD, 0, 1.8, 0));
-  well.add(cyl(0.03, 0.03, 1.2, MAT.iron, 0, 2.4, 0, 5));
-  well.position.set(-20, 0, 4); scene.add(reg(well)); addCollider(-20, 4, 3, 3);
+  const well = propInstance('wellb', 5.5);
+  if (well) {
+    well.position.set(-20, 0, 4); scene.add(regGLB(well));
+  } else {
+    const w0 = new THREE.Group();
+    w0.add(cyl(1.3, 1.4, 1, MAT.stone, 0, 0.5, 0, 12));
+    w0.add(cyl(1.1, 1.1, 0.15, MAT.dark, 0, 1, 0, 12));
+    for (const wx of [-1.2, 1.2]) w0.add(box(0.15, 2.2, 0.15, MAT.woodD, wx, 2, 0));
+    w0.add(box(3, 0.15, 1.6, MAT.roof, 0, 3.1, 0));
+    w0.add(box(0.3, 0.3, 0.3, MAT.woodD, 0, 1.8, 0));
+    w0.add(cyl(0.03, 0.03, 1.2, MAT.iron, 0, 2.4, 0, 5));
+    w0.position.set(-20, 0, 4); scene.add(reg(w0));
+  }
+  addCollider(-20, 4, 3, 3);
+  addModel(propInstance('p_pillar', 2.8), -4, 0, -10.2);
+  addModel(propInstance('p_pillar', 2.8), 4, 0, -10.2);
 }
+
+function buildGrandCastle() {
+  const c = propInstance('castle', 52);
+  if (c) {
+    c.position.set(0, 0, -88);
+    scene.add(regGLB(c));
+    addCollider(0, -88, 55, 36);
+  }
+  const village = [
+    ['homeA', -58, 26, 0.5], ['homeA', 58, -18, -2.1], ['homeA', -60, -26, 2.4],
+    ['tavern', -66, -2, 1.7], ['blacksmith', 66, 20, -1.3], ['wellb', 52, 34, 0.7]
+  ];
+  for (const [k, x, z, ry] of village) {
+    const m = propInstance(k, 14);
+    if (m) {
+      m.position.set(x, 0, z); m.rotation.y = ry;
+      scene.add(regGLB(m)); addCollider(x, z, 10, 10);
+    }
+  }
+}
+
+const WPN_MODEL = { sword: 'w_sword', axe: 'w_axe', spear: 'w_staff', hammer: 'w_axe2h' };
 
 function makeWeaponMesh(type) {
   const g = new THREE.Group();
+  const rk = WPN_MODEL[type];
+  if (rk && MODELS[rk]) {
+    const inner = MODELS[rk].scene.clone(true);
+    const b = new THREE.Box3().setFromObject(inner);
+    const h = Math.max(0.001, b.max.y - b.min.y);
+    inner.scale.setScalar(1.6 / h);
+    inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    g.add(inner);
+    return g;
+  }
   const metal = new THREE.MeshStandardMaterial({ color: WEAPONS[type].color, metalness: .75, roughness: .35 });
   if (type === 'sword') {
     g.add(box(0.09, 1.5, 0.03, metal, 0, 0.95, 0));
@@ -598,17 +695,23 @@ function makeChest(x, z, loot) {
 function makePickup(kind, x, z, extra) {
   const g = new THREE.Group();
   if (kind === 'key') {
-    g.add(cyl(0.05, 0.05, 0.5, MAT.gold, 0, 0.25, 0, 6));
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.05, 6, 12), MAT.gold);
-    ring.position.y = 0.55; g.add(ring);
-    g.add(box(0.18, 0.06, 0.05, MAT.gold, 0.08, 0.1, 0));
+    const k = propInstance('p_key', 0.6);
+    if (k) g.add(k);
+    else {
+      g.add(cyl(0.05, 0.05, 0.5, MAT.gold, 0, 0.25, 0, 6));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.05, 6, 12), MAT.gold);
+      ring.position.y = 0.55; g.add(ring);
+      g.add(box(0.18, 0.06, 0.05, MAT.gold, 0.08, 0.1, 0));
+    }
   } else if (kind === 'heart') {
     const hm = new THREE.MeshStandardMaterial({ color: 0xe63946, emissive: 0x551111, roughness: .5 });
     g.add(sph(0.22, hm, -0.13, 0.2, 0, 8));
     g.add(sph(0.22, hm, 0.13, 0.2, 0, 8));
     g.add(box(0.4, 0.34, 0.34, hm, 0, 0.08, 0));
   } else if (kind === 'coins') {
-    for (let i = 0; i < 4; i++) {
+    const cs = propInstance('p_coin', 0.5);
+    if (cs) g.add(cs);
+    else for (let i = 0; i < 4; i++) {
       const coin = cyl(0.18, 0.18, 0.05, MAT.gold, (Math.random()-.5)*0.5, 0.15 + Math.random()*0.1, (Math.random()-.5)*0.5, 10);
       coin.rotation.x = Math.PI/2; coin.rotation.z = Math.random(); g.add(coin);
     }
@@ -632,6 +735,12 @@ const PICKUP_LABELS = {
 };
 
 /* ---------------- Chargement des modeles GLB reels ---------------- */
+const KAY = 'https://cdn.jsdelivr.net/gh/KayKit-Game-Assets/';
+const KMH = KAY + 'KayKit-Medieval-Hexagon-Pack-1.0@main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/';
+const KDR = KAY + 'KayKit-Dungeon-Remastered-1.0@main/addons/kaykit_dungeon_remastered/Assets/gltf/';
+const KWA = KAY + 'KayKit-Character-Pack-Adventures-1.0@main/addons/kaykit_character_pack_adventures/Assets/gltf/';
+const KCH = KAY + 'KayKit-Character-Pack-Adventures-1.0@main/addons/kaykit_character_pack_adventures/Characters/gltf/';
+
 const MODEL_URLS = {
   soldier: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Soldier.glb',
   robot:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/RobotExpressive/RobotExpressive.glb',
@@ -640,7 +749,43 @@ const MODEL_URLS = {
   bird2:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Parrot.glb',
   bird3:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Stork.glb',
   fox:     'https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Models@main/2.0/Fox/glTF-Binary/Fox.glb',
-  bandit:  'https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Models@main/2.0/CesiumMan/glTF-Binary/CesiumMan.glb'
+  bandit:  'https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Models@main/2.0/CesiumMan/glTF-Binary/CesiumMan.glb',
+  knight:  KCH + 'Knight.glb',
+  castle:  KMH + 'building_castle_blue.gltf',
+  towerA:  KMH + 'building_tower_A_blue.gltf',
+  towerB:  KMH + 'building_tower_B_blue.gltf',
+  homeA:   KMH + 'building_home_A_blue.gltf',
+  tavern:  KMH + 'building_tavern_blue.gltf',
+  blacksmith: KMH + 'building_blacksmith_blue.gltf',
+  wellb:   KMH + 'building_well_blue.gltf',
+  w_sword:  KWA + 'sword_1handed.gltf',
+  w_axe:    KWA + 'axe_1handed.gltf',
+  w_axe2h:  KWA + 'axe_2handed.gltf',
+  w_dagger: KWA + 'dagger.gltf',
+  w_staff:  KWA + 'staff.gltf',
+  w_sword2h: KWA + 'sword_2handed.gltf',
+  p_barrel:  KDR + 'barrel_large.gltf.glb',
+  p_barrels: KDR + 'barrel_small_stack.gltf.glb',
+  p_keg:     KDR + 'keg_decorated.gltf.glb',
+  p_crates:  KDR + 'crates_stacked.gltf.glb',
+  p_table:   KDR + 'table_long_decorated_A.gltf.glb',
+  p_tableS:  KDR + 'table_small_decorated_A.gltf.glb',
+  p_chair:   KDR + 'chair.gltf.glb',
+  p_stool:   KDR + 'stool.gltf.glb',
+  p_shelf:   KDR + 'shelf_large.gltf.glb',
+  p_candle:  KDR + 'candle_triple.gltf.glb',
+  p_column:  KDR + 'column.gltf.glb',
+  p_pillar:  KDR + 'pillar_decorated.gltf.glb',
+  p_key:     KDR + 'key.gltf.glb',
+  p_coin:    KDR + 'coin_stack_large.gltf.glb',
+  p_plate:   KDR + 'plate_food_A.gltf.glb',
+  p_swordwall: KDR + 'sword_shield_gold.gltf.glb',
+  p_rubble:  KDR + 'rubble_large.gltf.glb',
+  p_trunkA:  KDR + 'trunk_large_A.gltf.glb',
+  p_trunkB:  KDR + 'trunk_medium_A.gltf.glb',
+  p_bottle:  KDR + 'bottle_A_labeled_brown.gltf.glb',
+  p_bed:     KDR + 'bed_decorated.gltf.glb',
+  p_torch:   KDR + 'torch_lit.gltf.glb'
 };
 const MODELS = {};
 
@@ -669,10 +814,35 @@ function findClip(key, words) {
   const gltf = MODELS[key];
   if (!gltf) return null;
   for (const w of words) {
-    const c = gltf.animations.find(a => a.name.toLowerCase().indexOf(w) >= 0);
+    const c = gltf.animations.find(a => a.name.toLowerCase() === w)
+      || gltf.animations.find(a => a.name.toLowerCase().indexOf(w) >= 0);
     if (c) return c;
   }
   return gltf.animations[0] || null;
+}
+
+function propInstance(key, targetSize, face) {
+  const gltf = MODELS[key];
+  if (!gltf) return null;
+  const inner = gltf.scene.clone(true);
+  if (face) inner.rotation.y = face;
+  const b = new THREE.Box3().setFromObject(inner);
+  const m = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) || 1;
+  inner.scale.setScalar(targetSize / m);
+  const b2 = new THREE.Box3().setFromObject(inner);
+  inner.position.y -= b2.min.y;
+  inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const g = new THREE.Group();
+  g.userData.glb = true;
+  g.add(inner);
+  return g;
+}
+
+function addModel(g, x, y, z) {
+  if (!g) return null;
+  g.position.set(x, y === undefined ? 0 : y, z);
+  scene.add(g.userData.glb ? regGLB(g) : reg(g));
+  return g;
 }
 
 function fitGLB(obj, targetH, faceCorrection) {
@@ -729,6 +899,27 @@ function setAction(mob, name) {
   mob.currentAct = target;
 }
 
+function attachMobWeapon(built, modelKey, len, mobH) {
+  const gltf = MODELS[modelKey];
+  if (!gltf) return;
+  const inner = gltf.scene.clone(true);
+  const b = new THREE.Box3().setFromObject(inner);
+  const h = Math.max(0.001, b.max.y - b.min.y);
+  inner.scale.setScalar(len / h);
+  inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  let hand = null;
+  built.group.traverse(o => { if (!hand && o.name && o.name.toLowerCase().indexOf('hand') >= 0) hand = o; });
+  if (hand) {
+    hand.add(inner);
+    inner.position.set(0, 0.08, 0.02);
+    inner.rotation.set(-Math.PI / 2.2, 0, 0);
+  } else {
+    built.group.add(inner);
+    inner.position.set(0.38, mobH * 0.62, 0.25);
+    inner.rotation.set(-Math.PI / 2.2, 0, 0);
+  }
+}
+
 /* ---------------- Le heros (Soldier.glb anime) ---------------- */
 const player = { group: null, mixer: null, acts: {}, x: 0, z: 20, r: 0.55, weaponMesh: null, handBone: null, gltf: false, walkT: 0, currentAct: null };
 
@@ -755,7 +946,7 @@ function fallbackHumanoid(mainColor, accentColor) {
 }
 
 function buildPlayer() {
-  const built = makeGLBCharacter('soldier', 1.8, Math.PI) || fallbackHumanoid(0x4a6fa5, 0xd9c9a8);
+  const built = makeGLBCharacter('soldier', 1.75, Math.PI) || fallbackHumanoid(0x4a6fa5, 0xd9c9a8);
   player.group = built.group;
   player.mixer = built.mixer;
   player.acts = built.acts;
@@ -806,17 +997,19 @@ function setPlayerWeapon(type) { attachWeaponMesh(type); }
 
 /* ---------------- Types de monstres (modeles GLB) ---------------- */
 const MOB_TYPES = {
-  fox:     { model: 'fox',    name: 'Loup',            height: 1.1, face: 0,
+  fox:     { model: 'fox',    name: 'Loup',            height: 0.95, face: 0,
              hp: 40,  dmg: 9,  speed: 4.2, aggro: 16, atkRange: 1.7, coins: 12, r: 0.55 },
-  robot:   { model: 'robot',  name: 'Golem de fer',    height: 1.9, face: 0,
+  robot:   { model: 'robot',  name: 'Golem de fer',    height: 1.7, face: 0,
              hp: 70,  dmg: 13, speed: 2.8, aggro: 14, atkRange: 1.9, coins: 22, r: 0.6 },
-  bandit:  { model: 'bandit', name: 'Bandit',          height: 1.7, face: Math.PI,
+  bandit:  { model: 'bandit', name: 'Bandit',          height: 1.6, face: Math.PI,
              hp: 55,  dmg: 10, speed: 3.0, aggro: 14, atkRange: 1.8, coins: 18, r: 0.55 },
-  knight:  { model: 'soldier', name: 'Chevalier noir', height: 2.0, face: Math.PI, tint: 0x1a1a2e,
+  knight:  { model: 'knight', name: 'Chevalier noir',  height: 1.85, face: Math.PI,
              hp: 110, dmg: 17, speed: 3.2, aggro: 16, atkRange: 2.0, coins: 40, r: 0.6 },
-  boss:    { model: 'robot',  name: 'Gardien de Golem', height: 4.6, face: 0, tint: 0x8e1b1b, boss: true,
+  boss:    { model: 'robot',  name: 'Gardien de Golem', height: 3.8, face: 0, tint: 0x8e1b1b, boss: true,
              hp: 520, dmg: 28, speed: 2.6, aggro: 60, atkRange: 3.8, coins: 250, r: 1.6 }
 };
+
+const MOB_WPN = { bandit: ['w_dagger', 0.55], knight: ['w_sword', 1.2], boss: ['w_axe2h', 2.6] };
 
 const WAVES = [
   [ ['fox', -14, 24], ['fox', 14, 24], ['robot', -24, 10], ['robot', 24, 10], ['bandit', -10, -2],
@@ -834,6 +1027,8 @@ function spawnMonster(type, x, z) {
   const built = makeGLBCharacter(def.model, def.height, def.face, def.tint)
     || fallbackHumanoid(def.boss ? 0x8e1b1b : 0x5a9e3d, 0x2c2c34);
   const hpMul = 1 + 0.35 * lvl, dmgMul = 1 + 0.25 * lvl;
+  const mw = MOB_WPN[type];
+  if (mw) attachMobWeapon(built, mw[0], mw[1], def.height);
   built.group.position.set(x, 0, z);
   if (built.gltf) { scene.add(regGLB(built.group)); } else { scene.add(reg(built.group)); }
   world.monsters.push({
@@ -1557,17 +1752,18 @@ async function init() {
   buildTextures();
   buildMaterials();
   buildGround();
-  buildWalls();
-  buildKeep();
-  buildProps();
-  initParticles();
-  setupInput();
 
   const loaded = await loadAllModels((done, total) => {
     loadBar.style.width = Math.round(done / total * 100) + '%';
     loadTxt.textContent = 'Modèles 3D chargés : ' + done + ' / ' + total;
   });
 
+  buildWalls();
+  buildKeep();
+  buildGrandCastle();
+  buildProps();
+  initParticles();
+  setupInput();
   buildPlayer();
   spawnWave(0);
   spawnAmbientAnimals();
