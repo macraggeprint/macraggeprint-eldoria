@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>ASILE — Nuit 13</title>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
 <style>
   :root{ --accent:#a41f1f; }
   *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -205,7 +208,7 @@
   setTimeout(function () {
     if (window.__BOOT_OK__) return;
     showBootErr(null);
-  }, 4500);
+  }, 12000);
 </script>
 <script type="module">
 let THREE;
@@ -1046,7 +1049,7 @@ function updateGun(dt) {
   );
   const rl = gunRig.reloading > 0 ? Math.sin((1.7 - gunRig.reloading) / 1.7 * Math.PI) : 0;
   gunGroup.rotation.x = gunRig.recoil * 0.22 - rl * 0.55;
-  gunSlide.position.z = -0.06 + gunRig.recoil * 0.05;
+  if (gunSlide) gunSlide.position.z = -0.06 + gunRig.recoil * 0.05;
 }
 
 // douilles éjectées + fumée de bouche
@@ -1165,8 +1168,146 @@ function buildCrawlerModel() {
   return { group: g, type: 'crawler', legs, head, body };
 }
 
+// ============================================================
+//  MODÈLES 3D (GLB — vrais modèles riggés et animés)
+// ============================================================
+let MODEL_LOADER = null, MODEL_SKCLONE = null;
+const gltfCache = {};
+let modelsPromise = null, pistolApplied = false;
+const MODEL_FILES = {
+  vestige: [
+    'models/CesiumMan.glb',
+    'https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Models@main/2.0/CesiumMan/glTF-Binary/CesiumMan.glb',
+    'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/main/2.0/CesiumMan/glTF-Binary/CesiumMan.glb',
+  ],
+  crawler: [
+    'models/Fox.glb',
+    'https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Models@main/2.0/Fox/glTF-Binary/Fox.glb',
+    'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/main/2.0/Fox/glTF-Binary/Fox.glb',
+  ],
+  pistol: [
+    'models/Pistol.glb',
+    'https://raw.githubusercontent.com/macraggeprint/macraggeprint-eldoria/vibe/asile-horror-3d-1f3f11/asile-nuit-13/models/Pistol.glb',
+    'https://raw.githubusercontent.com/devloglogan/MultiplayerFPSTutorial/main/models/Pistol.glb',
+  ],
+};
+function loadGLBChain(urls) {
+  return new Promise(resolve => {
+    let i = 0;
+    const next = () => {
+      if (i >= urls.length || !MODEL_LOADER) return resolve(null);
+      MODEL_LOADER.load(urls[i++], g => resolve(g), undefined, next);
+    };
+    next();
+  });
+}
+function preloadModels() {
+  if (modelsPromise) return modelsPromise;
+  modelsPromise = (async () => {
+    try {
+      const [{ GLTFLoader }, { clone: skClone }] = await Promise.all([
+        import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js'),
+        import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js'),
+      ]);
+      MODEL_LOADER = new GLTFLoader();
+      MODEL_SKCLONE = skClone;
+      for (const k of Object.keys(MODEL_FILES)) gltfCache[k] = await loadGLBChain(MODEL_FILES[k]);
+    } catch (err) { gltfCache.vestige = gltfCache.crawler = gltfCache.pistol = null; }
+    applyPistolModel();
+    return gltfCache;
+  })();
+  return modelsPromise;
+}
+function ensureModels(ms = 7000) {
+  return Promise.race([preloadModels(), new Promise(res => setTimeout(res, ms))]);
+}
+function instantiateModel(type, opts) {
+  const src = gltfCache[type];
+  if (!src || !MODEL_SKCLONE) return null;
+  const obj = MODEL_SKCLONE(src.scene);
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  const s = opts.height !== undefined ? opts.height / Math.max(size.y, 0.01) : opts.length / Math.max(size.x, size.z, 0.01);
+  obj.scale.setScalar(s);
+  obj.updateMatrixWorld(true);
+  const b2 = new THREE.Box3().setFromObject(obj);
+  const c2 = b2.getCenter(new THREE.Vector3());
+  obj.position.x -= c2.x; obj.position.z -= c2.z; obj.position.y -= b2.min.y;
+  if (opts.rotY) obj.rotation.y += opts.rotY;
+  const tint = new THREE.Color(opts.tint);
+  obj.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.material = o.material.clone();
+      o.material.color.multiply(tint);
+    }
+  });
+  const group = new THREE.Group();
+  group.add(obj);
+  group.updateMatrixWorld(true);
+  if (opts.eyes) {
+    const b3 = new THREE.Box3().setFromObject(group);
+    const glow = glowSprite(opts.eyesColor, type === 'crawler' ? 0.34 : 0.45);
+    glow.position.set(0, b3.max.y * (type === 'crawler' ? 0.88 : 0.93), b3.max.z * (opts.eyeFront === -1 ? -0.85 : 0.85));
+    group.add(glow);
+  }
+  const mixer = new THREE.AnimationMixer(obj);
+  const actions = {};
+  for (const clip of src.animations) actions[clip.name] = mixer.clipAction(clip);
+  return { group, mixer, actions, gltf: true, current: null };
+}
+function buildMonsterModel(type) {
+  const m = type === 'vestige'
+    ? instantiateModel('vestige', { height: 1.95, tint: 0x8f867c, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1 })
+    : instantiateModel('crawler', { length: 1.35, tint: 0x2b2624, eyes: true, eyesColor: 'rgba(255,170,30,1)', eyeFront: 1 });
+  if (m) return m;
+  return type === 'vestige' ? buildVestigeModel() : buildCrawlerModel();
+}
+function updateMonsterAnim(m, spd, dt) {
+  const clips = Object.keys(m.model.actions);
+  if (!clips.length) { m.model.mixer.update(dt); return; }
+  const runClip = clips.find(c => /run/i.test(c)) || clips[0];
+  const walkClip = clips.find(c => /walk/i.test(c)) || runClip;
+  const idleClip = clips.find(c => /survey|idle/i.test(c)) || walkClip;
+  const want = m.state === 'chase' ? runClip : (spd > 0.1 ? walkClip : idleClip);
+  if (m.model.current !== want) {
+    if (m.model.current && m.model.actions[m.model.current]) m.model.actions[m.model.current].fadeOut(0.25);
+    m.model.actions[want].reset().fadeIn(0.25).play();
+    m.model.current = want;
+  }
+  m.model.actions[m.model.current].timeScale = m.state === 'chase' ? 1.7 : (spd > 0.1 ? 1.15 : 0.7);
+  m.model.mixer.update(dt);
+}
+function applyPistolModel() {
+  if (pistolApplied || !gltfCache.pistol || !gunGroup) return;
+  pistolApplied = true;
+  while (gunGroup.children.length) gunGroup.remove(gunGroup.children[0]);
+  const obj = gltfCache.pistol.scene.clone(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  obj.scale.setScalar(0.34 / Math.max(size.x, size.y, size.z, 0.001));
+  if (size.y >= size.x && size.y >= size.z) obj.rotation.x = -Math.PI / 2;
+  else if (size.x > size.z) obj.rotation.y = Math.PI / 2;
+  obj.updateMatrixWorld(true);
+  const b2 = new THREE.Box3().setFromObject(obj);
+  const c2 = b2.getCenter(new THREE.Vector3());
+  obj.position.sub(c2);
+  obj.position.z = -0.08;
+  obj.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
+  gunGroup.add(obj);
+  gunSlide = null;
+  gunFlash = glowSprite('rgba(255,220,120,1)', 0.3);
+  gunFlash.position.set(0, 0.04, -0.28);
+  gunFlash.visible = false;
+  gunGroup.add(gunFlash);
+  gunFlashLight = new THREE.PointLight(0xffc26a, 0, 7, 2);
+  gunFlashLight.position.set(0, 0.05, -0.32);
+  gunGroup.add(gunFlashLight);
+}
+
 function spawnMonster(type, minDistFromPlayer = 10) {
-  const model = type === 'vestige' ? buildVestigeModel() : buildCrawlerModel();
+  const model = buildMonsterModel(type);
   scene.add(model.group);
   let best = null, bestD = -1;
   for (let i = 0; i < 200; i++) {
@@ -1317,7 +1458,7 @@ function updateMonsterAI(m, dt) {
   m.z += mvz * speed * dt;
 
   if (mvx || mvz) {
-    const targetRot = Math.atan2(mvx, mvz);
+    const targetRot = Math.atan2(mvx, mvz) + (m.model.gltf ? 0 : Math.PI);
     let d = targetRot - m.model.group.rotation.y;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
@@ -1327,7 +1468,10 @@ function updateMonsterAI(m, dt) {
   m.phase += spd * dt * (m.type === 'crawler' ? 4.5 : 2.4);
   const s = Math.sin(m.phase), c = Math.cos(m.phase);
 
-  if (m.type === 'vestige') {
+  if (m.model.gltf) {
+    updateMonsterAnim(m, spd, dt);
+    m.model.group.position.set(m.x, 0, m.z);
+  } else if (m.type === 'vestige') {
     const amp = Math.min(1, spd / 3.5) * 0.75;
     m.model.legL.rotation.x = s * amp;
     m.model.legR.rotation.x = -s * amp;
@@ -1875,9 +2019,10 @@ $('hard-btn').addEventListener('click', () => {
   updateMenuButtons();
 });
 
-function enterLevel(idx) {
+async function enterLevel(idx) {
   hide('menu');
   initAudio();
+  await ensureModels(7000);
   startRun(idx);
   if (idx === 0) {
     prologueOpen = true;
@@ -2252,8 +2397,8 @@ function animate() {
         player.x - Math.sin(player.yaw) * 0.9, 0,
         player.z - Math.cos(player.yaw) * 0.9
       );
-      km.model.group.rotation.y = player.yaw + Math.PI;
-      if (km.type === 'vestige') {
+      km.model.group.rotation.y = player.yaw + (km.model.gltf ? 0 : Math.PI);
+      if (km.type === 'vestige' && km.model.head) {
         km.model.head.position.y = h - 0.15;
         km.model.jaw.position.y = h - 0.38;
         km.model.jaw.rotation.x = Math.PI - 0.9;
@@ -2275,6 +2420,10 @@ updateMenuButtons();
 updateHUD();
 animate();
 window.__BOOT_OK__ = true;
+const __be = document.getElementById('boot-error');
+if (__be) __be.classList.add('hidden');
+preloadModels();
+window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2) };
 
 </script>
 </body>
