@@ -1,11 +1,16 @@
 let THREE;
+const __EMB = (typeof window !== 'undefined' && window.__EMBED__) || {};
 try {
-  THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
-} catch (e1) {
+  THREE = await import('three');
+} catch (e0) {
   try {
-    THREE = await import('https://unpkg.com/three@0.160.0/build/three.module.js');
-  } catch (e2) {
-    THREE = await import('https://esm.sh/three@0.160.0');
+    THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+  } catch (e1) {
+    try {
+      THREE = await import('https://unpkg.com/three@0.160.0/build/three.module.js');
+    } catch (e2) {
+      THREE = await import('https://esm.sh/three@0.160.0');
+    }
   }
 }
 
@@ -993,12 +998,13 @@ function preloadModels() {
   modelsPromise = (async () => {
     try {
       const [{ GLTFLoader }, { clone: skClone }] = await Promise.all([
-        import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js'),
-        import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js'),
+        import(__EMB.gltfloader || 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js'),
+        import(__EMB.skeletonutils || 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js'),
       ]);
       MODEL_LOADER = new GLTFLoader();
       MODEL_SKCLONE = skClone;
-      for (const k of Object.keys(MODEL_FILES)) gltfCache[k] = await loadGLBChain(MODEL_FILES[k]);
+      const EMBED = (typeof window !== 'undefined' && window.__EMBED__) || {};
+      for (const k of Object.keys(MODEL_FILES)) gltfCache[k] = await loadGLBChain([EMBED[k], ...MODEL_FILES[k]].filter(Boolean));
     } catch (err) { gltfCache.vestige = gltfCache.crawler = gltfCache.pistol = null; }
     applyPistolModel();
     return gltfCache;
