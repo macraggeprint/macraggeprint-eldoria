@@ -445,8 +445,28 @@ function buildProps() {
   }
   const bed = propInstance('p_bed', 2.8);
   if (bed) { bed.position.set(9, 0, -19); bed.rotation.y = Math.PI / 2; scene.add(regGLB(bed)); }
-  const disp = propInstance('w_sword2h', 1.8);
-  if (disp) { disp.position.set(0, 1.9, -24.6); scene.add(regGLB(disp)); }
+  const disp = propInstance('w_sword2h', 1.4);
+  if (disp) { disp.position.set(0, 1.9, -24.9); scene.add(regGLB(disp)); }
+  addModel(propInstance('d_candleT', 0.5), -1.6, 0, -9.2);
+  addModel(propInstance('d_candleT', 0.5), 1.6, 0, -9.2);
+  addModel(propInstance('d_keyring', 0.7), 3, 2.4, -24.9);
+  addModel(propInstance('d_swordB', 1.5), -20, 1.9, 40.9);
+  addModel(propInstance('d_swordB', 1.5), 20, 1.9, 40.9);
+  addModel(propInstance('d_stairs', 3), -14, 0, -14);
+  addModel(propInstance('d_shelfC', 2.4), -12, 0, -8);
+  addModel(propInstance('d_boxD', 1), 10.5, 0, 10);
+  addModel(propInstance('d_boxD', 0.9), -10.5, 0, -1);
+  addModel(propInstance('d_barrelD', 1.7), -19, 0, 18);
+  addModel(propInstance('d_keg', 1.1), 19, 0, 19);
+  addModel(propInstance('d_rubble2', 1.4), -32, 0, -24);
+  addModel(propInstance('d_coinM', 0.5), -9, 0, -22);
+  addModel(propInstance('d_coinS', 0.4), 10, 0, -22);
+  addModel(propInstance('d_coinS', 0.4), 8, 0, -20);
+  addModel(propInstance('d_boxSt', 1.5), -4, 0, -23);
+  addModel(propInstance('d_trunkS', 3.5), -64, 0, 8);
+  addModel(propInstance('d_trunkC', 7), 64, 0, 30);
+  addModel(propInstance('d_trunkS', 3.2), -44, 0, -48);
+  addModel(propInstance('d_trunkC', 6.5), 46, 0, -50);
   for (const [x, z] of [[-14, 14], [-15, 12.5], [14, 14], [15.4, 12.2], [-22, 24], [-21, 26], [22, 26],
     [24, -24], [-26, -28], [28, 20], [-30, -10], [12, -28]]) {
     let b = propInstance(Math.random() < 0.5 ? 'p_barrel' : 'p_barrels', 1.6);
@@ -501,11 +521,12 @@ function buildProps() {
       if (bench) { bench.position.set(x, 0, z + i * 1.7); scene.add(regGLB(bench)); }
     }
     addModel(propInstance('p_chair', 1.1), x + 2.9, 0, z);
-    addModel(propInstance('p_plate', 0.55), x - 1.1, 1.18, z);
-    addModel(propInstance('p_candle', 0.6), x + 1.2, 1.18, z);
-    addModel(propInstance('p_bottle', 0.45), x, 1.18, z + 0.4);
   }
   for (const [x, z] of [[-9, -9], [9, -9]]) addModel(propInstance('p_tableS', 1.9), x, 0, z);
+  addModel(propInstance('d_candleT', 0.6), -3.2, 0, -11.2);
+  addModel(propInstance('d_candleL', 0.6), 3.2, 0, -11.2);
+  addModel(propInstance('d_shelfS', 2.2), 12, 0, -8);
+  addModel(propInstance('d_boxS', 0.8), -6, 0, -21);
   const bt = new THREE.Group();
   bt.add(box(5, 0.22, 1.8, MAT.wood, 0, 1.05, 0));
   for (const lx of [-2.1, 2.1]) for (const lz of [-0.7, 0.7]) bt.add(box(0.2, 1, 0.2, MAT.woodD, lx, 0.5, lz));
@@ -537,18 +558,6 @@ function buildProps() {
   cauldron.add(cyl(0.68, 0.68, 0.1, MAT.purple, 0, 1.05, 0, 12));
   for (const a of [0, 1, 2]) cauldron.add(box(0.12, 0.5, 0.12, MAT.dark, Math.cos(a * 2.1) * 0.7, 0.25, Math.sin(a * 2.1) * 0.7));
   cauldron.position.set(-10.5, 0, -11); scene.add(reg(cauldron)); addCollider(-10.5, -11, 1.6, 1.6);
-  for (const [x, z] of [[0, 0], [-7, -7], [7, -7]]) {
-    const ch = new THREE.Group();
-    ch.add(cyl(0.06, 0.06, 1.6, MAT.iron, 0, 3.4, 0, 6));
-    ch.add(cyl(1.1, 0.7, 0.35, MAT.gold, 0, 2.7, 0, 10));
-    for (let i = 0; i < 5; i++) {
-      const a = i / 5 * Math.PI * 2;
-      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 6), MAT.flame.clone());
-      fl.position.set(Math.cos(a) * 0.85, 3.05, Math.sin(a) * 0.85); ch.add(fl);
-      world.flames.push(fl);
-    }
-    ch.position.set(x, 0, z); scene.add(reg(ch));
-  }
   const door = new THREE.Group();
   door.add(box(4.6, 5, 0.4, MAT.woodD, 0, 2.5, 0));
   door.add(box(0.6, 0.6, 0.2, MAT.gold, 0, 2.5, 0.3));
@@ -631,15 +640,22 @@ function buildGrandCastle() {
   }
   const village = [
     ['homeA', -58, 26, 0.5], ['homeA', 58, -18, -2.1], ['homeA', -60, -26, 2.4],
-    ['tavern', -66, -2, 1.7], ['blacksmith', 66, 20, -1.3], ['wellb', 52, 34, 0.7]
+    ['homeB', 64, 8, -0.6], ['tavern', -66, -2, 1.7], ['blacksmith', 66, 20, -1.3],
+    ['church', -70, 46, 0.9], ['windmill', 72, -6, -1.8], ['watermill', -74, -40, 2.6],
+    ['market', 56, 44, -2.4], ['barracks', 66, -36, 0.4], ['archery', -68, 30, -2.0],
+    ['lumbermill', 70, 34, 1.1], ['stage', -52, 44, 0.2], ['grain', 44, 52, 0],
+    ['wellb', 52, 34, 0.7]
   ];
   for (const [k, x, z, ry] of village) {
-    const m = propInstance(k, 14);
+    const big = k === 'church' || k === 'windmill' || k === 'watermill';
+    const m = propInstance(k, big ? 17 : 14);
     if (m) {
       m.position.set(x, 0, z); m.rotation.y = ry;
       scene.add(regGLB(m)); addCollider(x, z, 10, 10);
     }
   }
+  for (const x of [-70, -60, -50, -40]) addModel(propInstance('fence', 5), x, 0, 56);
+  for (const x of [40, 50, 60]) addModel(propInstance('fence', 5), x, 0, -56);
 }
 
 const WPN_MODEL = { sword: 'w_sword', axe: 'w_axe', spear: 'w_staff', hammer: 'w_axe2h' };
@@ -651,7 +667,7 @@ function makeWeaponMesh(type) {
     const inner = MODELS[rk].scene.clone(true);
     const b = new THREE.Box3().setFromObject(inner);
     const h = Math.max(0.001, b.max.y - b.min.y);
-    inner.scale.setScalar(1.6 / h);
+    inner.scale.setScalar(1.3 / h);
     inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     g.add(inner);
     return g;
@@ -742,16 +758,23 @@ const KWA = KAY + 'KayKit-Character-Pack-Adventures-1.0@main/addons/kaykit_chara
 const KCH = KAY + 'KayKit-Character-Pack-Adventures-1.0@main/addons/kaykit_character_pack_adventures/Characters/gltf/';
 
 const MODEL_URLS = {
-  soldier: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Soldier.glb',
   robot:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/RobotExpressive/RobotExpressive.glb',
   horse:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Horse.glb',
-  bird1:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Flamingo.glb',
-  bird2:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Parrot.glb',
-  bird3:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Stork.glb',
   fox:     'https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Models@main/2.0/Fox/glTF-Binary/Fox.glb',
   bandit:  'https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Models@main/2.0/CesiumMan/glTF-Binary/CesiumMan.glb',
   knight:  KCH + 'Knight.glb',
   castle:  KMH + 'building_castle_blue.gltf',
+  church:  KMH + 'building_church_blue.gltf',
+  windmill: KMH + 'building_windmill_blue.gltf',
+  watermill: KMH + 'building_watermill_blue.gltf',
+  market:  KMH + 'building_market_blue.gltf',
+  barracks: KMH + 'building_barracks_blue.gltf',
+  archery: KMH + 'building_archeryrange_blue.gltf',
+  homeB:   KMH + 'building_home_B_blue.gltf',
+  lumbermill: KMH + 'building_lumbermill_blue.gltf',
+  stage:   KAY + 'KayKit-Medieval-Hexagon-Pack-1.0@main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/building_stage_A.gltf',
+  grain:   KAY + 'KayKit-Medieval-Hexagon-Pack-1.0@main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/building_grain.gltf',
+  fence:   KAY + 'KayKit-Medieval-Hexagon-Pack-1.0@main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/fence_wood_straight.gltf',
   towerA:  KMH + 'building_tower_A_blue.gltf',
   towerB:  KMH + 'building_tower_B_blue.gltf',
   homeA:   KMH + 'building_home_A_blue.gltf',
@@ -773,19 +796,32 @@ const MODEL_URLS = {
   p_chair:   KDR + 'chair.gltf.glb',
   p_stool:   KDR + 'stool.gltf.glb',
   p_shelf:   KDR + 'shelf_large.gltf.glb',
-  p_candle:  KDR + 'candle_triple.gltf.glb',
   p_column:  KDR + 'column.gltf.glb',
   p_pillar:  KDR + 'pillar_decorated.gltf.glb',
   p_key:     KDR + 'key.gltf.glb',
   p_coin:    KDR + 'coin_stack_large.gltf.glb',
-  p_plate:   KDR + 'plate_food_A.gltf.glb',
   p_swordwall: KDR + 'sword_shield_gold.gltf.glb',
   p_rubble:  KDR + 'rubble_large.gltf.glb',
   p_trunkA:  KDR + 'trunk_large_A.gltf.glb',
   p_trunkB:  KDR + 'trunk_medium_A.gltf.glb',
-  p_bottle:  KDR + 'bottle_A_labeled_brown.gltf.glb',
   p_bed:     KDR + 'bed_decorated.gltf.glb',
-  p_torch:   KDR + 'torch_lit.gltf.glb'
+  p_torch:   KDR + 'torch_lit.gltf.glb',
+  d_boxS:    KDR + 'box_small.gltf.glb',
+  d_boxSt:   KDR + 'box_stacked.gltf.glb',
+  d_boxD:    KDR + 'box_small_decorated.gltf.glb',
+  d_candleL: KDR + 'candle_lit.gltf.glb',
+  d_candleT: KDR + 'candle_thin_lit.gltf.glb',
+  d_shelfS:  KDR + 'shelf_small.gltf.glb',
+  d_shelfC:  KDR + 'shelf_small_candles.gltf.glb',
+  d_keyring: KDR + 'keyring_hanging.gltf.glb',
+  d_coinM:   KDR + 'coin_stack_medium.gltf.glb',
+  d_coinS:   KDR + 'coin_stack_small.gltf.glb',
+  d_barrelD: KDR + 'barrel_large_decorated.gltf.glb',
+  d_rubble2: KDR + 'rubble_half.gltf.glb',
+  d_trunkS:  KDR + 'trunk_small_A.gltf.glb',
+  d_trunkC:  KDR + 'trunk_large_C.gltf.glb',
+  d_stairs:  KDR + 'stairs_wood.gltf.glb',
+  d_swordB:  KDR + 'sword_shield_broken.gltf.glb'
 };
 const MODELS = {};
 
@@ -858,6 +894,9 @@ function makeGLBCharacter(key, targetH, faceCorrection, tint) {
   const gltf = MODELS[key];
   if (!gltf) return null;
   const inner = skeletonClone(gltf.scene);
+  inner.traverse(o => {
+    if (o.isMesh && o.name && /Sword|Shield|Offhand|Quiver|Staff/i.test(o.name)) o.visible = false;
+  });
   fitGLB(inner, targetH, faceCorrection);
   const mats = [];
   inner.traverse(o => {
@@ -899,6 +938,20 @@ function setAction(mob, name) {
   mob.currentAct = target;
 }
 
+function findHandBone(root) {
+  for (const key of ['handslot.r', 'righthand', 'hand.r', 'hand_r']) {
+    let found = null;
+    root.traverse(o => { if (!found && o.name && o.name.toLowerCase() === key) found = o; });
+    if (found) return found;
+  }
+  let found = null;
+  root.traverse(o => {
+    const n = (o.name || '').toLowerCase();
+    if (!found && n.indexOf('hand') >= 0 && n.indexOf('offhand') < 0) found = o;
+  });
+  return found;
+}
+
 function attachMobWeapon(built, modelKey, len, mobH) {
   const gltf = MODELS[modelKey];
   if (!gltf) return;
@@ -907,8 +960,7 @@ function attachMobWeapon(built, modelKey, len, mobH) {
   const h = Math.max(0.001, b.max.y - b.min.y);
   inner.scale.setScalar(len / h);
   inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-  let hand = null;
-  built.group.traverse(o => { if (!hand && o.name && o.name.toLowerCase().indexOf('hand') >= 0) hand = o; });
+  const hand = findHandBone(built.group);
   if (hand) {
     hand.add(inner);
     inner.position.set(0, 0.08, 0.02);
@@ -921,7 +973,7 @@ function attachMobWeapon(built, modelKey, len, mobH) {
 }
 
 /* ---------------- Le heros (Soldier.glb anime) ---------------- */
-const player = { group: null, mixer: null, acts: {}, x: 0, z: 20, r: 0.55, weaponMesh: null, handBone: null, gltf: false, walkT: 0, currentAct: null };
+const player = { group: null, mixer: null, acts: {}, x: 0, z: 20, r: 0.45, weaponMesh: null, handBone: null, gltf: false, walkT: 0, currentAct: null };
 
 function fallbackHumanoid(mainColor, accentColor) {
   const m1 = new THREE.MeshStandardMaterial({ color: mainColor, roughness: .8 });
@@ -946,7 +998,7 @@ function fallbackHumanoid(mainColor, accentColor) {
 }
 
 function buildPlayer() {
-  const built = makeGLBCharacter('soldier', 1.75, Math.PI) || fallbackHumanoid(0x4a6fa5, 0xd9c9a8);
+  const built = makeGLBCharacter('knight', 1.5, Math.PI) || fallbackHumanoid(0x4a6fa5, 0xd9c9a8);
   player.group = built.group;
   player.mixer = built.mixer;
   player.acts = built.acts;
@@ -954,9 +1006,7 @@ function buildPlayer() {
   player.parts = built.parts || null;
   player.mats = built.mats || [];
   if (player.gltf) {
-    let hand = null;
-    player.group.traverse(o => { if (!hand && o.name && o.name.toLowerCase().indexOf('righthand') >= 0) hand = o; });
-    if (hand) player.handBone = hand;
+    player.handBone = findHandBone(player.group);
   }
   attachWeaponMesh('sword');
   player.group.position.set(player.x, 0, player.z);
@@ -974,17 +1024,17 @@ function setPlayerAction(name) {
 
 function attachWeaponMesh(type) {
   const mesh = makeWeaponMesh(type);
-  mesh.scale.setScalar(0.55);
+  mesh.scale.setScalar(0.45);
   if (player.handBone) {
-    mesh.position.set(0.12, 0.14, 0.05);
-    mesh.rotation.set(-Math.PI / 2.4, 0, 0);
+    mesh.position.set(0, 0.06, 0.02);
+    mesh.rotation.set(-Math.PI / 2.2, 0, 0);
     player.handBone.add(mesh);
   } else if (player.parts && player.parts.rArm) {
-    mesh.position.set(0.05, -0.65, 0.15);
+    mesh.position.set(0.05, -0.6, 0.14);
     mesh.rotation.x = -Math.PI / 2.2;
     player.parts.rArm.add(mesh);
   } else {
-    mesh.position.set(0.35, 1.1, 0.3);
+    mesh.position.set(0.3, 0.9, 0.25);
     player.group.add(mesh);
   }
   if (player.weaponMesh) player.weaponMesh.parent && player.weaponMesh.parent.remove(player.weaponMesh);
@@ -997,19 +1047,19 @@ function setPlayerWeapon(type) { attachWeaponMesh(type); }
 
 /* ---------------- Types de monstres (modeles GLB) ---------------- */
 const MOB_TYPES = {
-  fox:     { model: 'fox',    name: 'Loup',            height: 0.95, face: 0,
-             hp: 40,  dmg: 9,  speed: 4.2, aggro: 16, atkRange: 1.7, coins: 12, r: 0.55 },
-  robot:   { model: 'robot',  name: 'Golem de fer',    height: 1.7, face: 0,
-             hp: 70,  dmg: 13, speed: 2.8, aggro: 14, atkRange: 1.9, coins: 22, r: 0.6 },
-  bandit:  { model: 'bandit', name: 'Bandit',          height: 1.6, face: Math.PI,
-             hp: 55,  dmg: 10, speed: 3.0, aggro: 14, atkRange: 1.8, coins: 18, r: 0.55 },
-  knight:  { model: 'knight', name: 'Chevalier noir',  height: 1.85, face: Math.PI,
-             hp: 110, dmg: 17, speed: 3.2, aggro: 16, atkRange: 2.0, coins: 40, r: 0.6 },
-  boss:    { model: 'robot',  name: 'Gardien de Golem', height: 3.8, face: 0, tint: 0x8e1b1b, boss: true,
-             hp: 520, dmg: 28, speed: 2.6, aggro: 60, atkRange: 3.8, coins: 250, r: 1.6 }
+  fox:     { model: 'fox',    name: 'Loup',            height: 0.75, face: 0,
+             hp: 40,  dmg: 9,  speed: 4.2, aggro: 16, atkRange: 1.4, coins: 12, r: 0.45 },
+  robot:   { model: 'robot',  name: 'Golem de fer',    height: 1.35, face: 0,
+             hp: 70,  dmg: 13, speed: 2.8, aggro: 14, atkRange: 1.6, coins: 22, r: 0.5 },
+  bandit:  { model: 'bandit', name: 'Bandit',          height: 1.3, face: Math.PI,
+             hp: 55,  dmg: 10, speed: 3.0, aggro: 14, atkRange: 1.5, coins: 18, r: 0.45 },
+  knight:  { model: 'knight', name: 'Chevalier noir',  height: 1.5, face: Math.PI, tint: 0x1a1a2e,
+             hp: 110, dmg: 17, speed: 3.2, aggro: 16, atkRange: 1.7, coins: 40, r: 0.5 },
+  boss:    { model: 'robot',  name: 'Gardien de Golem', height: 2.8, face: 0, tint: 0x8e1b1b, boss: true,
+             hp: 520, dmg: 28, speed: 2.6, aggro: 60, atkRange: 3.0, coins: 250, r: 1.2 }
 };
 
-const MOB_WPN = { bandit: ['w_dagger', 0.55], knight: ['w_sword', 1.2], boss: ['w_axe2h', 2.6] };
+const MOB_WPN = { bandit: ['w_dagger', 0.45], knight: ['w_sword', 0.95], boss: ['w_axe2h', 2.0] };
 
 const WAVES = [
   [ ['fox', -14, 24], ['fox', 14, 24], ['robot', -24, 10], ['robot', 24, 10], ['bandit', -10, -2],
@@ -1050,23 +1100,8 @@ function spawnWave(index) {
 
 /* ---------------- Animaux ambiants (GLB animes) ---------------- */
 function spawnAmbientAnimals() {
-  const birds = [['bird1', 14], ['bird2', 18], ['bird3', 22]];
-  let i = 0;
-  for (const [key, h] of birds) {
-    for (let k = 0; k < 2; k++) {
-      const built = makeGLBCharacter(key, 0.9, Math.PI);
-      if (!built) break;
-      const a = { group: built.group, mixer: built.mixer, radius: 12 + i * 4, height: h + k * 2,
-        angle: Math.random() * Math.PI * 2, speed: 0.25 + Math.random() * 0.2,
-        cx: (i % 2 ? -14 : 14), cz: (i % 2 ? 10 : -8) };
-      built.group.position.set(a.cx, a.height, a.cz);
-      scene.add(regGLB(built.group));
-      world.ambient.push({ ...a, kind: 'bird' });
-      i++;
-    }
-  }
   for (const [x, z] of [[-52, 26], [54, -8], [-50, -30]]) {
-    const built = makeGLBCharacter('horse', 1.7, 0);
+    const built = makeGLBCharacter('horse', 1.4, 0);
     if (!built) break;
     built.group.position.set(x, 0, z);
     scene.add(regGLB(built.group));
