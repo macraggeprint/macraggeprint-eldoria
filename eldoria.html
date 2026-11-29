@@ -16,10 +16,13 @@
   #hpBar > div { background:linear-gradient(90deg,#e63946,#ff7b7b); width:100%; }
   #stBar > div { background:linear-gradient(90deg,#2a9d8f,#7ee8c7); width:100%; }
   .lbl { font-size:11px; letter-spacing:1px; text-transform:uppercase; opacity:.85; }
-  #stats { font-size:13px; margin-top:2px; }
-  #stats b { color:#ffd76e; }
-  #levelName { font-size:15px; font-weight:bold; color:#ffd76e; margin-bottom:2px; }
-  #weapon { font-size:14px; margin-top:4px; color:#9fd7ff; font-weight:bold; }
+  .lblrow { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .num { font-size:12px; font-weight:bold; opacity:.95; }
+  #stats { display:flex; gap:6px; flex-wrap:wrap; margin-top:7px; }
+  .chip { background:rgba(255,255,255,.09); border:1px solid rgba(255,215,120,.28); border-radius:14px; padding:3px 10px; font-size:12.5px; white-space:nowrap; }
+  .chip b { color:#ffd76e; }
+  #levelName { font-size:15px; font-weight:bold; color:#ffd76e; margin-bottom:3px; text-shadow:0 1px 4px rgba(0,0,0,.6); }
+  #weapon { display:inline-block; margin-top:8px; padding:4px 12px; border-radius:14px; font-size:13.5px; color:#cfe8ff; font-weight:bold; background:linear-gradient(180deg,rgba(90,140,220,.28),rgba(40,70,130,.4)); border:1px solid rgba(159,215,255,.45); }
   #objective { position:absolute; top:12px; left:50%; transform:translateX(-50%); background:rgba(10,10,25,.55); border:1px solid rgba(255,215,120,.35); border-radius:20px; padding:8px 18px; font-size:14px; white-space:nowrap; }
   #modelCount { position:absolute; right:12px; top:12px; background:rgba(10,10,25,.55); border:1px solid rgba(255,215,120,.25); border-radius:20px; padding:6px 14px; font-size:12px; opacity:.9; }
   #hint { position:absolute; bottom:170px; left:50%; transform:translateX(-50%); font-size:15px; background:rgba(10,10,25,.7); padding:8px 16px; border-radius:10px; border:1px solid rgba(255,215,120,.4); display:none; }
@@ -35,10 +38,11 @@
   #levelBanner small { display:block; font-size:16px; color:#fff; font-weight:normal; }
   #touchUI { position:fixed; inset:0; z-index:20; pointer-events:none; display:none; }
   body.touch #touchUI { display:block; }
-  #joyZone { position:absolute; left:0; bottom:0; width:45%; height:45%; pointer-events:auto; }
-  #joyBase { position:absolute; width:120px; height:120px; border-radius:50%; border:2px solid rgba(255,255,255,.35); background:rgba(255,255,255,.08); display:none; }
-  #joyStick { position:absolute; width:56px; height:56px; border-radius:50%; background:rgba(255,215,120,.75); left:32px; top:32px; }
-  .tbtn { position:absolute; border-radius:50%; pointer-events:auto; display:flex; align-items:center; justify-content:center; flex-direction:column; color:#fff; font-weight:bold; font-size:13px; text-align:center; user-select:none; }
+  #joyZone { position:absolute; left:0; top:0; width:52%; height:100%; pointer-events:auto; touch-action:none; }
+  #joyBase { position:absolute; width:132px; height:132px; border-radius:50%; border:2px solid rgba(255,255,255,.4); background:rgba(255,255,255,.07); box-shadow:inset 0 0 26px rgba(255,255,255,.08); left:34px; top:calc(100% - 180px); opacity:.45; transition:opacity .15s; }
+  #joyBase.active { opacity:.95; border-color:rgba(255,215,120,.8); }
+  #joyStick { position:absolute; width:60px; height:60px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #ffe9b0, #e0a92e); box-shadow:0 3px 10px rgba(0,0,0,.5); left:36px; top:36px; }
+  .tbtn { position:absolute; border-radius:50%; pointer-events:auto; touch-action:none; display:flex; align-items:center; justify-content:center; flex-direction:column; color:#fff; font-weight:bold; font-size:13px; text-align:center; user-select:none; box-shadow:0 4px 14px rgba(0,0,0,.45); }
   #btnAtk { right:24px; bottom:60px; width:92px; height:92px; background:radial-gradient(circle,#c0392b,#7b1e14); border:2px solid #ffb3a0; font-size:15px; }
   #btnDodge { right:130px; bottom:36px; width:66px; height:66px; background:radial-gradient(circle,#2a6f97,#14405c); border:2px solid #a8d5f2; }
   #btnJump { right:36px; bottom:170px; width:66px; height:66px; background:radial-gradient(circle,#5a8f3c,#2e4d1c); border:2px solid #c8e8a8; }
@@ -64,12 +68,12 @@
 <div id="hud">
   <div class="panel">
     <div id="levelName">Niveau 1 — La Basse-Cour</div>
-    <div class="lbl">Vie</div>
+    <div class="lblrow"><span class="lbl">❤️ Vie</span><span class="num" id="hpNum">100/100</span></div>
     <div class="bar" id="hpBar"><div></div></div>
-    <div class="lbl">Endurance</div>
+    <div class="lblrow"><span class="lbl">⚡ Endurance</span><span class="num" id="stNum">100</span></div>
     <div class="bar" id="stBar"><div></div></div>
-    <div id="stats">Or : <b id="coins">0</b> • Clés : <b id="keys">0</b>/3 • Vaincus : <b id="kills">0</b>/<span id="killGoal">10</span></div>
-    <div id="weapon">Épée de fer</div>
+    <div id="stats"><span class="chip">🪙 <b id="coins">0</b></span><span class="chip">🗝️ <b id="keys">0</b>/3</span><span class="chip">⚔️ <b id="kills">0</b>/<span id="killGoal">10</span></span></div>
+    <div id="weapon">⚔️ Épée de fer</div>
   </div>
   <div id="objective">🎯 Nettoie la basse-cour des créatures</div>
   <div id="modelCount">Modèles 3D : <b id="mc">0</b> • modèles GLB réels : <b id="gcnt">0</b></div>
@@ -98,7 +102,7 @@
   <div class="keys">
     🖥️ <b>ZQSD / WASD / Flèches</b> : se déplacer • <b>Souris (glisser)</b> : caméra<br>
     <b>Clic / J</b> : attaquer • <b>E</b> : interagir • <b>Espace</b> : sauter • <b>Maj</b> : esquive<br>
-    📱 Mobile : joystick à gauche, boutons à droite, glissez l'écran pour la caméra
+    📱 Mobile : touchez n'importe où dans la moitié gauche pour le joystick, boutons à droite,<br>glissez la moitié droite pour la caméra • petit déplacement = marche, joystick en butée = course
   </div>
   <button class="btn" id="playBtn">⚔️ Commencer l'aventure</button>
 </div>
@@ -144,7 +148,7 @@ const state = {
   hp: 100, maxHp: 100, stamina: 100, coins: 0, keysFound: 0, kills: 0,
   level: 0, levelSpawned: false,
   weapon: 'sword', attacking: false, attackT: 0, hitSet: null,
-  invuln: 0, dodging: 0, vy: 0, onGround: true,
+  invuln: 0, dodging: 0, vy: 0, onGround: true, landT: 0,
   yaw: Math.PI, pitch: 0.35, walkT: 0, dead: false, bossSpawned: false, won: false,
   camDist: 6.5
 };
@@ -452,6 +456,32 @@ function buildEnterableCastle() {
   scene.add(reg(box(3.2, 0.08, 19, MAT.red, 0, 0.06, -7.2)));
   const l1 = new THREE.PointLight(0xffc070, 26, 34, 1.5); l1.position.set(0, 7, -4); scene.add(l1);
   const l2 = new THREE.PointLight(0xffb060, 18, 26, 1.6); l2.position.set(0, 6, -16); scene.add(l2);
+  for (const sx of [-14, 14]) {
+    const t = propInstance(sx < 0 ? 'towerB' : 'towerA', 13);
+    if (t) { t.position.set(sx, 0, 14); scene.add(regGLB(t)); addCollider(sx, 14, 6, 6); }
+  }
+  for (const sx of [-4, 4]) {
+    const col = propInstance('p_column', 7.5);
+    if (col) { col.position.set(sx, 0, -14); scene.add(regGLB(col)); addCollider(sx, -14, 1.7, 1.7); }
+  }
+  buildTorch(-3, 0, -5, true);
+  buildTorch(3, 0, -5, true);
+  for (const [x, z] of [[-12, 1], [12, 1]]) {
+    const wr = propInstance('wrack', 2.2);
+    if (wr) { wr.position.set(x, 0, z); scene.add(regGLB(wr)); addCollider(x, z, 1.6, 1); }
+  }
+  const tg = propInstance('target', 2);
+  if (tg) { tg.position.set(9.8, 0, 7.8); scene.add(regGLB(tg)); addCollider(9.8, 7.8, 1.2, 1.2); }
+  for (const [x, z] of [[5.5, -13.6], [-8.8, -13], [13.5, 7]]) {
+    const sk = propInstance('sack', 0.9);
+    if (sk) { sk.position.set(x, 0, z); sk.rotation.y = Math.random() * 3; scene.add(regGLB(sk)); }
+  }
+  const wb = propInstance('wbarrow', 1.8);
+  if (wb) { wb.position.set(13.5, 0, 0); wb.rotation.y = 0.5; scene.add(regGLB(wb)); addCollider(13.5, 0, 1.8, 1); }
+  const tent1 = propInstance('tent', 4.5);
+  if (tent1) { tent1.position.set(26, 0, -14); tent1.rotation.y = -0.4; scene.add(regGLB(tent1)); addCollider(26, -14, 4.5, 4.5); }
+  const tent2 = propInstance('tent', 4.5);
+  if (tent2) { tent2.position.set(-26, 0, 32); tent2.rotation.y = 2.2; scene.add(regGLB(tent2)); addCollider(-26, 32, 4.5, 4.5); }
 }
 
 function buildKeepFallback() {
@@ -521,13 +551,13 @@ function buildTorch(x, y, z, withLight) {
 function buildProps() {
   let lit = 0;
   const torchSpots = [
-    [-9, 3, 1], [9, 3, 1], [-12.4, 3, -4], [12.4, 3, -4], [-12.4, 3, -12], [12.4, 3, -12],
-    [-12.4, 3, -17], [12.4, 3, -17], [0, 4.5, -9.2],
-    [-20, 4, 20], [20, 4, 20], [-20, 4, -20], [20, 4, -20], [-30, 4, 8], [30, 4, 8], [-8, 4, 30], [8, 4, 30]
+    [-5, 0, 3], [5, 0, 3], [-12, 0, -3.2], [12, 0, -3.2], [-12, 0, -12], [12, 0, -12],
+    [-11.2, 0, -15.2], [12, 0, -15], [-6.6, 0, 10.6], [6.6, 0, 10.6],
+    [-20, 0, 20], [20, 0, 20], [-20, 0, -20], [20, 0, -20], [-30, 0, 8], [30, 0, 8], [-8, 0, 30], [8, 0, 30]
   ];
   for (const [x, y, z] of torchSpots) buildTorch(x, y, z, lit++ < 5);
 
-  for (const [x, z] of [[-18, 16], [18, 16], [-18, -14], [18, -14]]) {
+  for (const [x, z] of [[-23, 16], [23, 16], [-23, -14], [23, -14]]) {
     const s = new THREE.Group();
     s.add(box(2.2, 0.5, 2.2, MAT.marble, 0, 0.25, 0));
     s.add(box(1.2, 1.5, 0.9, MAT.marble, 0, 1.4, 0));
@@ -537,25 +567,25 @@ function buildProps() {
     s.position.set(x, 0, z); scene.add(reg(s));
     addCollider(x, z, 2.2, 2.2);
   }
-  for (const [x, y, z] of [[-5.8, 6.8, 12.3], [5.8, 6.8, 12.3], [-12.3, 5.5, 8], [12.3, 5.5, 8],
-    [-12.3, 5.5, -2], [12.3, 5.5, -2], [-8, 6, 30], [8, 6, 30]]) {
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.2), MAT.banner);
-    b.position.set(x, y, z); b.castShadow = true; scene.add(reg(b));
+  for (const [k, x, z] of [['flag_red', -5, 11.5], ['flag_red', 5, 11.5], ['flag_blue', -12, 8], ['flag_blue', 12, 8],
+    ['flag_yellow', -12, -2], ['flag_yellow', 12, -2], ['flag_green', -8, 30], ['flag_green', 8, 30]]) {
+    const fl = propInstance(k, 3.6);
+    if (fl) { fl.position.set(x, 0, z); fl.rotation.y = Math.random() * 0.6 - 0.3; scene.add(regGLB(fl)); }
   }
-  for (const [x, z, ry] of [[-12.1, -19, Math.PI / 2], [12.1, -19, -Math.PI / 2], [-12.1, 8, Math.PI / 2], [12.1, 8, -Math.PI / 2]]) {
+  for (const [x, z, ry] of [[-6.25, 3, Math.PI / 2], [6.25, 3, -Math.PI / 2], [-6.25, -5, Math.PI / 2], [6.25, -5, -Math.PI / 2]]) {
     const sw = propInstance('p_swordwall', 1.5);
     if (sw) { sw.position.set(x, 1.9, z); sw.rotation.y = ry; scene.add(regGLB(sw)); }
   }
   const bed = propInstance('p_bed', 2.8);
-  if (bed) { bed.position.set(9, 0, -19); bed.rotation.y = Math.PI / 2; scene.add(regGLB(bed)); }
+  if (bed) { bed.position.set(-11.8, 0, -12.3); bed.rotation.y = Math.PI / 2; scene.add(regGLB(bed)); }
   const disp = propInstance('w_sword2h', 1.4);
-  if (disp) { disp.position.set(0, 1.9, -24.9); scene.add(regGLB(disp)); }
-  addModel(propInstance('d_candleT', 0.5), -1.6, 0, -9.2);
-  addModel(propInstance('d_candleT', 0.5), 1.6, 0, -9.2);
-  addModel(propInstance('d_keyring', 0.7), 3, 2.4, -24.9);
+  if (disp) { disp.position.set(-3, 1.9, -15.55); scene.add(regGLB(disp)); }
+  addModel(propInstance('d_candleT', 0.5), -1.6, 0, -7.6);
+  addModel(propInstance('d_candleT', 0.5), 2.7, 0, -8.1);
+  addModel(propInstance('d_keyring', 0.7), 3, 2.4, -15.55);
   addModel(propInstance('d_swordB', 1.5), -20, 1.9, 40.9);
   addModel(propInstance('d_swordB', 1.5), 20, 1.9, 40.9);
-  addModel(propInstance('d_stairs', 3), -14, 0, -14);
+  addModel(propInstance('d_stairs', 3), -13.5, 0, -13.5);
   addModel(propInstance('d_shelfC', 2.4), -12, 0, -8);
   addModel(propInstance('d_boxD', 1), 10.5, 0, 10);
   addModel(propInstance('d_boxD', 0.9), -10.5, 0, -1);
@@ -564,8 +594,8 @@ function buildProps() {
   addModel(propInstance('d_rubble2', 1.4), -32, 0, -24);
   addModel(propInstance('d_coinM', 0.5), -9, 0, -14);
   addModel(propInstance('d_coinS', 0.4), 10, 0, -13);
-  addModel(propInstance('d_coinS', 0.4), 8, 0, -15);
-  addModel(propInstance('d_boxSt', 1.5), -4, 0, -23);
+  addModel(propInstance('d_coinS', 0.4), 8.7, 0, -14.7);
+  addModel(propInstance('d_boxSt', 1.5), -3.3, 0, -12.3);
   addModel(propInstance('d_trunkS', 3.5), -64, 0, 8);
   addModel(propInstance('d_trunkC', 7), 64, 0, 30);
   addModel(propInstance('d_trunkS', 3.2), -44, 0, -48);
@@ -632,10 +662,10 @@ function buildProps() {
     }
     addModel(propInstance('p_chair', 1.1), x + 2.9, 0, z);
   }
-  for (const [x, z] of [[-9, -9], [9, -9]]) addModel(propInstance('p_tableS', 1.9), x, 0, z);
+  for (const [x, z] of [[-10.1, -10.1], [10.1, -10.1]]) addModel(propInstance('p_tableS', 1.9), x, 0, z);
   addModel(propInstance('d_candleT', 0.6), -3.2, 0, -11.2);
   addModel(propInstance('d_candleL', 0.6), 3.2, 0, -11.2);
-  addModel(propInstance('d_shelfS', 2.2), 12, 0, -8);
+  addModel(propInstance('d_shelfS', 2.2), 12, 0, -9.6);
   addModel(propInstance('d_boxS', 0.8), -6, 0, -16);
   const bt = new THREE.Group();
   bt.add(box(5, 0.22, 1.8, MAT.wood, 0, 1.05, 0));
@@ -647,7 +677,7 @@ function buildProps() {
   throne.add(box(0.3, 1.2, 1.6, MAT.gold, -0.8, 1, 0));
   throne.add(box(0.3, 1.2, 1.6, MAT.gold, 0.8, 1, 0));
   throne.position.set(0, 0, -10.2); scene.add(reg(throne)); addCollider(0, -10.2, 1.8, 1.8);
-  for (const [x, z] of [[-12, -1.4], [-12, 1.4], [12, -1.4], [12, 1.4], [-12, -5], [12, -5]]) {
+  for (const [x, z] of [[-12, -1.4], [-12, 1.4], [12, -1.4], [12, 1.4], [-11.4, -3.5], [12, -3.4]]) {
     const sh = propInstance('p_shelf', 3.8);
     if (sh) {
       sh.position.set(x, 0, z); scene.add(regGLB(sh));
@@ -667,11 +697,11 @@ function buildProps() {
   cauldron.add(cyl(0.75, 0.55, 1, MAT.dark, 0, 0.6, 0, 12));
   cauldron.add(cyl(0.68, 0.68, 0.1, MAT.purple, 0, 1.05, 0, 12));
   for (const a of [0, 1, 2]) cauldron.add(box(0.12, 0.5, 0.12, MAT.dark, Math.cos(a * 2.1) * 0.7, 0.25, Math.sin(a * 2.1) * 0.7));
-  cauldron.position.set(-10.5, 0, -11); scene.add(reg(cauldron)); addCollider(-10.5, -11, 1.6, 1.6);
+  cauldron.position.set(-9.5, 0, -12.5); scene.add(reg(cauldron)); addCollider(-9.5, -12.5, 1.6, 1.6);
   const chestSpots = [
     { x: -24, z: -30, loot: 'heart' }, { x: 30, z: -20, loot: 'heart' }, { x: -32, z: 26, loot: 'coins' },
     { x: 20, z: 8, loot: 'heart' }, { x: -20, z: -4, loot: 'coins' }, { x: 26, z: 30, loot: 'coins' },
-    { x: -11, z: -2, loot: 'weapon_axe' }, { x: 11, z: -8, loot: 'weapon_spear' }, { x: -11, z: -8, loot: 'weapon_hammer' }
+    { x: -11, z: -2, loot: 'weapon_axe' }, { x: 9.9, z: -6.9, loot: 'weapon_spear' }, { x: -9.9, z: -6.9, loot: 'weapon_hammer' }
   ];
   for (const c of chestSpots) makeChest(c.x, c.z, c.loot);
 
@@ -853,6 +883,7 @@ const KDR = KAY + 'KayKit-Dungeon-Remastered-1.0@main/addons/kaykit_dungeon_rema
 const KWA = KAY + 'KayKit-Character-Pack-Adventures-1.0@main/addons/kaykit_character_pack_adventures/Assets/gltf/';
 const KCH = KAY + 'KayKit-Character-Pack-Adventures-1.0@main/addons/kaykit_character_pack_adventures/Characters/gltf/';
 const KSK = KAY + 'KayKit-Character-Pack-Skeletons-1.0@main/addons/kaykit_character_pack_skeletons/Characters/gltf/';
+const KHP = KAY + 'KayKit-Medieval-Hexagon-Pack-1.0@main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/';
 
 const MODEL_URLS = {
   robot:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/RobotExpressive/RobotExpressive.glb',
@@ -862,6 +893,7 @@ const MODEL_URLS = {
   knight:  KCH + 'Knight.glb',
   npcMage: KCH + 'Mage.glb',
   npcBarb: KCH + 'Barbarian.glb',
+  npcRogue: KCH + 'Rogue.glb',
   castle:  KMH + 'building_castle_blue.gltf',
   church:  KMH + 'building_church_blue.gltf',
   windmill: KMH + 'building_windmill_blue.gltf',
@@ -923,7 +955,16 @@ const MODEL_URLS = {
   d_swordB:  KDR + 'sword_shield_broken.gltf.glb',
   d_wallshelf: KDR + 'wall_shelves.gltf.glb',
   d_barrier: KDR + 'barrier.gltf.glb',
-  d_bedfloor: KDR + 'bed_floor.gltf.glb'
+  d_bedfloor: KDR + 'bed_floor.gltf.glb',
+  flag_red: KHP + 'flag_red.gltf',
+  flag_blue: KHP + 'flag_blue.gltf',
+  flag_yellow: KHP + 'flag_yellow.gltf',
+  flag_green: KHP + 'flag_green.gltf',
+  tent: KHP + 'tent.gltf',
+  wrack: KHP + 'weaponrack.gltf',
+  target: KHP + 'target.gltf',
+  sack: KHP + 'sack.gltf',
+  wbarrow: KHP + 'wheelbarrow.gltf'
 };
 const MODELS = {};
 
@@ -1039,7 +1080,12 @@ function makeGLBCharacter(key, targetH, faceCorrection, tint) {
     walk:   mk(findClip(key, ['walk'])),
     run:    mk(findClip(key, ['run', 'gallop', 'flying', 'flap'])),
     attack: mk(findClip(key, ['punch', 'attack', 'jump'])),
-    death:  mk(findClip(key, ['death', 'die']))
+    death:  mk(findClip(key, ['death', 'die'])),
+    jumpStart: mk(findClip(key, ['jump_start'])),
+    jumpAir:   mk(findClip(key, ['jump_idle'])),
+    jumpFull:  mk(findClip(key, ['jump_full_long', 'jump_full'])),
+    jumpLand:  mk(findClip(key, ['jump_land'])),
+    dodge:     mk(findClip(key, ['dodge_forward', 'dodge']))
   };
   if (!acts.walk) acts.walk = acts.run || acts.idle;
   if (!acts.idle) acts.idle = acts.walk;
@@ -1171,14 +1217,15 @@ function buildPlayer() {
   if (player.acts.idle) setPlayerAction('idle');
 }
 
+const PLAYER_ONCE = { attack: 1, death: 1, dodge: 1, jumpStart: 1, jumpFull: 1, jumpLand: 1 };
 function setPlayerAction(name) {
   const target = player.acts[name];
   if (!target || (target === player.currentAct && name !== 'attack')) return;
   target.reset();
-  if (name === 'attack' || name === 'death') {
+  if (PLAYER_ONCE[name]) {
     target.setLoop(THREE.LoopOnce, 1);
     target.clampWhenFinished = true;
-    target.fadeIn(0.08);
+    target.fadeIn(name === 'attack' ? 0.08 : 0.12);
   } else {
     target.fadeIn(0.18);
   }
@@ -1363,6 +1410,8 @@ function toast(msg) {
 function updateHUD() {
   document.querySelector('#hpBar > div').style.width = Math.max(0, state.hp / state.maxHp * 100) + '%';
   document.querySelector('#stBar > div').style.width = Math.max(0, state.stamina) + '%';
+  document.getElementById('hpNum').textContent = Math.max(0, Math.ceil(state.hp)) + '/' + state.maxHp;
+  document.getElementById('stNum').textContent = Math.round(state.stamina);
   document.getElementById('coins').textContent = state.coins;
   document.getElementById('keys').textContent = state.keysFound;
   document.getElementById('kills').textContent = state.kills;
@@ -1415,7 +1464,7 @@ function flashVignette() {
 }
 
 /* ---------------- Controles ---------------- */
-const input = { fwd: 0, strafe: 0, joyId: null, camId: null, lastPX: 0, lastPY: 0, mouseDown: false,
+const input = { fwd: 0, strafe: 0, mag: 0, joyId: null, camId: null, lastPX: 0, lastPY: 0, mouseDown: false,
   wantAtk: false, wantUse: false, wantJump: false, wantDodge: false };
 const keys = {};
 
@@ -1431,13 +1480,15 @@ function setupInput() {
 
   const canvas = renderer.domElement;
   canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' && e.clientX < window.innerWidth * 0.52) return;
     if (input.camId === null) { input.camId = e.pointerId; input.lastPX = e.clientX; input.lastPY = e.clientY; }
     if (e.pointerType !== 'touch') input.mouseDown = true;
   });
   canvas.addEventListener('pointermove', e => {
     if (e.pointerId !== input.camId) return;
-    state.yaw -= (e.clientX - input.lastPX) * 0.005;
-    state.pitch = Math.min(1.2, Math.max(-0.2, state.pitch + (e.clientY - input.lastPY) * 0.004));
+    const sens = e.pointerType === 'touch' ? 0.0042 : 0.005;
+    state.yaw -= (e.clientX - input.lastPX) * sens;
+    state.pitch = Math.min(1.2, Math.max(-0.2, state.pitch + (e.clientY - input.lastPY) * sens * 0.8));
     input.lastPX = e.clientX; input.lastPY = e.clientY;
   });
   const up = e => {
@@ -1458,34 +1509,47 @@ function setupInput() {
   const zone = document.getElementById('joyZone');
   const base = document.getElementById('joyBase');
   const stick = document.getElementById('joyStick');
+  const JOY_MAX = 56, JOY_DEAD = 0.16;
   let joyCX = 0, joyCY = 0;
   zone.addEventListener('pointerdown', e => {
     if (input.joyId !== null) return;
+    e.preventDefault();
     input.joyId = e.pointerId;
     joyCX = e.clientX; joyCY = e.clientY;
-    base.style.display = 'block';
-    base.style.left = (joyCX - 60) + 'px'; base.style.top = (joyCY - 60) + 'px';
-    zone.setPointerCapture(e.pointerId);
+    base.classList.add('active');
+    base.style.left = (joyCX - 66) + 'px'; base.style.top = (joyCY - 66) + 'px';
+    stick.style.left = '36px'; stick.style.top = '36px';
+    try { zone.setPointerCapture(e.pointerId); } catch (_) {}
   });
   zone.addEventListener('pointermove', e => {
     if (e.pointerId !== input.joyId) return;
+    e.preventDefault();
     let dx = e.clientX - joyCX, dy = e.clientY - joyCY;
-    const d = Math.hypot(dx, dy), max = 52;
-    if (d > max) { dx = dx / d * max; dy = dy / d * max; }
-    stick.style.left = (32 + dx) + 'px'; stick.style.top = (32 + dy) + 'px';
-    input.fwd = -dy / max; input.strafe = dx / max;
+    const d = Math.hypot(dx, dy);
+    if (d > JOY_MAX) { dx = dx / d * JOY_MAX; dy = dy / d * JOY_MAX; }
+    stick.style.left = (36 + dx) + 'px'; stick.style.top = (36 + dy) + 'px';
+    const nx = dx / JOY_MAX, ny = dy / JOY_MAX;
+    const m = Math.hypot(nx, ny);
+    if (m < JOY_DEAD) { input.fwd = 0; input.strafe = 0; input.mag = 0; return; }
+    const t = Math.min(1, (m - JOY_DEAD) / (1 - JOY_DEAD));
+    const eased = t * t * (3 - 2 * t);
+    const k = eased / m;
+    input.strafe = nx * k; input.fwd = -ny * k; input.mag = Math.min(1, eased * 1.25);
   });
   const joyEnd = e => {
     if (e.pointerId !== input.joyId) return;
-    input.joyId = null; input.fwd = 0; input.strafe = 0;
-    base.style.display = 'none';
-    stick.style.left = '32px'; stick.style.top = '32px';
+    input.joyId = null; input.fwd = 0; input.strafe = 0; input.mag = 0;
+    base.classList.remove('active');
+    base.style.left = ''; base.style.top = '';
+    stick.style.left = '36px'; stick.style.top = '36px';
   };
   zone.addEventListener('pointerup', joyEnd);
   zone.addEventListener('pointercancel', joyEnd);
 
   const bindBtn = (id, fn) => {
-    document.getElementById(id).addEventListener('pointerdown', e => { e.stopPropagation(); fn(); });
+    const el = document.getElementById(id);
+    el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
+    el.addEventListener('contextmenu', e => e.preventDefault());
   };
   bindBtn('btnAtk', () => input.wantAtk = true);
   bindBtn('btnJump', () => input.wantJump = true);
@@ -1501,8 +1565,8 @@ function keyboardMove() {
   if (keys['KeyD'] || keys['ArrowRight']) s += 1;
   const l = Math.hypot(f, s);
   if (l > 1) { f /= l; s /= l; }
-  if (l > 0) { input.fwd = f; input.strafe = s; }
-  else if (input.joyId === null) { input.fwd = 0; input.strafe = 0; }
+  if (l > 0) { input.fwd = f; input.strafe = s; input.mag = 1; }
+  else if (input.joyId === null) { input.fwd = 0; input.strafe = 0; input.mag = 0; }
 }
 
 /* ---------------- Collisions ---------------- */
@@ -1746,6 +1810,24 @@ const NPC_DEFS = [
       'Chut… Je me cache des golems. Ils sont lents mais ils tapent très fort.',
       'Les torches t\'indiquent le chemin la nuit. Méfie-toi du Gardien dans la cour du château.',
       'La couronne d\'Eldoria vaut une fortune. Ramasse toutes les pièces sur ton chemin !'
+    ] },
+  { key: 'npcBarb', name: 'Orim le Forgeron', x: 57, z: 27, face: 2.2, tint: 0x6b4423,
+    lines: [
+      'Bienvenue à la forge d\'Eldoria ! Mes meilleures armes dorment dans les coffres de la basse-cour.',
+      'Hache, lance, marteau… ouvre-les tous, l\'épée de fer fait pâle figure à côté !',
+      'Un conseil de forgeron : l\'esquive sauve plus de vies qu\'une armure. Roule entre deux coups !'
+    ] },
+  { key: 'knight', name: 'Capitaine Aldric', x: -3.5, z: 17, face: 0.9, tint: 0x9fb4d8,
+    lines: [
+      'Halte, voyageur ! La grande porte du château est scellée par un sortilège.',
+      'Il faut réunir les 3 clés dorées : elles apparaissent aux coins de la cour quand la nuit tombe.',
+      'Une fois la porte ouverte, le Gardien de Golem t\'attendra à l\'intérieur. Sois prêt !'
+    ] },
+  { key: 'npcRogue', name: 'Maera la Marchande', x: 47, z: 36, face: 0.84,
+    lines: [
+      'Des pièces d\'or traînent partout dans le château, paraît-il… Ramasse-les, ça rapporte gros !',
+      'La nuit, suis les torches : elles éclairent le chemin vers les clés et les coffres.',
+      'Reviens me voir quand tu auras la couronne, je te ferai un prix d\'ami !'
     ] }
 ];
 
@@ -1768,7 +1850,7 @@ function makeLabel(text) {
 
 function spawnNPCs() {
   for (const d of NPC_DEFS) {
-    const built = makeGLBCharacter(d.key, 1.5, d.face);
+    const built = makeGLBCharacter(d.key, 1.5, d.face, d.tint);
     if (!built) continue;
     built.group.position.set(d.x, 0, d.z);
     scene.add(regGLB(built.group));
@@ -1898,18 +1980,22 @@ function updatePlayer(dt) {
   keyboardMove();
 
   const speed = state.dodging > 0 ? 11 : 6.2;
+  const analog = input.joyId !== null ? Math.max(0.22, Math.min(1, input.mag)) : 1;
   const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
-  let vx = (input.fwd * sin + input.strafe * cos) * speed;
-  let vz = (input.fwd * cos - input.strafe * sin) * speed;
+  let vx = (input.fwd * sin + input.strafe * cos) * speed * analog;
+  let vz = (input.fwd * cos - input.strafe * sin) * speed * analog;
   if (state.attacking) { vx *= 0.35; vz *= 0.35; }
 
   if (state.dodging > 0) { state.dodging -= dt; state.invuln = Math.max(state.invuln, 0.1); }
 
+  const wasGround = state.onGround;
   if (input.wantJump && state.onGround) { state.vy = 7.5; state.onGround = false; sfx(300, 0.12, 'sine', 0.08, 200); }
   input.wantJump = false;
   state.vy -= 20 * dt;
   let py = player.group.position.y + state.vy * dt;
   if (py <= 0) { py = 0; state.vy = 0; state.onGround = true; }
+  if (!wasGround && state.onGround) { state.landT = 0.45; sfx(170, 0.09, 'sine', 0.06, 110); burst(player.x, 0.15, player.z, 0xccbbaa, 4); }
+  state.landT = Math.max(0, state.landT - dt);
 
   const res = resolveCollisions(player.x + vx * dt, player.z + vz * dt, player.r);
   player.x = Math.max(-CASTLE.half - 14, Math.min(CASTLE.half + 14, res[0]));
@@ -1922,7 +2008,13 @@ function updatePlayer(dt) {
 
   if (player.mixer) {
     if (!state.attacking && !state.dead) {
-      if (state.dodging > 0 && player.acts.run) setPlayerAction('run');
+      if (!state.onGround) {
+        if (state.vy > 1.2 && player.acts.jumpStart) setPlayerAction('jumpStart');
+        else if (player.acts.jumpAir) setPlayerAction('jumpAir');
+        else if (player.acts.jumpFull) setPlayerAction('jumpFull');
+      }
+      else if (state.landT > 0 && player.acts.jumpLand) setPlayerAction('jumpLand');
+      else if (state.dodging > 0 && player.acts.dodge) setPlayerAction('dodge');
       else if (moving) setPlayerAction(state.dodging > 0 ? 'run' : (Math.hypot(vx, vz) > 5 ? 'run' : 'walk'));
       else setPlayerAction('idle');
     }
@@ -1944,7 +2036,7 @@ function updatePlayer(dt) {
   if (input.wantAtk) { input.wantAtk = false; playerAttack(); }
   if (input.wantDodge) {
     input.wantDodge = false;
-    if (state.dodging <= 0 && state.stamina > 20 && moving) { state.dodging = 0.3; sfx(200, 0.15, 'sine', 0.08, 300); }
+    if (state.dodging <= 0 && state.stamina > 20 && moving) { state.dodging = 0.4; sfx(200, 0.15, 'sine', 0.08, 300); }
   }
   if (input.wantUse) { input.wantUse = false; doInteract(); }
 
