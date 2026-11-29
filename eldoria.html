@@ -162,7 +162,7 @@ const LEVELS = [
   { name:'Niveau 2 — Le Grand Hall',  goal: 22, sky:0xd98a5f, fogFar:110, sun:0.9, hemi:0.55,
     obj:'🎯 Repousse la vague du Grand Hall' },
   { name:'Niveau 3 — La Salle du Trône', goal: Infinity, sky:0x141c33, fogFar:85, sun:0.35, hemi:0.3,
-    obj:'🗝️ Trouve les 3 clés puis ouvre la salle au trésor' }
+    obj:'🗝️ Trouve les 3 clés puis ouvre la porte du château' }
 ];
 
 /* ---------------- Textures procedurales (environnement) ---------------- */
@@ -292,7 +292,7 @@ function sph(r, mat, x = 0, y = 0, z = 0, seg = 10) {
   m.position.set(x, y, z); m.castShadow = true;
   return m;
 }
-function addCollider(x, z, w, d) { world.colliders.push({ x0: x - w/2, x1: x + w/2, z0: z - d/2, z1: z + d/2 }); }
+function addCollider(x, z, w, d) { const c = { x0: x - w/2, x1: x + w/2, z0: z - d/2, z1: z + d/2 }; world.colliders.push(c); return c; }
 
 /* ---------------- Le chateau ---------------- */
 const CASTLE = { half: 42 };
@@ -366,6 +366,95 @@ function buildWalls() {
 }
 
 function buildKeep() {
+  if (MODELS.castle) buildEnterableCastle();
+  else buildKeepFallback();
+}
+
+function buildEnterableCastle() {
+  const src = MODELS.castle.scene.clone(true);
+  let mesh = null;
+  src.traverse(o => { if (!mesh && o.isMesh) mesh = o; });
+  if (!mesh) { buildKeepFallback(); return; }
+  const geo = mesh.geometry;
+  const pos = geo.attributes.position;
+  const idx = geo.index;
+  const triCount = (idx ? idx.count : pos.count) / 3;
+  const cutX = 0.145, cutY = 0.78, cutZ = 0.45;
+  const dropTriangle = t => {
+    let sx = 0, sy = 0, sz = 0;
+    for (let v = 0; v < 3; v++) {
+      const vi = idx ? idx.getX(t * 3 + v) : t * 3 + v;
+      sx += pos.getX(vi); sy += pos.getY(vi); sz += pos.getZ(vi);
+    }
+    return Math.abs(sx / 3) < cutX && sy / 3 < cutY && sz / 3 > cutZ;
+  };
+  let newGeo;
+  if (idx) {
+    const arr = idx.array, keep = [];
+    for (let t = 0; t < triCount; t++) if (!dropTriangle(t)) keep.push(arr[t * 3], arr[t * 3 + 1], arr[t * 3 + 2]);
+    newGeo = geo.clone();
+    newGeo.setIndex(new THREE.BufferAttribute(new arr.constructor(keep), 1));
+  } else {
+    newGeo = geo.clone();
+    const rm = new Uint8Array(triCount);
+    for (let t = 0; t < triCount; t++) rm[t] = dropTriangle(t) ? 1 : 0;
+    const wOff = [];
+    let w = 0;
+    for (let t = 0; t < triCount; t++) { wOff.push(w); if (!rm[t]) w += 3; }
+    for (const name of Object.keys(newGeo.attributes)) {
+      const at = newGeo.attributes[name];
+      const NA = new at.array.constructor(w * at.itemSize);
+      for (let t = 0; t < triCount; t++) {
+        if (rm[t]) continue;
+        for (let v = 0; v < 3; v++) for (let c = 0; c < at.itemSize; c++)
+          NA[(wOff[t] + v) * at.itemSize + c] = at.array[(t * 3 + v) * at.itemSize + c];
+      }
+      newGeo.setAttribute(name, new THREE.BufferAttribute(NA, at.itemSize));
+    }
+    newGeo.setIndex(null);
+  }
+  mesh.geometry = newGeo;
+  if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(m => { const c = m.clone(); c.side = THREE.DoubleSide; return c; });
+  else { mesh.material = mesh.material.clone(); mesh.material.side = THREE.DoubleSide; }
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  const b = new THREE.Box3().setFromObject(src);
+  const s = 70 / Math.max(0.001, b.max.y - b.min.y);
+  src.scale.setScalar(s);
+  src.position.y -= b.min.y * s;
+  const g = new THREE.Group();
+  g.userData.glb = true;
+  g.add(src);
+  const CZ = -6.5;
+  g.position.set(0, 0, CZ);
+  scene.add(regGLB(g));
+  const hx = b.max.x * s, fz = CZ + b.max.z * s, bz = CZ + b.min.z * s, gateHalf = cutX * s + 0.3;
+  addCollider(-(gateHalf + hx) / 2, fz, hx - gateHalf, 2);
+  addCollider((gateHalf + hx) / 2, fz, hx - gateHalf, 2);
+  addCollider(hx, CZ, 2, (b.max.z - b.min.z) * s);
+  addCollider(-hx, CZ, 2, (b.max.z - b.min.z) * s);
+  addCollider(0, bz, hx * 2, 2);
+  addCollider(-4.6, 6.25, 3.5, 7.9);
+  addCollider(4.6, 6.25, 3.5, 7.9);
+  addCollider(0, -23.2, hx * 2, 7);
+  addCollider(-11.5, 1.5, 6, 6);
+  addCollider(11.5, 1.5, 6, 6);
+  const door = new THREE.Group();
+  door.add(box(4.6, 6.8, 0.5, MAT.woodD, 0, 3.4, 0));
+  door.add(box(0.6, 0.6, 0.25, MAT.gold, 0, 3.4, 0.35));
+  for (const sx of [-1.9, 1.9]) door.add(box(0.35, 6.8, 0.6, MAT.iron, sx, 3.4, 0));
+  door.position.set(0, 0, fz - 0.8);
+  door.userData.openH = 7.4;
+  scene.add(reg(door));
+  world.treasureDoor = door;
+  world.treasureDoorCol = addCollider(0, fz - 0.8, 5.2, 1.2);
+  world.treasureDoorIt = { type: 'treasureDoor', x: 0, z: fz - 0.8, opened: false };
+  world.interactives.push(world.treasureDoorIt);
+  scene.add(reg(box(3.2, 0.08, 19, MAT.red, 0, 0.06, -7.2)));
+  const l1 = new THREE.PointLight(0xffc070, 26, 34, 1.5); l1.position.set(0, 7, -4); scene.add(l1);
+  const l2 = new THREE.PointLight(0xffb060, 18, 26, 1.6); l2.position.set(0, 6, -16); scene.add(l2);
+}
+
+function buildKeepFallback() {
   const W = 26, D = 26, H = 8, t = 1.2;
   for (const sx of [-W/2 + t/2, W/2 - t/2]) {
     scene.add(reg(box(t, H, D, MAT.wall, sx, H/2, 0)));
@@ -399,6 +488,15 @@ function buildKeep() {
     else scene.add(reg(cyl(0.7, 0.8, H, MAT.marble, px, H/2, pz, 10)));
     addCollider(px, pz, 1.7, 1.7);
   }
+  const fdoor = new THREE.Group();
+  fdoor.add(box(4.6, 5, 0.4, MAT.woodD, 0, 2.5, 0));
+  fdoor.add(box(0.6, 0.6, 0.2, MAT.gold, 0, 2.5, 0.3));
+  for (const sx of [-1.8, 1.8]) fdoor.add(box(0.3, 5, 0.5, MAT.iron, sx, 2.5, 0));
+  fdoor.position.set(0, 0, -12.2); scene.add(reg(fdoor));
+  world.treasureDoor = fdoor;
+  world.treasureDoorCol = addCollider(0, -12.2, 5, 1);
+  world.treasureDoorIt = { type: 'treasureDoor', x: 0, z: -12.2, opened: false };
+  world.interactives.push(world.treasureDoorIt);
 }
 
 function buildTorch(x, y, z, withLight) {
@@ -423,8 +521,8 @@ function buildTorch(x, y, z, withLight) {
 function buildProps() {
   let lit = 0;
   const torchSpots = [
-    [-9, 3, 12.4], [9, 3, 12.4], [-12.4, 3, 4], [-12.4, 3, -6], [12.4, 3, 4], [12.4, 3, -6],
-    [-12.4, 3, -12.6], [12.4, 3, -12.6], [0, 4.5, -9.2],
+    [-9, 3, 1], [9, 3, 1], [-12.4, 3, -4], [12.4, 3, -4], [-12.4, 3, -12], [12.4, 3, -12],
+    [-12.4, 3, -17], [12.4, 3, -17], [0, 4.5, -9.2],
     [-20, 4, 20], [20, 4, 20], [-20, 4, -20], [20, 4, -20], [-30, 4, 8], [30, 4, 8], [-8, 4, 30], [8, 4, 30]
   ];
   for (const [x, y, z] of torchSpots) buildTorch(x, y, z, lit++ < 5);
@@ -464,9 +562,9 @@ function buildProps() {
   addModel(propInstance('d_barrelD', 1.7), -19, 0, 18);
   addModel(propInstance('d_keg', 1.1), 19, 0, 19);
   addModel(propInstance('d_rubble2', 1.4), -32, 0, -24);
-  addModel(propInstance('d_coinM', 0.5), -9, 0, -22);
-  addModel(propInstance('d_coinS', 0.4), 10, 0, -22);
-  addModel(propInstance('d_coinS', 0.4), 8, 0, -20);
+  addModel(propInstance('d_coinM', 0.5), -9, 0, -14);
+  addModel(propInstance('d_coinS', 0.4), 10, 0, -13);
+  addModel(propInstance('d_coinS', 0.4), 8, 0, -15);
   addModel(propInstance('d_boxSt', 1.5), -4, 0, -23);
   addModel(propInstance('d_trunkS', 3.5), -64, 0, 8);
   addModel(propInstance('d_trunkC', 7), 64, 0, 30);
@@ -474,10 +572,9 @@ function buildProps() {
   addModel(propInstance('d_trunkC', 6.5), 46, 0, -50);
   addModel(propInstance('d_trunkC', 7), -64, 0, -14);
   addModel(propInstance('d_trunkS', 3.4), 62, 0, -30);
-  for (const [x, z] of [[-8, -12.6], [8, -12.6]]) addModel(propInstance('d_wallshelf', 2.6), x, 0, z);
   for (const [x, z] of [[-34, -8], [34, -8], [-34, 8], [34, 8]]) addModel(propInstance('d_barrier', 1.6), x, 0, z);
   const bf = propInstance('d_bedfloor', 2.6);
-  if (bf) { bf.position.set(-9, 0, -18); bf.rotation.y = Math.PI / 2; scene.add(regGLB(bf)); }
+  if (bf) { bf.position.set(-9, 0, -15); bf.rotation.y = Math.PI / 2; scene.add(regGLB(bf)); }
   for (const [x, z] of [[-26, -18], [26, -18], [-32, 32], [32, 32]]) addModel(propInstance('p_barrel', 1.6), x, 0, z);
   for (const [x, z] of [[-30, 30], [30, -30]]) addModel(propInstance('p_crates', 1.9), x, 0, z);
   for (const [x, z] of [[-14, 14], [-15, 12.5], [14, 14], [15.4, 12.2], [-22, 24], [-21, 26], [22, 26],
@@ -539,7 +636,7 @@ function buildProps() {
   addModel(propInstance('d_candleT', 0.6), -3.2, 0, -11.2);
   addModel(propInstance('d_candleL', 0.6), 3.2, 0, -11.2);
   addModel(propInstance('d_shelfS', 2.2), 12, 0, -8);
-  addModel(propInstance('d_boxS', 0.8), -6, 0, -21);
+  addModel(propInstance('d_boxS', 0.8), -6, 0, -16);
   const bt = new THREE.Group();
   bt.add(box(5, 0.22, 1.8, MAT.wood, 0, 1.05, 0));
   for (const lx of [-2.1, 2.1]) for (const lz of [-0.7, 0.7]) bt.add(box(0.2, 1, 0.2, MAT.woodD, lx, 0.5, lz));
@@ -571,18 +668,10 @@ function buildProps() {
   cauldron.add(cyl(0.68, 0.68, 0.1, MAT.purple, 0, 1.05, 0, 12));
   for (const a of [0, 1, 2]) cauldron.add(box(0.12, 0.5, 0.12, MAT.dark, Math.cos(a * 2.1) * 0.7, 0.25, Math.sin(a * 2.1) * 0.7));
   cauldron.position.set(-10.5, 0, -11); scene.add(reg(cauldron)); addCollider(-10.5, -11, 1.6, 1.6);
-  const door = new THREE.Group();
-  door.add(box(4.6, 5, 0.4, MAT.woodD, 0, 2.5, 0));
-  door.add(box(0.6, 0.6, 0.2, MAT.gold, 0, 2.5, 0.3));
-  for (const sx of [-1.8, 1.8]) door.add(box(0.3, 5, 0.5, MAT.iron, sx, 2.5, 0));
-  door.position.set(0, 0, -12.2); scene.add(reg(door));
-  addCollider(0, -12.2, 5, 1);
-  world.treasureDoor = door;
-
   const chestSpots = [
     { x: -24, z: -30, loot: 'heart' }, { x: 30, z: -20, loot: 'heart' }, { x: -32, z: 26, loot: 'coins' },
     { x: 20, z: 8, loot: 'heart' }, { x: -20, z: -4, loot: 'coins' }, { x: 26, z: 30, loot: 'coins' },
-    { x: -11, z: 6, loot: 'weapon_axe' }, { x: 11, z: -8, loot: 'weapon_spear' }, { x: -11, z: -8, loot: 'weapon_hammer' }
+    { x: -11, z: -2, loot: 'weapon_axe' }, { x: 11, z: -8, loot: 'weapon_spear' }, { x: -11, z: -8, loot: 'weapon_hammer' }
   ];
   for (const c of chestSpots) makeChest(c.x, c.z, c.loot);
 
@@ -645,12 +734,6 @@ function buildProps() {
 }
 
 function buildGrandCastle() {
-  const c = propInstance('castle', 52);
-  if (c) {
-    c.position.set(0, 0, -88);
-    scene.add(regGLB(c));
-    addCollider(0, -88, 55, 36);
-  }
   const village = [
     ['homeA', -58, 26, 0.5], ['homeA', 58, -18, -2.1], ['homeA', -60, -26, 2.4],
     ['homeB', 64, 8, -0.6], ['tavern', -66, -2, 1.7], ['blacksmith', 66, 20, -1.3],
@@ -900,11 +983,32 @@ function addModel(g, x, y, z) {
   return g;
 }
 
+function updateCharSkeletons(obj) {
+  obj.updateMatrixWorld(true);
+  obj.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.update(); });
+}
+
+const _fitBox = new THREE.Box3(), _fitTmp = new THREE.Box3();
+function charBounds(obj) {
+  updateCharSkeletons(obj);
+  _fitBox.makeEmpty();
+  obj.traverse(o => {
+    if (o.isMesh && o.geometry && o.visible) {
+      let bb;
+      if (o.isSkinnedMesh) { o.computeBoundingBox(); bb = o.boundingBox; }
+      else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb = o.geometry.boundingBox; }
+      _fitTmp.copy(bb).applyMatrix4(o.matrixWorld);
+      _fitBox.union(_fitTmp);
+    }
+  });
+  return _fitBox;
+}
+
 function fitGLB(obj, targetH, faceCorrection) {
-  const b = new THREE.Box3().setFromObject(obj);
+  const b = charBounds(obj);
   const h = Math.max(0.001, b.max.y - b.min.y);
   obj.scale.setScalar(targetH / h);
-  const b2 = new THREE.Box3().setFromObject(obj);
+  const b2 = charBounds(obj);
   obj.position.y -= b2.min.y;
   if (faceCorrection) obj.rotation.y = faceCorrection;
 }
@@ -957,18 +1061,51 @@ function setAction(mob, name) {
   mob.currentAct = target;
 }
 
+function normNodeName(s) { return (s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
 function findHandBone(root) {
-  for (const key of ['handslot.r', 'righthand', 'hand.r', 'hand_r']) {
-    let found = null;
-    root.traverse(o => { if (!found && o.name && o.name.toLowerCase() === key) found = o; });
-    if (found) return found;
-  }
-  let found = null;
+  let slot = null, right = null, palm = null;
   root.traverse(o => {
-    const n = (o.name || '').toLowerCase();
-    if (!found && n.indexOf('hand') >= 0 && n.indexOf('offhand') < 0) found = o;
+    if (o.isMesh) return;
+    const n = normNodeName(o.name);
+    if (!n || n.indexOf('offhand') >= 0 || n.indexOf('handik') >= 0) return;
+    if (!slot && n.indexOf('handslot') >= 0 && /r$/.test(n)) slot = o;
+    if (!right && o.isBone && n.indexOf('hand') >= 0 && /r$/.test(n)) right = o;
+    if (!palm && o.isBone && (n.indexOf('palm') >= 0 || n.indexOf('wrist') >= 0) && /r$/.test(n)) palm = o;
   });
-  return found;
+  return slot || right || palm || null;
+}
+
+const ROT24 = (() => {
+  const list = [];
+  const ax = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    if (j === i) continue;
+    for (const s of [1, -1]) for (const t of [1, -1]) {
+      const c0 = ax[i].clone().multiplyScalar(s);
+      const c1 = ax[j].clone().multiplyScalar(t);
+      const c2 = new THREE.Vector3().crossVectors(c0, c1);
+      if (c2.lengthSq() < 0.5) continue;
+      list.push(new THREE.Matrix4().makeBasis(c0, c1, c2));
+    }
+  }
+  return list;
+})();
+
+function autoOrientWeapon(weapon, bone) {
+  bone.updateWorldMatrix(true, false);
+  const bq = new THREE.Quaternion();
+  bone.getWorldQuaternion(bq);
+  const want = new THREE.Vector3(0, 0.92, 0.38).normalize();
+  const blade = new THREE.Vector3(), flat = new THREE.Vector3();
+  let best = ROT24[0], bestScore = -Infinity;
+  for (const m of ROT24) {
+    blade.set(0, 1, 0).applyMatrix4(m).applyQuaternion(bq);
+    flat.set(0, 0, 1).applyMatrix4(m).applyQuaternion(bq);
+    const score = 2 * blade.dot(want) + 0.25 * flat.dot(want);
+    if (score > bestScore) { bestScore = score; best = m; }
+  }
+  weapon.quaternion.setFromRotationMatrix(best);
 }
 
 function attachMobWeapon(built, modelKey, len, mobH) {
@@ -982,9 +1119,9 @@ function attachMobWeapon(built, modelKey, len, mobH) {
   const hand = findHandBone(built.group);
   if (hand) {
     hand.add(inner);
-    const slot = hand.name.toLowerCase() === 'handslot.r';
     inner.position.set(0, 0, 0);
-    if (!slot) inner.rotation.set(-Math.PI / 2.2, 0, 0);
+    inner.rotation.set(0, 0, 0);
+    if (normNodeName(hand.name).indexOf('handslot') < 0) autoOrientWeapon(inner, hand);
   } else {
     built.group.add(inner);
     inner.position.set(0.38, mobH * 0.62, 0.25);
@@ -1054,9 +1191,9 @@ function attachWeaponMesh(type) {
   const mesh = makeWeaponMesh(type);
   mesh.scale.setScalar(0.6);
   if (player.handBone) {
-    const slot = player.handBone.name.toLowerCase() === 'handslot.r';
     mesh.position.set(0, 0, 0);
-    if (!slot) mesh.rotation.set(-Math.PI / 2.2, 0, 0);
+    mesh.rotation.set(0, 0, 0);
+    if (normNodeName(player.handBone.name).indexOf('handslot') < 0) autoOrientWeapon(mesh, player.handBone);
     player.handBone.add(mesh);
   } else if (player.parts && player.parts.rArm) {
     mesh.position.set(0.05, -0.6, 0.14);
@@ -1091,13 +1228,13 @@ const MOB_TYPES = {
 const MOB_WPN = { fox: ['w_sword', 0.8], bandit: ['w_dagger', 0.45], knight: ['w_sword', 0.95], boss: ['w_axe2h', 2.0] };
 
 const WAVES = [
-  [ ['fox', -14, 24], ['fox', 14, 24], ['robot', -24, 10], ['robot', 24, 10], ['bandit', -10, -2],
-    ['bandit', 10, -2], ['fox', -30, 30], ['robot', 30, 30], ['bandit', -20, -24], ['fox', 20, -24] ],
-  [ ['fox', -14, 20], ['robot', 14, 20], ['bandit', -24, 4], ['bandit', 24, 4], ['knight', -8, 6],
-    ['knight', 8, 6], ['fox', -30, -10], ['robot', 30, -10], ['bandit', -26, 26], ['robot', 26, 26],
-    ['fox', -6, 14], ['knight', 6, 14] ],
-  [ ['knight', -8, 8], ['knight', 8, 8], ['robot', -10, 0], ['robot', 10, 0], ['fox', -6, -6],
-    ['fox', 6, -6], ['bandit', 0, 4], ['robot', -22, 18], ['fox', 22, 18], ['knight', 0, 18] ]
+  [ ['fox', -14, 24], ['fox', 14, 24], ['robot', -24, 10], ['robot', 24, 10], ['bandit', -22, -2],
+    ['bandit', 22, -2], ['fox', -30, 30], ['robot', 30, 30], ['bandit', -28, -32], ['fox', 28, -32] ],
+  [ ['fox', -14, 20], ['robot', 14, 20], ['bandit', -24, 4], ['bandit', 24, 4], ['knight', -8, 17],
+    ['knight', 8, 17], ['fox', -30, -10], ['robot', 30, -10], ['bandit', -26, 26], ['robot', 26, 26],
+    ['fox', -6, 16], ['knight', 6, 16] ],
+  [ ['knight', -8, 17], ['knight', 8, 17], ['robot', -20, 0], ['robot', 20, 0], ['fox', -20, -10],
+    ['fox', 20, -10], ['bandit', 0, 17], ['robot', -22, 18], ['fox', 22, 18], ['knight', 0, 18] ]
 ];
 
 function spawnMonster(type, x, z) {
@@ -1592,11 +1729,11 @@ function updateMonsters(dt) {
 
 /* ---------------- PNJ et dialogues ---------------- */
 const NPC_DEFS = [
-  { key: 'npcMage', name: 'Eldwin l\'Archimage', x: -6, z: -8.5, face: 2.4,
+  { key: 'npcMage', name: 'Eldwin l\'Archimage', x: -21, z: 6, face: 2.4,
     lines: [
       'Bienvenue au château d\'Eldoria, voyageur. La forteresse est tombée aux mains des créatures…',
       'Trois épreuves t\'attendent : la Basse-Cour, le Grand Hall, puis la Salle du Trône dans la nuit.',
-      'Trouve les 3 clés dorées, ouvre la salle au trésor et reprends la couronne du roi !'
+      'Trouve les 3 clés dorées, ouvre la grande porte du château et entre dans la cour !'
     ] },
   { key: 'npcBarb', name: 'Bruno le Garde', x: 0, z: 33, face: Math.PI,
     lines: [
@@ -1607,7 +1744,7 @@ const NPC_DEFS = [
   { key: 'bandit', name: 'Sylas le Rôdeur', x: -18, z: 22, face: 2.4,
     lines: [
       'Chut… Je me cache des golems. Ils sont lents mais ils tapent très fort.',
-      'Les torches t\'indiquent le chemin la nuit. Méfie-toi du Gardien dans la salle du trône.',
+      'Les torches t\'indiquent le chemin la nuit. Méfie-toi du Gardien dans la cour du château.',
       'La couronne d\'Eldoria vaut une fortune. Ramasse toutes les pièces sur ton chemin !'
     ] }
 ];
@@ -1713,17 +1850,15 @@ function openTreasureDoor() {
   }
   world.treasureDoorIt.opened = true;
   world.treasureDoor.userData.opening = true;
-  for (let i = world.colliders.length - 1; i >= 0; i--) {
-    const c = world.colliders[i];
-    if (Math.abs(c.x0 + 2.5) < 0.01 && Math.abs(c.z0 + 12.7) < 0.01) world.colliders.splice(i, 1);
-  }
-  toast('🗝️ Les 3 clés s\'activent… la salle au trésor s\'ouvre !');
+  const ci = world.colliders.indexOf(world.treasureDoorCol);
+  if (ci >= 0) world.colliders.splice(ci, 1);
+  toast('🗝️ Les 3 clés s\'activent… la porte du château s\'ouvre !');
   sfx(330, 0.5, 'triangle', 0.12, 220);
   if (!state.bossSpawned) {
     state.bossSpawned = true;
     setTimeout(() => {
-      spawnMonster('boss', 0, -19);
-      toast('⚠️ Le GARDIEN DE GOLEM s\'éveille !');
+      spawnMonster('boss', 0, -16);
+      toast('⚠️ Le GARDIEN DE GOLEM s\'éveille dans la cour !');
       sfx(60, 0.8, 'sawtooth', 0.2, 30);
     }, 1200);
   }
@@ -1834,7 +1969,7 @@ function updateFlames(dt) {
     f.scale.x = f.scale.z = 1 + Math.sin(t * 9 + f.position.z * 2) * 0.1;
     if (f.userData.light) f.userData.light.intensity = 12 + Math.sin(t * 13 + f.position.x) * 4;
   }
-  if (world.treasureDoor.userData.opening && world.treasureDoor.position.y < 5.4) {
+  if (world.treasureDoor.userData.opening && world.treasureDoor.position.y < (world.treasureDoor.userData.openH || 5.4)) {
     world.treasureDoor.position.y += dt * 1.5;
   }
   for (const it of world.interactives) {
@@ -1851,8 +1986,8 @@ function updateHint() {
   const door = world.treasureDoorIt;
   if (world.dialogue) {
     text = '▼ Continuer (E)';
-  } else if (!door.opened && state.level >= 2 && Math.hypot(player.x, player.z + 12.2) < 3.5) {
-    text = '🗝️ Ouvrir la salle au trésor (E)';
+  } else if (!door.opened && state.level >= 2 && Math.hypot(player.x - door.x, player.z - door.z) < 4.5) {
+    text = '🗝️ Ouvrir la porte du château (E)';
   } else {
     const it = nearestInteractive();
     if (it) text = '📦 ' + it.label + ' (E)';
@@ -1930,9 +2065,6 @@ async function init() {
   spawnNPCs();
   spawnWave(0);
   spawnAmbientAnimals();
-
-  world.treasureDoorIt = { type: 'treasureDoor', x: 0, z: -12.2, opened: false };
-  world.interactives.push(world.treasureDoorIt);
 
   updateHUD();
   document.getElementById('loading').style.display = 'none';
