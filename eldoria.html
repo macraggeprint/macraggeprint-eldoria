@@ -889,6 +889,8 @@ const MODEL_URLS = {
   robot:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/RobotExpressive/RobotExpressive.glb',
   horse:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Horse.glb',
   fox:     KSK + 'Skeleton_Minion.glb',
+  skelWar: KSK + 'Skeleton_Warrior.glb',
+  skelMage: KSK + 'Skeleton_Mage.glb',
   bandit:  KCH + 'Rogue_Hooded.glb',
   knight:  KCH + 'Knight.glb',
   npcMage: KCH + 'Mage.glb',
@@ -1268,20 +1270,27 @@ const MOB_TYPES = {
              hp: 55,  dmg: 10, speed: 3.0, aggro: 14, atkRange: 1.5, coins: 18, r: 0.45 },
   knight:  { model: 'knight', name: 'Chevalier noir',  height: 1.5, face: 0, tint: 0x1a1a2e,
              hp: 110, dmg: 17, speed: 3.2, aggro: 16, atkRange: 1.7, coins: 40, r: 0.5 },
+  skelWar: { model: 'skelWar', name: 'Squelette guerrier', height: 1.35, face: 0,
+             hp: 85,  dmg: 14, speed: 3.0, aggro: 16, atkRange: 1.6, coins: 30, r: 0.5 },
+  skelMage:{ model: 'skelMage', name: 'Nécromant', height: 1.4, face: 0, tint: 0x4a2d6b,
+             hp: 60,  dmg: 16, speed: 2.4, aggro: 18, atkRange: 1.8, coins: 35, r: 0.5 },
   boss:    { model: 'robot',  name: 'Gardien de Golem', height: 2.8, face: 0, tint: 0x8e1b1b, boss: true,
              hp: 520, dmg: 28, speed: 2.6, aggro: 60, atkRange: 3.0, coins: 250, r: 1.2 }
 };
 
-const MOB_WPN = { fox: ['w_sword', 0.8], bandit: ['w_dagger', 0.45], knight: ['w_sword', 0.95], boss: ['w_axe2h', 2.0] };
+const MOB_WPN = { fox: ['w_sword', 0.8], bandit: ['w_dagger', 0.45], knight: ['w_sword', 0.95], boss: ['w_axe2h', 2.0], skelWar: ['w_sword', 0.95], skelMage: ['w_staff', 1.5] };
 
 const WAVES = [
   [ ['fox', -14, 24], ['fox', 14, 24], ['robot', -24, 10], ['robot', 24, 10], ['bandit', -22, -2],
-    ['bandit', 22, -2], ['fox', -30, 30], ['robot', 30, 30], ['bandit', -28, -32], ['fox', 28, -32] ],
+    ['bandit', 22, -2], ['fox', -30, 30], ['robot', 30, 30], ['bandit', -28, -32], ['fox', 28, -32],
+    ['skelWar', -20, 34] ],
   [ ['fox', -14, 20], ['robot', 14, 20], ['bandit', -24, 4], ['bandit', 24, 4], ['knight', -8, 17],
     ['knight', 8, 17], ['fox', -30, -10], ['robot', 30, -10], ['bandit', -26, 26], ['robot', 26, 26],
-    ['fox', -6, 16], ['knight', 6, 16] ],
+    ['fox', -6, 16], ['knight', 6, 16],
+    ['skelWar', -32, -22], ['skelWar', 32, 18], ['skelMage', 0, 32] ],
   [ ['knight', -8, 17], ['knight', 8, 17], ['robot', -20, 0], ['robot', 20, 0], ['fox', -20, -10],
-    ['fox', 20, -10], ['bandit', 0, 17], ['robot', -22, 18], ['fox', 22, 18], ['knight', 0, 18] ]
+    ['fox', 20, -10], ['bandit', 0, 17], ['robot', -22, 18], ['fox', 22, 18], ['knight', 0, 18],
+    ['skelWar', -14, 30], ['skelWar', 14, 30], ['skelMage', -28, 8], ['skelMage', 28, -20] ]
 ];
 
 function spawnMonster(type, x, z) {
@@ -1979,7 +1988,7 @@ function updatePlayer(dt) {
   if (state.dead) return;
   keyboardMove();
 
-  const speed = state.dodging > 0 ? 11 : 6.2;
+  const speed = state.dodging > 0 ? 11.5 : 7.0;
   const analog = input.joyId !== null ? Math.max(0.22, Math.min(1, input.mag)) : 1;
   const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
   let vx = (input.fwd * sin + input.strafe * cos) * speed * analog;
@@ -2050,7 +2059,7 @@ function updateCamera(dt) {
   const cx = player.x - Math.sin(state.yaw) * Math.cos(pitch) * dist;
   const cz = player.z - Math.cos(state.yaw) * Math.cos(pitch) * dist;
   const cy = 2 + Math.sin(pitch) * dist;
-  camera.position.lerp(new THREE.Vector3(cx, Math.max(0.8, cy), cz), Math.min(1, dt * 8));
+  camera.position.lerp(new THREE.Vector3(cx, Math.max(0.8, cy), cz), Math.min(1, dt * 11));
   camera.lookAt(player.x, 1.5 + player.group.position.y, player.z);
 }
 
