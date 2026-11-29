@@ -61,6 +61,13 @@
   #loadBarWrap { width:min(420px,80vw); height:14px; border-radius:7px; background:rgba(255,255,255,.12); overflow:hidden; margin:12px 0 6px; }
   #loadBar { height:100%; width:0%; background:linear-gradient(90deg,#e0a92e,#ffe08a); transition:width .3s; }
   #loadTxt { font-size:13px; opacity:.8; }
+  .dmgNum { position:fixed; color:#ff5a4a; font-weight:bold; font-size:21px; text-shadow:0 2px 6px rgba(0,0,0,.85); transform:translate(-50%,-50%); z-index:30; pointer-events:none; display:none; }
+  .cineBar { position:fixed; left:0; width:100%; height:0; background:#000; z-index:40; transition:height .7s ease; pointer-events:none; }
+  #cineTop { top:0; }
+  #cineBot { bottom:0; }
+  body.cine .cineBar { height:11vh; }
+  #cineTitle { position:fixed; top:13vh; left:0; width:100%; text-align:center; color:#ffd76e; font-size:clamp(20px,3.4vw,32px); font-weight:bold; text-shadow:0 2px 10px rgba(0,0,0,.9); opacity:0; transition:opacity .8s; z-index:40; pointer-events:none; }
+  body.cine #cineTitle { opacity:1; }
 </style>
 </head>
 <body>
@@ -72,16 +79,19 @@
     <div class="bar" id="hpBar"><div></div></div>
     <div class="lblrow"><span class="lbl">⚡ Endurance</span><span class="num" id="stNum">100</span></div>
     <div class="bar" id="stBar"><div></div></div>
-    <div id="stats"><span class="chip">🪙 <b id="coins">0</b></span><span class="chip">🗝️ <b id="keys">0</b>/3</span><span class="chip">⚔️ <b id="kills">0</b>/<span id="killGoal">10</span></span></div>
+    <div id="stats"><span class="chip">🪙 <b id="coins">0</b></span><span class="chip">🗝️ <b id="keys">0</b>/3</span><span class="chip">⚔️ <b id="kills">0</b> vaincus</span></div>
     <div id="weapon">⚔️ Épée de fer</div>
   </div>
-  <div id="objective">🎯 Nettoie la basse-cour des créatures</div>
+  <div id="objective">🔑 Trouve les 3 clés dorées de la basse-cour</div>
   <div id="modelCount">Modèles 3D : <b id="mc">0</b> • modèles GLB réels : <b id="gcnt">0</b></div>
   <div id="hint"></div>
   <div id="dialogue"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgNext"></div></div>
   <div id="toasts"></div>
   <div id="vignette"></div>
 </div>
+<div class="cineBar" id="cineTop"></div>
+<div class="cineBar" id="cineBot"></div>
+<div id="cineTitle"></div>
 <div id="levelBanner"></div>
 <div id="touchUI">
   <div id="joyZone"><div id="joyBase"><div id="joyStick"></div></div></div>
@@ -98,10 +108,10 @@
 </div>
 <div class="screen" id="intro" style="display:none">
   <h1>🏰 Le Château d'Eldoria</h1>
-  <p>Le château est envahi ! Traversez <b style="color:#ffd76e">3 niveaux</b> : la Basse-Cour, le Grand Hall et la Salle du Trône. Squelettes, golems de fer, bandits masqués et chevaliers noirs (vrais modèles GLB animés et texturés de KayKit — château, tours, village, armes et décors compris) vous attendent. Des PNJ vous donneront des conseils : parlez-leur avec E ! Trouvez les <b style="color:#ffd76e">3 clés dorées</b>, affrontez le Gardien de Golem et récupérez la couronne !</p>
+  <p>Le château d'Eldoria est envahi ! Explorez la basse-cour peuplée de créatures (squelettes, golems, bandits — vrais modèles GLB animés et texturés), rassemblez les <b style="color:#ffd76e">3 clés dorées</b> et assistez à l'ouverture spectaculaire de la porte du château. À l'intérieur, le Gardien de Golem protège la <b style="color:#ffd76e">Couronne d'Eldoria</b>… Parlez aux PNJ avec E : le forgeron et les villageois vous aideront !</p>
   <div class="keys">
     🖥️ <b>ZQSD / WASD / Flèches</b> : se déplacer • <b>Souris (glisser)</b> : caméra<br>
-    <b>Clic / J</b> : attaquer • <b>E</b> : interagir • <b>Espace</b> : sauter • <b>Maj</b> : esquive<br>
+    <b>Clic gauche / J</b> : attaquer • <b>E</b> : interagir • <b>Espace</b> : sauter • <b>Maj</b> : esquive<br>
     📱 Mobile : touchez n'importe où dans la moitié gauche pour le joystick, boutons à droite,<br>glissez la moitié droite pour la caméra • petit déplacement = marche, joystick en butée = course
   </div>
   <button class="btn" id="playBtn">⚔️ Commencer l'aventure</button>
@@ -113,7 +123,7 @@
 </div>
 <div class="screen" id="victory">
   <h1>👑 Victoire !</h1>
-  <p>Vous avez traversé les 3 niveaux du château, vaincu le Gardien de Golem et récupéré la couronne d'Eldoria !</p>
+  <p>Vous avez ouvert les portes avec les 3 clés dorées, vaincu le Gardien de Golem et récupéré la couronne d'Eldoria !</p>
   <button class="btn" onclick="location.reload()">🔄 Rejouer</button>
 </div>
 <script type="importmap">
@@ -150,6 +160,7 @@ const state = {
   weapon: 'sword', attacking: false, attackT: 0, hitSet: null,
   invuln: 0, dodging: 0, vy: 0, onGround: true, landT: 0,
   yaw: Math.PI, pitch: 0.35, walkT: 0, dead: false, bossSpawned: false, won: false,
+  doorOpened: false, cine: null,
   camDist: 6.5
 };
 
@@ -161,12 +172,12 @@ const WEAPONS = {
 };
 
 const LEVELS = [
-  { name:'Niveau 1 — La Basse-Cour',  goal: 10, sky:0x87b5d9, fogFar:160, sun:1.6, hemi:0.9,
-    obj:'🎯 Nettoie la basse-cour des créatures' },
-  { name:'Niveau 2 — Le Grand Hall',  goal: 22, sky:0xd98a5f, fogFar:110, sun:0.9, hemi:0.55,
-    obj:'🎯 Repousse la vague du Grand Hall' },
-  { name:'Niveau 3 — La Salle du Trône', goal: Infinity, sky:0x141c33, fogFar:85, sun:0.35, hemi:0.3,
-    obj:'🗝️ Trouve les 3 clés puis ouvre la porte du château' }
+  { name:'Niveau 1 — La Basse-Cour', sky:0x87b5d9, fogFar:160, sun:1.6, hemi:0.9,
+    obj:'🔑 Trouve les 3 clés dorées de la basse-cour' },
+  { name:'Niveau 2 — Le Grand Hall', sky:0xd98a5f, fogFar:110, sun:0.9, hemi:0.55,
+    obj:'⚔️ Entre dans le château et vaincs le Gardien' },
+  { name:'Niveau 3 — La Salle du Trône', sky:0x141c33, fogFar:85, sun:0.35, hemi:0.3,
+    obj:'👑 Récupère la Couronne d\'Eldoria' }
 ];
 
 /* ---------------- Textures procedurales (environnement) ---------------- */
@@ -490,18 +501,17 @@ function buildEnterableCastle() {
   const CZ = -6.5;
   g.position.set(0, 0, CZ);
   scene.add(regGLB(g));
-  const hx = b.max.x * s, fz = CZ + b.max.z * s, bz = CZ + b.min.z * s, gateHalf = cutX * s + 0.3;
   for (const [rx, rz, rw, rd] of CASTLE_RECTS) addCollider(rx + rw / 2, rz + rd / 2, rw, rd);
   const door = new THREE.Group();
   door.add(box(4.6, 6.8, 0.5, MAT.woodD, 0, 3.4, 0));
   door.add(box(0.6, 0.6, 0.25, MAT.gold, 0, 3.4, 0.35));
   for (const sx of [-1.9, 1.9]) door.add(box(0.35, 6.8, 0.6, MAT.iron, sx, 3.4, 0));
-  door.position.set(0, 0, fz - 0.8);
+  door.position.set(0, 0, 9.3);
   door.userData.openH = 7.4;
   scene.add(reg(door));
   world.treasureDoor = door;
-  world.treasureDoorCol = addCollider(0, fz - 0.8, 5.2, 1.2);
-  world.treasureDoorIt = { type: 'treasureDoor', x: 0, z: fz - 0.8, opened: false };
+  world.treasureDoorCol = addCollider(0, 9.3, 5.4, 3.4);
+  world.treasureDoorIt = { type: 'treasureDoor', x: 0, z: 9.3, opened: false };
   world.interactives.push(world.treasureDoorIt);
   scene.add(reg(box(3.2, 0.08, 19, MAT.red, 0, 0.06, -7.2)));
   const l1 = new THREE.PointLight(0xffc070, 26, 34, 1.5); l1.position.set(0, 7, -4); scene.add(l1);
@@ -751,7 +761,7 @@ function buildProps() {
   const chestSpots = [
     { x: -24, z: -30, loot: 'heart' }, { x: 30, z: -20, loot: 'heart' }, { x: -32, z: 26, loot: 'coins' },
     { x: 20, z: 8, loot: 'heart' }, { x: -20, z: -4, loot: 'coins' }, { x: 26, z: 30, loot: 'coins' },
-    { x: -11, z: -2, loot: 'weapon_axe' }, { x: 9.9, z: -6.9, loot: 'weapon_spear' }, { x: -9.9, z: -6.9, loot: 'weapon_hammer' }
+    { x: -3.5, z: -2.5, loot: 'weapon_axe' }, { x: 3.5, z: -2.5, loot: 'weapon_spear' }, { x: 0, z: -6.8, loot: 'weapon_hammer' }
   ];
   for (const c of chestSpots) makeChest(c.x, c.z, c.loot);
 
@@ -1358,7 +1368,7 @@ const WAVES = [
   [ ['knight', -8, 17], ['knight', 8, 17], ['cyclops', -20, 0], ['cyclops', 20, 0], ['fox', -20, -10],
     ['fox', 20, -10], ['bandit', 0, 17], ['cyclops', -22, 18], ['fox', 22, 18], ['knight', 0, 18],
     ['skelWar', -14, 30], ['skelWar', 14, 30], ['skelMage', -28, 8], ['skelMage', 28, -20],
-    ['crab', 0, -32], ['cactus', -18, -28] ]
+    ['crab', 4, -6], ['cactus', -4, -6] ]
 ];
 
 function spawnMonster(type, x, z) {
@@ -1370,11 +1380,20 @@ function spawnMonster(type, x, z) {
   const mw = MOB_WPN[type];
   if (mw) attachMobWeapon(built, mw[0], mw[1], def.height);
   built.group.position.set(x, 0, z);
+  const hbG = new THREE.Group();
+  hbG.add(box(1.05, 0.14, 0.02, new THREE.MeshBasicMaterial({ color: 0x14141c })));
+  const hbFg = box(0.95, 0.08, 0.021, new THREE.MeshBasicMaterial({ color: 0x4fe07a }));
+  hbFg.position.z = 0.012;
+  hbG.add(hbFg);
+  hbG.position.y = def.height + 0.55;
+  built.group.add(hbG);
   if (built.gltf) { scene.add(regGLB(built.group)); } else { scene.add(reg(built.group)); }
   world.monsters.push({
     type, def, group: built.group, mixer: built.mixer, acts: built.acts, parts: built.parts || null,
     mats: built.mats || [], gltf: !!built.gltf, currentAct: null,
-    x, z, hp: Math.round(def.hp * hpMul), dmg: Math.round(def.dmg * dmgMul),
+    x, z, hp: Math.round(def.hp * hpMul), maxHp: Math.round(def.hp * hpMul),
+    hpBar: { fg: hbFg, w: 0.95 },
+    dmg: Math.round(def.dmg * dmgMul),
     speed: def.speed * (1 + 0.08 * lvl),
     state: 'idle', stateT: Math.random() * 2, atkCd: 0, windup: 0,
     flash: 0, dead: false, deadT: 0, animT: Math.random() * 10,
@@ -1493,6 +1512,38 @@ function updateParticles(dt) {
   }
 }
 
+const DMG_POOL = [];
+function initDmgNums() {
+  for (let i = 0; i < 12; i++) {
+    const d = document.createElement('div');
+    d.className = 'dmgNum';
+    document.getElementById('hud').appendChild(d);
+    DMG_POOL.push({ el: d, t: 1, dur: 1, x: 0, y: 0, z: 0, vy: 0 });
+  }
+}
+function dmgNum(x, y, z, txt, color) {
+  let s = DMG_POOL.find(p => p.t >= p.dur);
+  if (!s) s = DMG_POOL[0];
+  s.t = 0; s.dur = 1; s.x = x; s.y = y; s.z = z; s.vy = 1.7;
+  s.el.textContent = txt;
+  s.el.style.color = color || '#ff5a4a';
+  s.el.style.display = 'block';
+  s.el.style.opacity = '1';
+}
+const _dmgV = new THREE.Vector3();
+function updateDmgNums(dt) {
+  for (const p of DMG_POOL) {
+    if (p.t >= p.dur) { p.el.style.display = 'none'; continue; }
+    p.t += dt;
+    p.y += p.vy * dt;
+    _dmgV.set(p.x, p.y, p.z).project(camera);
+    if (_dmgV.z > 1) { p.el.style.display = 'none'; continue; }
+    p.el.style.left = (_dmgV.x * 0.5 + 0.5) * innerWidth + 'px';
+    p.el.style.top = (-_dmgV.y * 0.5 + 0.5) * innerHeight + 'px';
+    p.el.style.opacity = String(Math.max(0, 1 - p.t / p.dur));
+  }
+}
+
 /* ---------------- Audio (synthese simple) ---------------- */
 let audioCtx = null;
 function sfx(freq, dur = 0.12, type = 'square', vol = 0.12, slide = 0) {
@@ -1526,13 +1577,8 @@ function updateHUD() {
   document.getElementById('keys').textContent = state.keysFound;
   document.getElementById('kills').textContent = state.kills;
   const lvl = LEVELS[state.level];
-  document.getElementById('killGoal').textContent = lvl.goal === Infinity ? '∞' : lvl.goal;
   document.getElementById('levelName').textContent = lvl.name;
-  document.getElementById('objective').textContent = state.won
-    ? '👑 Couronne récupérée !'
-    : (state.level < 2
-      ? lvl.obj
-      : (state.keysFound < 3 ? lvl.obj : '🎯 Ouvre la salle au trésor derrière le trône !'));
+  document.getElementById('objective').textContent = state.won ? '👑 Couronne récupérée !' : lvl.obj;
 }
 function showLevelBanner(title, sub) {
   const b = document.getElementById('levelBanner');
@@ -1550,21 +1596,6 @@ function applyLevelAmbiance() {
 }
 function gainKill() {
   state.kills++;
-  const lvl = LEVELS[state.level];
-  if (state.kills >= lvl.goal && state.level < 2) {
-    state.level++;
-    applyLevelAmbiance();
-    showLevelBanner('🏰 ' + LEVELS[state.level].name, state.level === 1
-      ? 'De nouveaux monstres surgissent !' : 'La nuit tombe… les clés dorées sont apparues !');
-    sfx(392, 0.3, 'triangle', 0.14, 220);
-    spawnWave(state.level);
-    if (state.level === 2) {
-      makePickup('key', -34, -34);
-      makePickup('key', 34, -34);
-      makePickup('key', -34, 34);
-      toast('🗝️ 3 clés dorées sont apparues aux coins de la cour !');
-    }
-  }
   updateHUD();
 }
 function flashVignette() {
@@ -1592,7 +1623,7 @@ function setupInput() {
   canvas.addEventListener('pointerdown', e => {
     if (e.pointerType === 'touch' && e.clientX < window.innerWidth * 0.52) return;
     if (input.camId === null) { input.camId = e.pointerId; input.lastPX = e.clientX; input.lastPY = e.clientY; }
-    if (e.pointerType !== 'touch') input.mouseDown = true;
+    if (e.pointerType !== 'touch' && e.button === 0) input.mouseDown = true;
   });
   canvas.addEventListener('pointermove', e => {
     if (e.pointerId !== input.camId) return;
@@ -1747,6 +1778,12 @@ function updateSlashes(dt) {
 
 function applyHitToMob(mob, dmg) {
   mob.hp -= dmg;
+  if (mob.hpBar) {
+    const ratio = Math.max(0, mob.hp / mob.maxHp);
+    mob.hpBar.fg.scale.x = Math.max(0.001, ratio);
+    mob.hpBar.fg.position.x = -(1 - ratio) * mob.hpBar.w / 2;
+  }
+  dmgNum(mob.x, (mob.def.height || 1.5) + 1, mob.z, '-' + Math.round(dmg));
   mob.flash = 0.18;
   sfx(160, 0.1, 'square', 0.12, -60);
   const dx = mob.x - player.x, dz = mob.z - player.z;
@@ -1757,6 +1794,7 @@ function applyHitToMob(mob, dmg) {
   ring(mob.x, 0.9, mob.z);
   if (mob.hp <= 0 && !mob.dead) {
     mob.dead = true; mob.deadT = 0;
+    if (mob.hpBar) mob.hpBar.fg.parent.visible = false;
     state.coins += mob.def.coins;
     toast('+' + mob.def.coins + ' or — ' + mob.def.name + ' vaincu !');
     if (Math.random() < 0.3) makePickup('heart', mob.x, mob.z);
@@ -1764,6 +1802,10 @@ function applyHitToMob(mob, dmg) {
     if (mob.def.boss) {
       toast('👑 Le Gardien est vaincu !');
       makePickup('crown', mob.x + 1, mob.z);
+      state.level = 2;
+      applyLevelAmbiance();
+      showLevelBanner('👑 La Salle du Trône', 'Récupère la Couronne d\'Eldoria !');
+      spawnWave(2);
     }
     gainKill();
     sfx(90, 0.4, 'sawtooth', 0.14, -50);
@@ -1776,7 +1818,7 @@ function updatePlayerAttack(dt) {
   const w = WEAPONS[state.weapon];
   const p = state.attackT / w.dur;
   if (p >= 1) { state.attacking = false; return; }
-  if (p > 0.25 && p < 0.65) {
+  if (p > 0.15 && p < 0.8) {
     for (const mob of world.monsters) {
       if (mob.dead || state.hitSet.has(mob)) continue;
       const dx = mob.x - player.x, dz = mob.z - player.z;
@@ -2048,26 +2090,57 @@ function doInteract() {
   else if (it.loot.indexOf('weapon_') === 0) makePickup('weapon', it.x, it.z + 0.5, it.loot.slice(7));
 }
 
+function startCinematic() {
+  if (state.doorOpened || state.cine) return;
+  state.doorOpened = true;
+  state.cine = { t: 0, dur: 7 };
+  state.invuln = Math.max(state.invuln, 7.5);
+  state.level = 1;
+  world.treasureDoorIt.opened = true;
+  world.treasureDoor.userData.opening = true;
+  const ci = world.colliders.indexOf(world.treasureDoorCol);
+  if (ci >= 0) world.colliders.splice(ci, 1);
+  document.body.classList.add('cine');
+  document.getElementById('cineTitle').textContent = '🗝️ Les 3 clés résonnent… LE CHÂTEAU S\'OUVRE !';
+  applyLevelAmbiance();
+  updateHUD();
+  showLevelBanner('🏰 Le Grand Hall', 'La porte s\'ouvre… Le Gardien s\'éveille !');
+  sfx(262, 0.6, 'triangle', 0.13, 80);
+  setTimeout(() => sfx(330, 0.6, 'triangle', 0.13, 80), 500);
+  setTimeout(() => sfx(392, 0.6, 'triangle', 0.13, 80), 1000);
+  setTimeout(() => sfx(523, 1.0, 'triangle', 0.15, 120), 1500);
+  if (!state.bossSpawned) {
+    state.bossSpawned = true;
+    setTimeout(() => {
+      spawnMonster('boss', 0, -4);
+      spawnWave(1);
+      toast('⚠️ Le GARDIEN DE GOLEM s\'éveille dans le château !');
+      sfx(60, 0.8, 'sawtooth', 0.2, 30);
+    }, 3800);
+  }
+}
+function updateCinematic(dt) {
+  const c = state.cine;
+  c.t += dt;
+  const T = Math.min(1, c.t / c.dur);
+  const ang = 1.25 - T * 1.15, r = 30 - T * 19;
+  camera.position.lerp(new THREE.Vector3(Math.sin(ang) * r, 2.5 + Math.sin(T * Math.PI) * 10.5, 9.3 + Math.cos(ang) * r), Math.min(1, dt * 4.5));
+  camera.lookAt(0, 3 + Math.sin(T * Math.PI) * 4, 9.3);
+  burst((Math.random() - 0.5) * 7, 0.4 + Math.random() * 4.5, 9.3 + (Math.random() - 0.5) * 2, 0xffd873, 1, { speed: 1.6, up: 4.5, g: -1.4, life: 1.1, scale: 0.85, spread: 0.2 });
+  if (c.t > 0.8 && Math.random() < dt * 1.6) ring((Math.random() - 0.5) * 4, 0.35, 9.3 + (Math.random() - 0.5) * 2, 0xffd873);
+  if (c.t >= c.dur) {
+    state.cine = null;
+    document.body.classList.remove('cine');
+  }
+}
+
 function openTreasureDoor() {
   if (state.keysFound < 3) {
     toast('Il te faut les 3 clés dorées ! (' + state.keysFound + '/3)');
     sfx(110, 0.2, 'square', 0.1);
     return;
   }
-  world.treasureDoorIt.opened = true;
-  world.treasureDoor.userData.opening = true;
-  const ci = world.colliders.indexOf(world.treasureDoorCol);
-  if (ci >= 0) world.colliders.splice(ci, 1);
-  toast('🗝️ Les 3 clés s\'activent… la porte du château s\'ouvre !');
-  sfx(330, 0.5, 'triangle', 0.12, 220);
-  if (!state.bossSpawned) {
-    state.bossSpawned = true;
-    setTimeout(() => {
-      spawnMonster('boss', 0, -16);
-      toast('⚠️ Le GARDIEN DE GOLEM s\'éveille dans la cour !');
-      sfx(60, 0.8, 'sawtooth', 0.2, 30);
-    }, 1200);
-  }
+  startCinematic();
 }
 
 function updatePickups(dt) {
@@ -2083,7 +2156,10 @@ function updatePickups(dt) {
       world.pickups.splice(i, 1);
       toast(PICKUP_LABELS[p.kind] + (p.kind === 'coins' ? ' (+' + (p.extra || 25) + ' or)' : '')
         + (p.kind === 'weapon' ? WEAPONS[p.extra].name : ''));
-      if (p.kind === 'key') state.keysFound++;
+      if (p.kind === 'key') {
+        state.keysFound++;
+        if (state.keysFound === 3 && !state.doorOpened) startCinematic();
+      }
       else if (p.kind === 'heart') state.hp = Math.min(state.maxHp, state.hp + 35);
       else if (p.kind === 'coins') state.coins += (p.extra || 25);
       else if (p.kind === 'weapon') setPlayerWeapon(p.extra);
@@ -2210,8 +2286,8 @@ function updateHint() {
   const door = world.treasureDoorIt;
   if (world.dialogue) {
     text = '▼ Continuer (E)';
-  } else if (!door.opened && state.level >= 2 && Math.hypot(player.x - door.x, player.z - door.z) < 4.5) {
-    text = '🗝️ Ouvrir la porte du château (E)';
+  } else if (!door.opened && Math.hypot(player.x - door.x, player.z - door.z) < 4.5) {
+    text = '🗝️ Porte scellée — 3 clés dorées requises (' + state.keysFound + '/3) (E)';
   } else {
     const it = nearestInteractive();
     if (it) text = '📦 ' + it.label + ' (E)';
@@ -2224,7 +2300,7 @@ function animate() {
   requestAnimationFrame(animate);
   if (!running) return;
   const dt = Math.min(0.05, clock.getDelta());
-  updatePlayer(dt);
+  if (state.cine) updateCinematic(dt); else updatePlayer(dt);
   updateMonsters(dt);
   updateNPCs(dt);
   updateAmbient(dt);
@@ -2232,7 +2308,8 @@ function animate() {
   updateParticles(dt);
   updateSlashes(dt);
   updateFlames(dt);
-  updateCamera(dt);
+  updateDmgNums(dt);
+  if (!state.cine) updateCamera(dt);
   updateHint();
   renderer.render(scene, camera);
 }
@@ -2285,11 +2362,15 @@ async function init() {
   buildProps();
   initParticles();
   initRings();
+  initDmgNums();
   setupInput();
   buildPlayer();
   spawnNPCs();
   spawnWave(0);
   spawnAmbientAnimals();
+  makePickup('key', -34, -34);
+  makePickup('key', 34, -34);
+  makePickup('key', -34, 34);
 
   updateHUD();
   document.getElementById('loading').style.display = 'none';
