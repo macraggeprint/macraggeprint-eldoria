@@ -1,0 +1,3155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Le Château d'Eldoria — Aventure Fantasy 3D</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0a0a12; font-family:'Trebuchet MS',Verdana,sans-serif; touch-action:none; }
+  #game { position:fixed; inset:0; }
+  canvas { display:block; }
+  #hud { position:fixed; inset:0; pointer-events:none; z-index:10; color:#fff; }
+  #hud, #dialogue, #shop, #objective, #levelBanner { font-family:Georgia, 'Palatino Linotype', serif; }
+  .panel { position:absolute; left:12px; top:12px; background:linear-gradient(180deg,rgba(41,29,16,.93),rgba(23,16,9,.95)); border:2px solid #8a6a33; border-radius:10px; padding:12px 16px; backdrop-filter:blur(4px); min-width:236px; box-shadow:0 6px 24px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,215,120,.22), inset 0 0 34px rgba(0,0,0,.5); }
+  .bar { height:15px; border-radius:4px; background:rgba(0,0,0,.55); overflow:hidden; margin:4px 0 9px; border:1px solid #5c4526; box-shadow:inset 0 2px 5px rgba(0,0,0,.75); position:relative; }
+  .bar::after { content:''; position:absolute; inset:0; pointer-events:none; box-shadow:inset 0 3px 4px rgba(255,255,255,.12); }
+  .bar > div { height:100%; transition:width .15s; }
+  #hpBar > div { background:linear-gradient(90deg,#7e1414,#c92f2f 55%,#ff7b6b); width:100%; box-shadow:inset 0 -3px 5px rgba(0,0,0,.4); }
+  #stBar > div { background:linear-gradient(90deg,#0e6b52,#2a9d7f 55%,#8fe8c7); width:100%; box-shadow:inset 0 -3px 5px rgba(0,0,0,.4); }
+  .lbl { font-size:11px; letter-spacing:2px; text-transform:uppercase; opacity:.9; color:#e8d9b0; font-variant:small-caps; }
+  .lblrow { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .num { font-size:12.5px; font-weight:bold; opacity:.95; color:#fff2d4; }
+  #stats { display:flex; gap:6px; flex-wrap:wrap; margin-top:9px; align-items:center; }
+  .chip { background:linear-gradient(180deg,rgba(70,50,24,.85),rgba(40,28,13,.9)); border:1px solid #8a6a33; border-radius:16px; padding:3px 11px; font-size:12.5px; white-space:nowrap; box-shadow:inset 0 1px 2px rgba(255,230,160,.18), 0 2px 5px rgba(0,0,0,.4); }
+  .chip b { color:#ffd76e; }
+  .kpipe { display:inline-flex; gap:5px; align-items:center; }
+  .kpip { width:13px; height:13px; display:inline-block; background:radial-gradient(circle at 34% 30%,#6b5a33,#3a2f18); border:1px solid #7c6335; transform:rotate(45deg); border-radius:2px; box-shadow:inset 0 1px 2px rgba(0,0,0,.7); }
+  .kpip.on { background:radial-gradient(circle at 34% 30%,#fff3b8,#ffd35e 55%,#b8860b); border-color:#ffe9a0; box-shadow:0 0 8px rgba(255,210,90,.85), inset 0 1px 2px rgba(255,255,255,.6); }
+  #levelName { font-size:15px; font-weight:bold; color:#ffd76e; margin-bottom:5px; text-shadow:0 1px 4px rgba(0,0,0,.6); letter-spacing:1px; font-variant:small-caps; border-bottom:1px solid rgba(201,162,75,.45); padding-bottom:5px; }
+  #weapon { display:inline-block; margin-top:9px; padding:5px 14px; border-radius:5px; font-size:13.5px; color:#ffe9c2; font-weight:bold; background:linear-gradient(180deg,#4a3320,#2c1e10); border:1px solid #8a6a33; box-shadow:inset 0 1px 2px rgba(255,230,160,.2), 0 2px 5px rgba(0,0,0,.45); }
+  #objective { position:absolute; top:12px; left:50%; transform:translateX(-50%); background:linear-gradient(180deg,rgba(41,29,16,.93),rgba(23,16,9,.95)); border:2px solid #8a6a33; border-radius:8px; padding:9px 20px; font-size:14px; white-space:nowrap; color:#f4e6c2; box-shadow:0 5px 20px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,215,120,.2); }
+  #modelCount { position:absolute; right:12px; top:12px; background:rgba(10,10,25,.55); border:1px solid rgba(255,215,120,.25); border-radius:20px; padding:6px 14px; font-size:12px; opacity:.9; }
+  #hint { position:absolute; bottom:170px; left:50%; transform:translateX(-50%); font-size:15px; background:rgba(10,10,25,.7); padding:8px 16px; border-radius:10px; border:1px solid rgba(255,215,120,.4); display:none; }
+  #dialogue { position:absolute; bottom:90px; left:50%; transform:translateX(-50%); width:min(560px, 86%); background:linear-gradient(180deg,rgba(41,29,16,.95),rgba(23,16,9,.96)); border:2px solid #c9a24b; border-radius:14px; padding:14px 18px; display:none; z-index:5; color:#f4e6c2; box-shadow:0 8px 30px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,215,120,.2); }
+  #dlgName { color:#ffd76e; font-weight:bold; font-size:15px; margin-bottom:6px; font-variant:small-caps; letter-spacing:1px; }
+  #dlgText { font-size:15px; line-height:1.45; }
+  #dlgNext { font-size:12px; color:#b8a87e; margin-top:8px; }
+  #shop { position:absolute; bottom:90px; left:50%; transform:translateX(-50%); width:min(620px,92%); background:linear-gradient(180deg,rgba(30,22,14,.94),rgba(18,14,9,.96)); border:2px solid #c9a24b; border-radius:14px; padding:14px 18px; display:none; z-index:6; box-shadow:0 10px 40px rgba(0,0,0,.6); }
+  #shopTitle { color:#ffd76e; font-weight:bold; font-size:16px; margin-bottom:10px; display:flex; justify-content:space-between; }
+  #shopGold { color:#ffe9a8; }
+  .shopRow { display:flex; align-items:center; gap:12px; padding:8px 10px; border:1px solid rgba(201,162,75,.35); border-radius:10px; margin-bottom:7px; background:rgba(255,255,255,.045); }
+  .shopRow .ic { font-size:24px; }
+  .shopRow .nm { font-weight:bold; font-size:14px; color:#ffe9c2; }
+  .shopRow .ds { font-size:12px; opacity:.8; }
+  .shopRow .grow { flex:1; }
+  .shopBuy { border:none; border-radius:16px; padding:7px 14px; font-size:13px; font-weight:bold; cursor:pointer; color:#2a1c08; background:linear-gradient(180deg,#ffe08a,#d9a92e); box-shadow:0 2px 6px rgba(0,0,0,.45); }
+  .shopBuy:disabled { filter:grayscale(.8); opacity:.55; cursor:not-allowed; }
+  #shopClose { font-size:12px; color:#9aa4c0; margin-top:4px; text-align:right; }
+  #vignette { position:absolute; inset:0; box-shadow:inset 0 0 120px 40px rgba(230,20,20,.85); opacity:0; transition:opacity .3s; }
+  #toasts { position:absolute; bottom:250px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .toast { background:rgba(10,10,25,.75); border:1px solid rgba(255,215,120,.4); padding:6px 16px; border-radius:18px; font-size:14px; animation:toastIn .25s ease-out; }
+  @keyframes toastIn { from { transform:translateY(12px); opacity:0; } to { transform:none; opacity:1; } }
+  #levelBanner { position:fixed; top:38%; left:50%; transform:translate(-50%,-50%); z-index:15; text-align:center; color:#ffd76e; font-size:clamp(26px,5vw,46px); font-weight:bold; text-shadow:0 3px 14px rgba(0,0,0,.9); opacity:0; pointer-events:none; transition:opacity .5s; }
+  #levelBanner small { display:block; font-size:16px; color:#fff; font-weight:normal; }
+  #touchUI { position:fixed; inset:0; z-index:20; pointer-events:none; display:none; }
+  body.touch #touchUI { display:block; }
+  #joyZone { position:absolute; left:0; top:0; width:52%; height:100%; pointer-events:auto; touch-action:none; }
+  #joyBase { position:absolute; width:132px; height:132px; border-radius:50%; border:2px solid rgba(255,255,255,.4); background:rgba(255,255,255,.07); box-shadow:inset 0 0 26px rgba(255,255,255,.08); left:34px; top:calc(100% - 180px); opacity:.45; transition:opacity .15s; }
+  #joyBase.active { opacity:.95; border-color:rgba(255,215,120,.8); }
+  #joyStick { position:absolute; width:60px; height:60px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #ffe9b0, #e0a92e); box-shadow:0 3px 10px rgba(0,0,0,.5); left:36px; top:36px; }
+  .tbtn { position:absolute; border-radius:50%; pointer-events:auto; touch-action:none; display:flex; align-items:center; justify-content:center; flex-direction:column; color:#fff; font-weight:bold; font-size:13px; text-align:center; user-select:none; box-shadow:0 4px 14px rgba(0,0,0,.45); }
+  #btnAtk { right:24px; bottom:60px; width:92px; height:92px; background:radial-gradient(circle,#c0392b,#7b1e14); border:2px solid #ffb3a0; font-size:15px; }
+  #btnDodge { right:130px; bottom:36px; width:66px; height:66px; background:radial-gradient(circle,#2a6f97,#14405c); border:2px solid #a8d5f2; }
+  #btnJump { right:36px; bottom:170px; width:66px; height:66px; background:radial-gradient(circle,#5a8f3c,#2e4d1c); border:2px solid #c8e8a8; }
+  #btnUse { right:140px; bottom:130px; width:66px; height:66px; background:radial-gradient(circle,#b8860b,#6b4d05); border:2px solid #ffe6a0; display:none; }
+  .tbtn:active { filter:brightness(1.35); }
+  .screen { position:fixed; inset:0; z-index:50; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; color:#fff; background:radial-gradient(ellipse at center,rgba(30,25,60,.92),rgba(5,5,15,.97)); padding:20px; }
+  .screen h1 { font-size:clamp(28px,6vw,52px); color:#ffd76e; text-shadow:0 3px 12px rgba(0,0,0,.8); margin-bottom:10px; }
+  .screen p { max-width:640px; line-height:1.6; margin:6px 0; opacity:.92; font-size:15px; }
+  .screen .keys { display:inline-block; background:rgba(255,255,255,.08); border-radius:10px; padding:10px 18px; margin:10px 0; font-size:14px; line-height:1.9; }
+  .btn { margin-top:18px; padding:14px 42px; font-size:19px; font-weight:bold; color:#3a2500; background:linear-gradient(180deg,#ffe08a,#e0a92e); border:none; border-radius:30px; cursor:pointer; box-shadow:0 4px 18px rgba(255,200,80,.4); }
+  .btn:hover { filter:brightness(1.1); }
+  #gameover, #victory { display:none; }
+  #loading { z-index:60; }
+  .spinner { width:46px; height:46px; border:5px solid rgba(255,215,120,.2); border-top-color:#ffd76e; border-radius:50%; animation:spin 1s linear infinite; margin-bottom:16px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #loadBarWrap { width:min(420px,80vw); height:14px; border-radius:7px; background:rgba(255,255,255,.12); overflow:hidden; margin:12px 0 6px; }
+  #loadBar { height:100%; width:0%; background:linear-gradient(90deg,#e0a92e,#ffe08a); transition:width .3s; }
+  #loadTxt { font-size:13px; opacity:.8; }
+  .dmgNum { position:fixed; color:#ff5a4a; font-weight:bold; font-size:21px; text-shadow:0 2px 6px rgba(0,0,0,.85); transform:translate(-50%,-50%); z-index:30; pointer-events:none; display:none; }
+  .cineBar { position:fixed; left:0; width:100%; height:0; background:#000; z-index:40; transition:height .7s ease; pointer-events:none; }
+  #cineTop { top:0; }
+  #cineBot { bottom:0; }
+  body.cine .cineBar { height:11vh; }
+  #cineTitle { position:fixed; top:13vh; left:0; width:100%; text-align:center; color:#ffd76e; font-size:clamp(20px,3.4vw,32px); font-weight:bold; text-shadow:0 2px 10px rgba(0,0,0,.9); opacity:0; transition:opacity .8s; z-index:40; pointer-events:none; }
+  body.cine #cineTitle { opacity:1; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+  <div class="panel">
+    <div id="levelName">Niveau 1 — La Basse-Cour</div>
+    <div class="lblrow"><span class="lbl">❤️ Vie</span><span class="num" id="hpNum">100/100</span></div>
+    <div class="bar" id="hpBar"><div></div></div>
+    <div class="lblrow"><span class="lbl">⚡ Endurance</span><span class="num" id="stNum">100</span></div>
+    <div class="bar" id="stBar"><div></div></div>
+    <div id="stats"><span class="chip">🪙 <b id="coins">0</b></span><span class="chip kpipe"><span class="kpip" id="kp0"></span><span class="kpip" id="kp1"></span><span class="kpip" id="kp2"></span></span><span class="chip">⚔️ <b id="kills">0</b> vaincus</span></div>
+    <div id="weapon">⚔️ Épée de fer</div>
+  </div>
+  <div id="objective">🔑 Trouve les 3 clés dorées de la basse-cour</div>
+  <div id="modelCount">Modèles 3D : <b id="mc">0</b> • modèles GLB réels : <b id="gcnt">0</b></div>
+  <div id="hint"></div>
+  <div id="dialogue"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgNext"></div></div>
+  <div id="shop"><div id="shopTitle">🛒 Boutique de Maera <span id="shopGold"></span></div><div id="shopItems"></div><div id="shopClose">E / UTILISER ou ✕ pour fermer</div></div>
+  <div id="toasts"></div>
+  <div id="vignette"></div>
+</div>
+<div class="cineBar" id="cineTop"></div>
+<div class="cineBar" id="cineBot"></div>
+<div id="cineTitle"></div>
+<div id="levelBanner"></div>
+<div id="touchUI">
+  <div id="joyZone"><div id="joyBase"><div id="joyStick"></div></div></div>
+  <div class="tbtn" id="btnAtk">⚔️<span>ATTAQUE</span></div>
+  <div class="tbtn" id="btnDodge">💨<span>ESQUIVE</span></div>
+  <div class="tbtn" id="btnJump">⬆️<span>SAUT</span></div>
+  <div class="tbtn" id="btnUse">✋<span>UTILISER</span></div>
+</div>
+<div class="screen" id="loading">
+  <div class="spinner"></div>
+  <h1>Le Château d'Eldoria</h1>
+  <div id="loadBarWrap"><div id="loadBar"></div></div>
+  <div id="loadTxt">Chargement des modèles 3D animés depuis Internet…</div>
+</div>
+<div class="screen" id="intro" style="display:none">
+  <h1>🏰 Le Château d'Eldoria</h1>
+  <p>Le château d'Eldoria est envahi ! Explorez la basse-cour peuplée de créatures (squelettes, golems, bandits — vrais modèles GLB animés et texturés), rassemblez les <b style="color:#ffd76e">3 clés dorées</b> (repérables à leurs colonnes de lumière dorée) et assistez à l'ouverture spectaculaire de la porte du château. À l'intérieur, le Gardien de Golem protège la <b style="color:#ffd76e">Couronne d'Eldoria</b>… Parlez aux PNJ avec E : le forgeron, la marchande Maera (boutique : touchez son étal ou appuyez sur B pour dépenser votre or) et les villageois vous aideront !</p>
+  <div class="keys">
+    🖥️ <b>ZQSD / WASD / Flèches</b> : se déplacer • <b>Souris (glisser)</b> : caméra<br>
+    <b>Clic gauche / J</b> : attaquer • <b>E</b> : interagir • <b>Espace</b> : sauter • <b>Maj</b> : esquive<br>
+    📱 Mobile : touchez n'importe où dans la moitié gauche pour le joystick, boutons à droite,<br>glissez la moitié droite pour la caméra • petit déplacement = marche, joystick en butée = course
+  </div>
+  <button class="btn" id="playBtn">⚔️ Commencer l'aventure</button>
+</div>
+<div class="screen" id="gameover">
+  <h1>💀 Vous êtes tombé…</h1>
+  <p>Les créatures du château l'ont emporté cette fois.</p>
+  <button class="btn" onclick="location.reload()">🔄 Réessayer</button>
+</div>
+<div class="screen" id="victory">
+  <h1>👑 Victoire !</h1>
+  <p>Vous avez ouvert les portes avec les 3 clés dorées, vaincu le Gardien de Golem et récupéré la couronne d'Eldoria !</p>
+  <button class="btn" onclick="location.reload()">🔄 Rejouer</button>
+</div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
+
+/* ================================================================
+   LE CHATEAU D'ELDORIA v2
+   - Modeles GLB reels animes et textures depuis Internet
+     (three.js r160 : RobotExpressive, Horse — Khronos : Fox —
+      KayKit : Knight, Rogue_Hooded, Mage, Barbarian, Skeleton_Minion,
+      grand chateau medieval, tours, village, armes et props)
+   - 3 niveaux avec vagues de monstres et ambiances evolutives
+   - Fallback procedural si un modele ne charge pas
+   ================================================================ */
+
+let renderer, scene, camera, clock, sunLight, hemiLight;
+let running = false;
+const world = { colliders: [], pickups: [], monsters: [], interactives: [], flames: [], ambient: [], npcs: [], auras: [], dialogue: null };
+let MODEL_COUNT = 0, GLB_COUNT = 0;
+
+const state = {
+  hp: 100, maxHp: 100, stamina: 100, coins: 0, keysFound: 0, kills: 0,
+  bonusDmg: 0, bonusSpeed: 0,
+  level: 0, levelSpawned: false,
+  weapon: 'sword', attacking: false, attackT: 0, hitSet: null,
+  invuln: 0, dodging: 0, vy: 0, onGround: true, landT: 0,
+  yaw: Math.PI, pitch: 0.35, walkT: 0, dead: false, bossSpawned: false, won: false,
+  doorOpened: false, cine: null,
+  camDist: 6.5
+};
+
+const WEAPONS = {
+  sword:  { name:'Épée de fer',     dmg:25, range:3.4, dur:0.45, color:0xcfd6e0 },
+  axe:    { name:'Hache de guerre', dmg:42, range:3.1, dur:0.6,  color:0x9aa3ad },
+  spear:  { name:'Lance d\'acier',  dmg:30, range:4.6, dur:0.5,  color:0xb9c2cc },
+  hammer: { name:'Marteau lourd',   dmg:58, range:3.7, dur:0.8,  color:0x8a8f98 }
+};
+
+const SHOP_ITEMS = [
+  { id:'potion', name:'Potion de soin majeure', icon:'🧪', desc:'Restaure toute votre vie sur-le-champ.', price:30 },
+  { id:'steel',  name:'Affûtage runique',        icon:'⚔️', desc:'+6 dégâts permanents, chaque arme en profite.', price:60 },
+  { id:'heart',  name:'Cœur de granit',          icon:'🪨', desc:'+25 PV maximum, et vous soigne complètement.', price:80 },
+  { id:'boots',  name:'Bottes du messager',      icon:'🥾', desc:'+0.6 de vitesse de déplacement, à jamais.', price:50 }
+];
+
+const LEVELS = [
+  { name:'Niveau 1 — La Basse-Cour', sky:0x87b5d9, fogFar:160, sun:1.6, hemi:0.9,
+    obj:'🔑 Trouve les 3 clés dorées de la basse-cour' },
+  { name:'Niveau 2 — Le Grand Hall', sky:0xd98a5f, fogFar:110, sun:0.9, hemi:0.55,
+    obj:'⚔️ Entre dans le château et vaincs le Gardien' },
+  { name:'Niveau 3 — La Salle du Trône', sky:0x141c33, fogFar:85, sun:0.35, hemi:0.3,
+    obj:'👑 Récupère la Couronne d\'Eldoria' }
+];
+
+/* ---------------- Textures procedurales (environnement) ---------------- */
+function makeTex(size, draw, repX = 1, repY = 1) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repX, repY);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function rrect(g, x, y, w, h, rad) {
+  rad = Math.min(rad, w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + rad, y);
+  g.arcTo(x + w, y, x + w, y + h, rad);
+  g.arcTo(x + w, y + h, x, y + h, rad);
+  g.arcTo(x, y + h, x, y, rad);
+  g.arcTo(x, y, x + w, y, rad);
+  g.closePath();
+  g.fill();
+}
+
+const TEX = {};
+function buildTextures() {
+  TEX.stone = makeTex(256, (g, s) => {
+    g.fillStyle = '#7d8290'; g.fillRect(0, 0, s, s);
+    const r = rnd(7); const bh = s / 8;
+    for (let row = 0; row < 8; row++) for (let col = 0; col < 4; col++) {
+      const off = (row % 2) * s / 8;
+      const v = 110 + r() * 45;
+      g.fillStyle = 'rgb(' + (v|0) + ',' + ((v+4)|0) + ',' + ((v+14)|0) + ')';
+      g.fillRect(col * s/4 + off + 2, row * bh + 2, s/4 - 4, bh - 4);
+    }
+  }, 2, 1);
+  TEX.wall = makeTex(256, (g, s) => {
+    g.fillStyle = '#5d6470'; g.fillRect(0, 0, s, s);
+    const r = rnd(13); const bh = s / 6;
+    for (let row = 0; row < 6; row++) for (let col = 0; col < 3; col++) {
+      const off = (row % 2) * s / 6;
+      const v = 85 + r() * 40;
+      g.fillStyle = 'rgb(' + (v|0) + ',' + ((v+3)|0) + ',' + ((v+10)|0) + ')';
+      g.fillRect(col * s/3 + off + 3, row * bh + 3, s/3 - 6, bh - 6);
+      if (r() < .3) { g.fillStyle = 'rgba(60,110,60,.25)'; g.fillRect(col*s/3+off+3, row*bh+3, s/3-6, 5); }
+    }
+  }, 3, 1.5);
+  TEX.floor = makeTex(512, (g, s) => {
+    g.fillStyle = '#37342d'; g.fillRect(0, 0, s, s);
+    const r = rnd(47);
+    const pal = ['#8d867a', '#9a9184', '#7f7869', '#a49a8a', '#8a8172', '#746d5f', '#948a7c', '#6d675b'];
+    const n = 5, cell = s / n;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const off = (j % 2) ? cell * 0.5 : 0;
+      const cx = ((i * cell + cell / 2 + off + (r() - .5) * cell * 0.14) % s + s) % s;
+      const cy = j * cell + cell / 2 + (r() - .5) * cell * 0.1;
+      const w = cell * (0.8 + r() * 0.1), h = cell * (0.62 + r() * 0.14);
+      const col = pal[(r() * pal.length) | 0];
+      const speck = r() < .45;
+      const drawStone = x => {
+        g.fillStyle = 'rgba(18,15,11,.6)';
+        rrect(g, x - w / 2 + 4, cy - h / 2 + 6, w, h, cell * 0.18);
+        g.fillStyle = col;
+        rrect(g, x - w / 2, cy - h / 2, w, h, cell * 0.18);
+        g.fillStyle = 'rgba(255,248,230,.17)';
+        rrect(g, x - w / 2 + w * 0.07, cy - h / 2 + h * 0.06, w * 0.86, h * 0.3, cell * 0.13);
+        g.fillStyle = 'rgba(15,12,8,.2)';
+        rrect(g, x - w / 2 + w * 0.07, cy + h * 0.1, w * 0.86, h * 0.32, cell * 0.13);
+        if (speck) {
+          g.fillStyle = 'rgba(255,250,238,.05)';
+          for (let d = 0; d < 5; d++) rrect(g, x - w / 2 + w * (0.12 + r() * 0.6), cy - h / 2 + h * (0.14 + r() * 0.6), w * 0.14, h * 0.1, 3);
+        }
+      };
+      for (const dx of [-s, 0, s]) {
+        if (cx + dx + w / 2 < 0 || cx + dx - w / 2 > s) continue;
+        drawStone(cx + dx);
+      }
+    }
+    for (let k = 0; k < 46; k++) {
+      g.fillStyle = 'rgba(92,112,60,' + (0.04 + r() * 0.09) + ')';
+      g.beginPath(); g.ellipse(r() * s, r() * s, 12 + r() * 34, 9 + r() * 22, r() * 3, 0, 7); g.fill();
+    }
+    for (let k = 0; k < 300; k++) {
+      g.fillStyle = r() < .5 ? 'rgba(255,250,240,' + (r() * .05) + ')' : 'rgba(0,0,0,' + (r() * .07) + ')';
+      g.fillRect(r() * s, r() * s, 2 + r() * 4, 2 + r() * 4);
+    }
+  }, 9, 9);
+  TEX.wood = makeTex(128, (g, s) => {
+    g.fillStyle = '#7a5230'; g.fillRect(0, 0, s, s);
+    const r = rnd(11);
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle = 'rgb(' + (100+r()*40|0) + ',' + (65+r()*25|0) + ',' + (30+r()*15|0) + ')';
+      g.fillRect(0, i*s/6+1, s, s/6-2);
+    }
+    g.strokeStyle = 'rgba(50,30,10,.5)';
+    for (let k = 0; k < 12; k++) { g.beginPath(); g.moveTo(0, r()*s); g.lineTo(s, r()*s); g.stroke(); }
+  }, 1, 1);
+  TEX.grass = makeTex(256, (g, s) => {
+    g.fillStyle = '#3f7031'; g.fillRect(0, 0, s, s);
+    const r = rnd(5);
+    for (let k = 0; k < 40; k++) {
+      g.fillStyle = 'rgba(' + (45 + r() * 30 | 0) + ',' + (95 + r() * 40 | 0) + ',' + (35 + r() * 25 | 0) + ',.5)';
+      g.beginPath(); g.ellipse(r() * s, r() * s, 12 + r() * 26, 8 + r() * 18, r() * 3, 0, 7); g.fill();
+    }
+    for (let k = 0; k < 1400; k++) {
+      const x = r() * s, y = r() * s;
+      g.strokeStyle = 'rgb(' + (55 + r() * 45 | 0) + ',' + (105 + r() * 55 | 0) + ',' + (40 + r() * 35 | 0) + ')';
+      g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 3, y - 3 - r() * 5); g.stroke();
+    }
+    for (let k = 0; k < 26; k++) {
+      g.fillStyle = r() < .5 ? 'rgba(250,225,120,.8)' : 'rgba(235,240,250,.7)';
+      g.beginPath(); g.arc(r() * s, r() * s, 1.4 + r() * 1.6, 0, 7); g.fill();
+    }
+  }, 12, 12);
+  TEX.dirt = makeTex(256, (g, s) => {
+    g.fillStyle = '#7a5c38'; g.fillRect(0, 0, s, s);
+    const r = rnd(23);
+    for (let k = 0; k < 90; k++) {
+      g.fillStyle = 'rgba(' + (95 + r() * 40 | 0) + ',' + (70 + r() * 30 | 0) + ',' + (42 + r() * 20 | 0) + ',.55)';
+      g.beginPath(); g.ellipse(r() * s, r() * s, 6 + r() * 18, 5 + r() * 12, r() * 3, 0, 7); g.fill();
+    }
+    for (let k = 0; k < 130; k++) {
+      g.fillStyle = 'rgb(' + (120 + r() * 45 | 0) + ',' + (110 + r() * 40 | 0) + ',' + (95 + r() * 35 | 0) + ')';
+      g.beginPath(); g.arc(r() * s, r() * s, 1 + r() * 2.6, 0, 7); g.fill();
+    }
+  }, 4, 4);
+  TEX.roof = makeTex(128, (g, s) => {
+    g.fillStyle = '#7c3a3a'; g.fillRect(0, 0, s, s);
+    const r = rnd(17);
+    for (let row = 0; row < 8; row++) for (let col = 0; col < 4; col++) {
+      g.fillStyle = 'rgb(' + (120+r()*50|0) + ',' + (50+r()*20|0) + ',' + (45+r()*15|0) + ')';
+      g.fillRect(col*s/4 + (row%2)*s/8, row*s/8, s/4-1, s/8-1);
+    }
+  }, 3, 1);
+  TEX.banner = makeTex(128, (g, s) => {
+    g.fillStyle = '#8e2430'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#ffd76e';
+    g.beginPath(); g.moveTo(s/2, 20); g.lineTo(s/2+28, 45); g.lineTo(s/2+12, 45);
+    g.lineTo(s/2+22, 108); g.lineTo(s/2, 84); g.lineTo(s/2-22, 108); g.lineTo(s/2-12, 45); g.lineTo(s/2-28, 45);
+    g.closePath(); g.fill();
+  }, 1, 1);
+  TEX.gold = makeTex(64, (g, s) => {
+    g.fillStyle = '#d9a92e'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(s/2, s/2, s/3, 0, 7); g.fill();
+    g.fillStyle = '#b8860b'; g.beginPath(); g.arc(s/2, s/2, s/5, 0, 7); g.fill();
+  });
+}
+
+/* ---------------- Helpers de construction ---------------- */
+function reg(g) { MODEL_COUNT++; document.getElementById('mc').textContent = MODEL_COUNT; return g; }
+function regGLB(g) { MODEL_COUNT++; GLB_COUNT++; document.getElementById('mc').textContent = MODEL_COUNT; document.getElementById('gcnt').textContent = GLB_COUNT; return g; }
+
+const MAT = {};
+function buildMaterials() {
+  MAT.stone  = new THREE.MeshStandardMaterial({ map: TEX.stone, roughness: .9 });
+  MAT.wall   = new THREE.MeshStandardMaterial({ map: TEX.wall, roughness: .95 });
+  MAT.floor  = new THREE.MeshStandardMaterial({ map: TEX.floor, roughness: .8 });
+  MAT.wood   = new THREE.MeshStandardMaterial({ map: TEX.wood, roughness: .85 });
+  MAT.woodD  = new THREE.MeshStandardMaterial({ map: TEX.wood, color: 0x8a6a4a, roughness: .85 });
+  MAT.roof   = new THREE.MeshStandardMaterial({ map: TEX.roof, roughness: .8 });
+  MAT.gold   = new THREE.MeshStandardMaterial({ map: TEX.gold, metalness: .6, roughness: .35, emissive: 0x664400, emissiveIntensity: .3 });
+  MAT.iron   = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: .7, roughness: .4 });
+  MAT.dark   = new THREE.MeshStandardMaterial({ color: 0x2c2c34, roughness: .9 });
+  MAT.banner = new THREE.MeshStandardMaterial({ map: TEX.banner, side: THREE.DoubleSide, roughness: .9 });
+  MAT.flame  = new THREE.MeshBasicMaterial({ color: 0xffa726 });
+  MAT.leaf   = new THREE.MeshStandardMaterial({ color: 0x3f7d2c, roughness: 1 });
+  MAT.leafD  = new THREE.MeshStandardMaterial({ color: 0x2f6120, roughness: 1 });
+  MAT.grass  = new THREE.MeshStandardMaterial({ map: TEX.grass, roughness: 1 });
+  MAT.dirt   = new THREE.MeshStandardMaterial({ map: TEX.dirt, roughness: 1 });
+  MAT.red    = new THREE.MeshStandardMaterial({ color: 0xa83232, roughness: .7 });
+  MAT.blue   = new THREE.MeshStandardMaterial({ color: 0x2d5d9e, roughness: .7 });
+  MAT.marble = new THREE.MeshStandardMaterial({ color: 0xcfc9bd, roughness: .6 });
+  MAT.purple = new THREE.MeshStandardMaterial({ color: 0x6a3d9e, roughness: .7 });
+  MAT.rug    = new THREE.MeshStandardMaterial({ color: 0x7e1f2e, roughness: 1 });
+}
+
+function box(w, h, d, mat, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function cyl(rt, rb, h, mat, x = 0, y = 0, z = 0, seg = 10) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function sph(r, mat, x = 0, y = 0, z = 0, seg = 10) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, seg), mat);
+  m.position.set(x, y, z); m.castShadow = true;
+  return m;
+}
+function addCollider(x, z, w, d) { const c = { x0: x - w/2, x1: x + w/2, z0: z - d/2, z1: z + d/2 }; world.colliders.push(c); return c; }
+
+/* ---------------- Le chateau ---------------- */
+const CASTLE = { half: 52 };
+
+function buildGround() {
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(300, 300, 110, 110), MAT.grass);
+  g.rotation.x = -Math.PI/2; g.receiveShadow = true; scene.add(g);
+  const pos = g.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i), py = pos.getY(i);
+    const d = Math.max(Math.abs(px), Math.abs(py));
+    if (d > 74) {
+      const t = Math.min(1, (d - 74) / 34);
+      const n = Math.sin(px * 0.05 + py * 0.065) * Math.cos(px * 0.09 - py * 0.04) * 0.5 + 0.5;
+      pos.setZ(i, t * t * (1.2 + n * 6));
+    }
+  }
+  g.geometry.computeVertexNormals();
+  const court = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), MAT.floor);
+  court.rotation.x = -Math.PI/2; court.position.y = 0.02; court.receiveShadow = true; scene.add(court);
+  const hall = new THREE.Mesh(new THREE.PlaneGeometry(25, 25), MAT.floor);
+  hall.rotation.x = -Math.PI/2; hall.position.y = 0.04; hall.receiveShadow = true; scene.add(hall);
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(5, 20), MAT.rug);
+  rug.rotation.x = -Math.PI/2; rug.position.set(0, 0.06, -4); rug.receiveShadow = true; scene.add(rug);
+  const path1 = new THREE.Mesh(new THREE.PlaneGeometry(7, 40), MAT.dirt);
+  path1.rotation.x = -Math.PI/2; path1.position.set(0, 0.035, 31.5); path1.receiveShadow = true; scene.add(path1);
+  const path2 = new THREE.Mesh(new THREE.PlaneGeometry(6, 15), MAT.dirt);
+  path2.rotation.x = -Math.PI/2; path2.position.set(0, 0.035, 58.5); path2.receiveShadow = true; scene.add(path2);
+  scene.add(reg(new THREE.Group()));
+}
+
+function buildWalls() {
+  const half = CASTLE.half, n = 15, span = half * 2, step = span / n;
+  const S = step / 1.52, THICK = 0.42 * S + 0.1;
+  const wallPiece = (key, x, z, ry) => {
+    const src = MODELS[key];
+    if (!src) return false;
+    const inner = src.scene.clone(true);
+    inner.scale.setScalar(S);
+    const bb = new THREE.Box3().setFromObject(inner);
+    inner.position.y = -bb.min.y;
+    const g = new THREE.Group();
+    g.userData.glb = true;
+    g.add(inner);
+    g.position.set(x, 0, z);
+    g.rotation.y = ry;
+    scene.add(regGLB(g));
+    return true;
+  };
+  const gateI = (n - 1) / 2;
+  for (let i = 0; i < n; i++) {
+    const off = -half + step / 2 + i * step;
+    if (i === gateI) {
+      wallPiece('qgate', 0, half, 0);
+      addCollider(-2.85, half, 1.45, THICK);
+      addCollider(2.85, half, 1.45, THICK);
+    } else {
+      wallPiece('qwall', off, half, 0);
+      addCollider(off, half, step, THICK);
+    }
+    wallPiece('qwall', off, -half, 0);
+    addCollider(off, -half, step, THICK);
+    wallPiece('qwall', half, off, Math.PI / 2);
+    addCollider(half, off, THICK, step);
+    wallPiece('qwall', -half, off, Math.PI / 2);
+    addCollider(-half, off, THICK, step);
+  }
+  for (const [cx, cz] of [[-half, -half], [half, -half], [-half, half], [half, half]]) {
+    if (wallPiece('qtower', cx, cz, 0)) addCollider(cx, cz, 7.8, 7.8);
+    else addCollider(cx, cz, 7.2, 7.2);
+  }
+  for (const sx of [-10.6, 10.6]) {
+    if (wallPiece('qwatch', sx, half, 0)) addCollider(sx, half, 5.6, 5.6);
+  }
+  buildTorch(-4.8, half - 2.8, true);
+  buildTorch(4.8, half - 2.8, true);
+}
+
+function buildKeep() {
+  if (MODELS.castle) buildEnterableCastle();
+  else buildKeepFallback();
+}
+
+const CASTLE_RECTS = [
+  [-1,-25.5,2.25,0.75],[-2.5,-24.75,5.25,0.75],[-4,-24,7.5,0.75],[-4.75,-23.25,3.75,0.75],
+  [1.25,-23.25,3.75,0.75],[-6.25,-22.5,3.75,0.75],[2,-22.5,4.5,0.75],[-7.75,-21.75,3.75,0.75],
+  [3.5,-21.75,3.75,0.75],[-7.75,-21,3,0.75],[5,-21,2.25,0.75],[-8.5,-20.25,2.25,0.75],
+  [6.5,-20.25,2.25,0.75],[-10,-19.5,3,0.75],[7.25,-19.5,2.25,0.75],[-13,-18.75,0.75,0.75],
+  [-11.5,-18.75,3,0.75],[-7.75,-18.75,0.75,0.75],[8.75,-18.75,3.75,0.75],[-14.5,-18,1.5,0.75],
+  [-12.25,-18,3,0.75],[-7.75,-18,0.75,0.75],[8.75,-18,3.75,0.75],[13.25,-18,0.75,0.75],
+  [-15.25,-17.25,0.75,0.75],[-13.75,-17.25,2.25,0.75],[-8.5,-17.25,1.5,0.75],[7.25,-17.25,1.5,0.75],
+  [11.75,-17.25,3.75,0.75],[-16.75,-16.5,0.75,0.75],[-15.25,-16.5,2.25,0.75],[-7.75,-16.5,0.75,0.75],
+  [6.5,-16.5,0.75,0.75],[12.5,-16.5,2.25,0.75],[-16.75,-15.75,3,0.75],[-7.75,-15.75,1.5,0.75],
+  [6.5,-15.75,0.75,0.75],[14,-15.75,1.5,0.75],[16.25,-15.75,0.75,0.75],[-16.75,-15,2.25,0.75],
+  [-7.75,-15,1.5,0.75],[6.5,-15,0.75,0.75],[14.75,-15,0.75,0.75],[16.25,-15,0.75,0.75],
+  [-16.75,-14.25,2.25,0.75],[-7.75,-14.25,1.5,0.75],[6.5,-14.25,0.75,0.75],[14.75,-14.25,0.75,0.75],
+  [16.25,-14.25,0.75,0.75],[-16.75,-13.5,2.25,0.75],[-7.75,-13.5,1.5,0.75],[6.5,-13.5,0.75,0.75],
+  [14.75,-13.5,0.75,0.75],[16.25,-13.5,0.75,0.75],[-16.75,-12.75,2.25,0.75],[-7,-12.75,0.75,0.75],
+  [6.5,-12.75,0.75,0.75],[14.75,-12.75,0.75,0.75],[16.25,-12.75,0.75,0.75],[-16.75,-12,2.25,0.75],
+  [-7,-12,0.75,0.75],[-5.5,-12,0.75,0.75],[6.5,-12,0.75,0.75],[14.75,-12,0.75,0.75],
+  [16.25,-12,0.75,0.75],[-16.75,-11.25,2.25,0.75],[-7,-11.25,0.75,0.75],[6.5,-11.25,0.75,0.75],
+  [14.75,-11.25,0.75,0.75],[16.25,-11.25,0.75,0.75],[-16.75,-10.5,2.25,0.75],[-7.75,-10.5,0.75,0.75],
+  [6.5,-10.5,1.5,0.75],[14.75,-10.5,1.5,0.75],[-16,-9.75,1.5,0.75],[-9.25,-9.75,0.75,0.75],
+  [8,-9.75,0.75,0.75],[14,-9.75,1.5,0.75],[-16,-9,1.5,0.75],[-13.75,-9,0.75,0.75],
+  [-10,-9,0.75,0.75],[9.5,-9,0.75,0.75],[13.25,-9,0.75,0.75],[14.75,-9,0.75,0.75],
+  [-16,-8.25,1.5,0.75],[-11.5,-8.25,0.75,0.75],[11.75,-8.25,0.75,0.75],[14.75,-8.25,0.75,0.75],
+  [-16,-7.5,1.5,0.75],[14.75,-7.5,0.75,0.75],[-16,-6.75,1.5,0.75],[14.75,-6.75,0.75,0.75],
+  [-16,-6,1.5,0.75],[-7.75,-6,0.75,0.75],[14.75,-6,0.75,0.75],[-16,-5.25,1.5,0.75],
+  [-13,-5.25,0.75,0.75],[-10.75,-5.25,0.75,0.75],[-7.75,-5.25,0.75,0.75],[10.25,-5.25,0.75,0.75],
+  [12.5,-5.25,0.75,0.75],[14.75,-5.25,0.75,0.75],[-16,-4.5,1.5,0.75],[-10,-4.5,0.75,0.75],
+  [-7.75,-4.5,0.75,0.75],[8.75,-4.5,0.75,0.75],[14.75,-4.5,0.75,0.75],[-16,-3.75,1.5,0.75],
+  [-8.5,-3.75,1.5,0.75],[7.25,-3.75,0.75,0.75],[14.75,-3.75,0.75,0.75],[-16.75,-3,2.25,0.75],
+  [-7.75,-3,1.5,0.75],[6.5,-3,0.75,0.75],[14.75,-3,2.25,0.75],[-16.75,-2.25,2.25,0.75],
+  [-7.75,-2.25,1.5,0.75],[6.5,-2.25,0.75,0.75],[14.75,-2.25,0.75,0.75],[16.25,-2.25,0.75,0.75],
+  [-16.75,-1.5,2.25,0.75],[-7.75,-1.5,1.5,0.75],[6.5,-1.5,0.75,0.75],[14.75,-1.5,0.75,0.75],
+  [16.25,-1.5,0.75,0.75],[-16.75,-0.75,2.25,0.75],[-7.75,-0.75,1.5,0.75],[6.5,-0.75,0.75,0.75],
+  [14.75,-0.75,0.75,0.75],[16.25,-0.75,0.75,0.75],[-16.75,0,2.25,0.75],[-7.75,0,1.5,0.75],
+  [6.5,0,0.75,0.75],[14.75,0,0.75,0.75],[16.25,0,0.75,0.75],[-16.75,0.75,2.25,0.75],
+  [-7.75,0.75,1.5,0.75],[6.5,0.75,0.75,0.75],[14.75,0.75,0.75,0.75],[16.25,0.75,0.75,0.75],
+  [-16.75,1.5,2.25,0.75],[-7.75,1.5,1.5,0.75],[6.5,1.5,0.75,0.75],[14.75,1.5,0.75,0.75],
+  [16.25,1.5,0.75,0.75],[-16.75,2.25,3,0.75],[-7.75,2.25,1.5,0.75],[6.5,2.25,0.75,0.75],
+  [13.25,2.25,2.25,0.75],[16.25,2.25,0.75,0.75],[-16,3,0.75,0.75],[-14.5,3,2.25,0.75],
+  [-7.75,3,0.75,0.75],[6.5,3,1.5,0.75],[12.5,3,2.25,0.75],[15.5,3,0.75,0.75],
+  [-14.5,3.75,0.75,0.75],[-13,3.75,2.25,0.75],[-9.25,3.75,0.75,0.75],[-7.75,3.75,0.75,0.75],
+  [8,3.75,0.75,0.75],[11,3.75,2.25,0.75],[14,3.75,0.75,0.75],[-13.75,4.5,0.75,0.75],
+  [-12.25,4.5,3,0.75],[-7.75,4.5,0.75,0.75],[9.5,4.5,2.25,0.75],[13.25,4.5,0.75,0.75],
+  [-12.25,5.25,3.75,0.75],[-7.75,5.25,0.75,0.75],[8.75,5.25,3.75,0.75],[-9.25,6,2.25,0.75],
+  [7.25,6,2.25,0.75],[-7.75,6.75,0.75,0.75],[6.5,6.75,1.5,0.75],[-7.75,7.5,0.75,0.75],
+  [6.5,7.5,0.75,0.75],[-7,8.25,0.75,0.75],[5.75,8.25,1.5,0.75],[-6.25,9,1.5,0.75],
+  [4.25,9,1.5,0.75],[-4.75,9.75,1.5,0.75],[3.5,9.75,1.5,0.75]
+];
+
+function buildEnterableCastle() {
+  const src = MODELS.castle.scene.clone(true);
+  let mesh = null;
+  src.traverse(o => { if (!mesh && o.isMesh) mesh = o; });
+  if (!mesh) { buildKeepFallback(); return; }
+  const geo = mesh.geometry;
+  const pos = geo.attributes.position;
+  const idx = geo.index;
+  const triCount = (idx ? idx.count : pos.count) / 3;
+  const b = new THREE.Box3().setFromObject(src);
+  const s = 70 / Math.max(0.001, b.max.y - b.min.y);
+  const cutX = 0.18, cutY = 0.78, cutZ = 0.45;
+  const dropTriangle = t => {
+    let sx = 0, sy = 0, sz = 0;
+    for (let v = 0; v < 3; v++) {
+      const vi = idx ? idx.getX(t * 3 + v) : t * 3 + v;
+      sx += pos.getX(vi); sy += pos.getY(vi); sz += pos.getZ(vi);
+    }
+    if (Math.abs(sx / 3) < cutX && sy / 3 < cutY && sz / 3 > cutZ) return true;
+    for (let v = 0; v < 3; v++) {
+      const vi2 = idx ? idx.getX(t * 3 + v) : t * 3 + v;
+      const wx = pos.getX(vi2) * s, wy = pos.getY(vi2) * s - b.min.y * s, wz = pos.getZ(vi2) * s - 6.5;
+      if (Math.abs(wx) < 1.7 && wz > -10.4 && wz < -7.8 && wy < 3.4) return true;
+    }
+    return false;
+  };
+  let newGeo;
+  if (idx) {
+    const arr = idx.array, keep = [];
+    for (let t = 0; t < triCount; t++) if (!dropTriangle(t)) keep.push(arr[t * 3], arr[t * 3 + 1], arr[t * 3 + 2]);
+    newGeo = geo.clone();
+    newGeo.setIndex(new THREE.BufferAttribute(new arr.constructor(keep), 1));
+  } else {
+    newGeo = geo.clone();
+    const rm = new Uint8Array(triCount);
+    for (let t = 0; t < triCount; t++) rm[t] = dropTriangle(t) ? 1 : 0;
+    const wOff = [];
+    let w = 0;
+    for (let t = 0; t < triCount; t++) { wOff.push(w); if (!rm[t]) w += 3; }
+    for (const name of Object.keys(newGeo.attributes)) {
+      const at = newGeo.attributes[name];
+      const NA = new at.array.constructor(w * at.itemSize);
+      for (let t = 0; t < triCount; t++) {
+        if (rm[t]) continue;
+        for (let v = 0; v < 3; v++) for (let c = 0; c < at.itemSize; c++)
+          NA[(wOff[t] + v) * at.itemSize + c] = at.array[(t * 3 + v) * at.itemSize + c];
+      }
+      newGeo.setAttribute(name, new THREE.BufferAttribute(NA, at.itemSize));
+    }
+    newGeo.setIndex(null);
+  }
+  mesh.geometry = newGeo;
+  if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(m => { const c = m.clone(); c.side = THREE.DoubleSide; return c; });
+  else { mesh.material = mesh.material.clone(); mesh.material.side = THREE.DoubleSide; }
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  src.scale.setScalar(s);
+  src.position.y -= b.min.y * s;
+  const g = new THREE.Group();
+  g.userData.glb = true;
+  g.add(src);
+  const CZ = -6.5;
+  g.position.set(0, 0, CZ);
+  scene.add(regGLB(g));
+  for (const [rx, rz, rw, rd] of CASTLE_RECTS) addCollider(rx + rw / 2, rz + rd / 2, rw, rd);
+  const door = new THREE.Group();
+  door.add(box(5.8, 6.8, 0.5, MAT.woodD, 0, 3.4, 0));
+  door.add(box(0.6, 0.6, 0.25, MAT.gold, 0, 3.4, 0.35));
+  for (const sx of [-2.45, 2.45]) door.add(box(0.35, 6.8, 0.6, MAT.iron, sx, 3.4, 0));
+  door.position.set(0, 0, 9.3);
+  door.userData.openH = 7.4;
+  scene.add(reg(door));
+  world.treasureDoor = door;
+  world.treasureDoorCol = addCollider(0, 9.3, 6.6, 3.4);
+  world.treasureDoorIt = { type: 'treasureDoor', x: 0, z: 9.3, opened: false };
+  world.interactives.push(world.treasureDoorIt);
+  scene.add(reg(box(3.2, 0.08, 19, MAT.red, 0, 0.06, -7.2)));
+  const l1 = new THREE.PointLight(0xffc070, 26, 34, 1.5); l1.position.set(0, 7, -4); scene.add(l1);
+  const l2 = new THREE.PointLight(0xffb060, 18, 26, 1.6); l2.position.set(0, 6, -16); scene.add(l2);
+  for (const sx of [-14, 14]) {
+    const t = propInstance(sx < 0 ? 'towerB' : 'towerA', 13);
+    if (t) { t.position.set(sx, 0, 14); scene.add(regGLB(t)); addCollider(sx, 14, 5.5, 5.5); }
+  }
+  for (const sx of [-4, 4]) {
+    const col = propInstance('p_column', 7.5);
+    if (col) { col.position.set(sx, 0, -14); scene.add(regGLB(col)); addCollider(sx, -14, 1.3, 1.3); }
+  }
+  buildTorch(-1.5, -5, true);
+  buildTorch(4.5, -5, true);
+  buildWallTorch(6.45, 0, -1, -Math.PI / 2, true);
+  buildWallTorch(-5.45, 0, -1, Math.PI / 2, false);
+  for (const [x, z] of [[-9, 1], [9.4, 2.5]]) {
+    const wr = propInstance('wrack', 2.2);
+    if (wr) { wr.position.set(x, 0, z); scene.add(regGLB(wr)); addCollider(x, z, 1.6, 1); }
+  }
+  const tg = propInstance('target', 2);
+  if (tg) { tg.position.set(12.4, 0, 9.3); scene.add(regGLB(tg)); addCollider(12.4, 9.3, 1.2, 1.2); }
+  for (const [x, z] of [[7, -13.6], [-8.05, -11.7], [15, 7]]) {
+    const sk = propInstance('sack', 0.9);
+    if (sk) { sk.position.set(x, 0, z); sk.rotation.y = Math.random() * 3; scene.add(regGLB(sk)); }
+  }
+  const wb = propInstance('wbarrow', 1.8);
+  if (wb) { wb.position.set(13.5, 0, -2.5); wb.rotation.y = 0.5; scene.add(regGLB(wb)); addCollider(13.5, -2.5, 1.8, 1); }
+  const tent1 = propInstance('tent', 4.5);
+  if (tent1) { tent1.position.set(30.5, 0, -14); tent1.rotation.y = -0.4; scene.add(regGLB(tent1)); addCollider(30.5, -14, 2.6, 2.6); }
+  const tent2 = propInstance('tent', 4.5);
+  if (tent2) { tent2.position.set(-21.5, 0, 32); tent2.rotation.y = 2.2; scene.add(regGLB(tent2)); addCollider(-21.5, 32, 2.6, 2.6); }
+}
+
+function buildKeepFallback() {
+  const W = 26, D = 26, H = 8, t = 1.2;
+  for (const sx of [-W/2 + t/2, W/2 - t/2]) {
+    scene.add(reg(box(t, H, D, MAT.wall, sx, H/2, 0)));
+    addCollider(sx, 0, t, D);
+  }
+  scene.add(reg(box(W, H, t, MAT.wall, 0, H/2, -D/2 + t/2)));
+  addCollider(0, -D/2 + t/2, W, t);
+  scene.add(reg(box(W, H, t, MAT.wall, 0, H/2, -D + t/2)));
+  addCollider(0, -D + t/2, W, t);
+  const segW = (W - 6) / 2;
+  for (const sx of [-(3 + segW/2), (3 + segW/2)]) {
+    scene.add(reg(box(segW, H, t, MAT.wall, sx, H/2, D/2 - t/2)));
+    addCollider(sx, D/2 - t/2, segW, t);
+  }
+  scene.add(reg(box(W, 2, t, MAT.wall, 0, H - 1, D/2 - t/2)));
+  const cr = new THREE.Group();
+  for (let i = 0; i < 12; i++) {
+    const x = -W/2 + 1 + i*(W-2)/11;
+    cr.add(box(1.6, 1, 1.6, MAT.wall, x, H + 0.5, -D/2 + t/2));
+    cr.add(box(1.6, 1, 1.6, MAT.wall, x, H + 0.5, D/2 - t/2));
+  }
+  for (let i = 0; i < 9; i++) {
+    const z = -D/2 + 2 + i*(D-4)/8;
+    cr.add(box(1.6, 1, 1.6, MAT.wall, -W/2 + t/2, H + 0.5, z));
+    cr.add(box(1.6, 1, 1.6, MAT.wall, W/2 - t/2, H + 0.5, z));
+  }
+  scene.add(reg(cr));
+  for (const px of [-8, 8]) for (const pz of [-7, 1]) {
+    const col = propInstance('p_column', 7.8);
+    if (col) { col.position.set(px, 0, pz); scene.add(regGLB(col)); }
+    else scene.add(reg(cyl(0.7, 0.8, H, MAT.marble, px, H/2, pz, 10)));
+    addCollider(px, pz, 1.7, 1.7);
+  }
+  const fdoor = new THREE.Group();
+  fdoor.add(box(4.6, 5, 0.4, MAT.woodD, 0, 2.5, 0));
+  fdoor.add(box(0.6, 0.6, 0.2, MAT.gold, 0, 2.5, 0.3));
+  for (const sx of [-1.8, 1.8]) fdoor.add(box(0.3, 5, 0.5, MAT.iron, sx, 2.5, 0));
+  fdoor.position.set(0, 0, -12.2); scene.add(reg(fdoor));
+  world.treasureDoor = fdoor;
+  world.treasureDoorCol = addCollider(0, -12.2, 5, 1);
+  world.treasureDoorIt = { type: 'treasureDoor', x: 0, z: -12.2, opened: false };
+  world.interactives.push(world.treasureDoorIt);
+}
+
+function buildTorch(x, z, withLight) {
+  const H = 2.2;
+  const t = propInstance('p_torchS', H);
+  const g = t || new THREE.Group();
+  if (!t) {
+    g.add(cyl(0.09, 0.13, 1.7, MAT.woodD, 0, 0.85, 0, 6));
+    g.add(cyl(0.2, 0.11, 0.35, MAT.dark, 0, 1.75, 0, 8));
+  }
+  if (withLight) {
+    const top = t ? H : 1.95;
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.62, 7), MAT.flame.clone());
+    flame.position.y = top - 0.15; g.add(flame);
+    world.flames.push(flame);
+    const li = new THREE.PointLight(0xff9540, 14, 16, 1.6);
+    li.position.y = top + 0.1; g.add(li);
+    flame.userData.light = li;
+  }
+  g.position.set(x, 0, z);
+  scene.add(t ? regGLB(g) : reg(g));
+}
+
+function buildWallTorch(x, y, z, ry, withLight) {
+  const t = propInstance('p_torchW', 1.5);
+  if (!t) return;
+  t.position.set(x, y, z); t.rotation.y = ry;
+  if (withLight) {
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 7), MAT.flame.clone());
+    flame.position.set(0, 1.3, 0.55); t.add(flame);
+    world.flames.push(flame);
+    const li = new THREE.PointLight(0xff9540, 13, 15, 1.6);
+    li.position.set(0, 1.45, 0.6); t.add(li);
+    flame.userData.light = li;
+  }
+  scene.add(regGLB(t));
+}
+
+function buildProps() {
+  let lit = 0;
+  const torchSpots = [
+    [-5, 3], [5, 3], [-12, -3.2], [12, -3.2], [-12, -12], [12, -12],
+    [-12, -15.2], [12, -15.2], [-6.6, 10.6], [6.6, 10.6],
+    [-20, 20], [20, 20], [-20, -20], [20, -20], [-30, 8], [30, 8], [-8, 30], [8, 30]
+  ];
+  for (const [x, z] of torchSpots) buildTorch(x, z, lit++ < 5);
+
+  for (const [x, z] of [[-23, 16], [23, 16], [-23, -14], [23, -14]]) {
+    const s = new THREE.Group();
+    s.add(box(2.2, 0.5, 2.2, MAT.marble, 0, 0.25, 0));
+    s.add(box(1.2, 1.5, 0.9, MAT.marble, 0, 1.4, 0));
+    s.add(sph(0.42, MAT.marble, 0, 2.5, 0, 8));
+    s.add(box(0.35, 0.3, 0.5, MAT.marble, 0, 2.85, 0));
+    const sw = box(0.15, 2.2, 0.15, MAT.iron, 0.85, 1.8, 0.2); sw.rotation.z = -0.2; s.add(sw);
+    s.position.set(x, 0, z); scene.add(reg(s));
+    addCollider(x, z, 1.8, 1.8);
+  }
+  for (const [k, x, z] of [['flag_red', -5, 11.5], ['flag_red', 5, 11.5], ['flag_blue', -12, 8], ['flag_blue', 12, 8],
+    ['flag_yellow', -12, -2], ['flag_yellow', 12, -2], ['flag_green', -8, 30], ['flag_green', 8, 30]]) {
+    const fl = propInstance(k, 3.6);
+    if (fl) { fl.position.set(x, 0, z); fl.rotation.y = Math.random() * 0.6 - 0.3; scene.add(regGLB(fl)); }
+  }
+  for (const [x, z, ry] of [[-5.35, 3, Math.PI / 2], [6.3, 3, -Math.PI / 2], [-5.35, -1.5, Math.PI / 2], [6.3, -5, -Math.PI / 2]]) {
+    const sw = propInstance('p_swordwall', 1.5);
+    if (sw) { sw.position.set(x, 1.9, z); sw.rotation.y = ry; scene.add(regGLB(sw)); }
+  }
+  const bed = propInstance('p_bed', 2.8);
+  if (bed) { bed.position.set(-11.8, 0, -12.3); bed.rotation.y = Math.PI / 2; scene.add(regGLB(bed)); }
+  const disp = propInstance('w_sword2h', 1.4);
+  if (disp) { disp.position.set(-5.35, 1.9, 2); disp.rotation.y = Math.PI / 2; scene.add(regGLB(disp)); }
+  addModel(propInstance('d_candleT', 0.5), -1.6, 0, -7.6);
+  addModel(propInstance('d_candleT', 0.5), 2.7, 0, -8.1);
+  addModel(propInstance('d_keyring', 0.7), -5.35, 2.4, 0.6);
+  const sb1 = propInstance('d_swordB', 1.5);
+  if (sb1) { sb1.position.set(-4.6, 0, 10.85); sb1.rotation.set(-0.18, 0, 0.05); scene.add(regGLB(sb1)); }
+  const sb2 = propInstance('d_swordB', 1.5);
+  if (sb2) { sb2.position.set(4.6, 0, 10.85); sb2.rotation.set(-0.18, 0, -0.05); scene.add(regGLB(sb2)); }
+  for (const [k, x, z, ry] of [['d_bannerR', -5.85, -2.2, Math.PI / 2], ['d_bannerB', 6.85, -3.5, -Math.PI / 2], ['d_bannerR', 6.85, 6, -Math.PI / 2], ['d_bannerB', -5.85, 4, Math.PI / 2]]) {
+    const bn = propInstance(k, 2.6);
+    if (bn) { bn.position.set(x, 1, z); bn.rotation.y = ry; scene.add(regGLB(bn)); }
+  }
+  addModel(propInstance('d_stairs', 3), -13.5, 0, -13.5);
+  addModel(propInstance('d_shelfC', 2.4), -12, 0, -9.6);
+  addModel(propInstance('d_boxD', 1), 10.5, 0, 10);
+  addModel(propInstance('d_boxD', 0.9), -10.5, 0, -1);
+  addModel(propInstance('d_barrelD', 1.7), -19, 0, 18);
+  addModel(propInstance('d_keg', 1.1), 19, 0, 19);
+  addModel(propInstance('d_rubble2', 1.4), -32, 0, -24);
+  addModel(propInstance('d_coinM', 0.5), -9, 0, -14);
+  addModel(propInstance('d_coinS', 0.4), 10, 0, -13);
+  addModel(propInstance('d_coinS', 0.4), 8.7, 0, -14.7);
+  addModel(propInstance('d_boxSt', 1.5), -3.3, 0, -12.3);
+  addModel(propInstance('d_trunkS', 3.5), -64, 0, 8);
+  addModel(propInstance('d_trunkC', 7), 64, 0, 30);
+  addModel(propInstance('d_trunkS', 3.2), -44, 0, -48);
+  addModel(propInstance('d_trunkC', 6.5), 46, 0, -50);
+  addModel(propInstance('d_trunkC', 7), -64, 0, -14);
+  addModel(propInstance('d_trunkS', 3.4), 62, 0, -30);
+  for (const [x, z] of [[-34, -8], [34, -8], [-34, 8], [34, 8]]) addModel(propInstance('d_barrier', 1.6), x, 0, z);
+  const bf = propInstance('d_bedfloor', 2.6);
+  if (bf) { bf.position.set(-9, 0, -15); bf.rotation.y = Math.PI / 2; scene.add(regGLB(bf)); }
+  for (const [x, z] of [[-26, -18], [26, -18], [-32, 32], [32, 32]]) addModel(propInstance('p_barrel', 1.6), x, 0, z);
+  for (const [x, z] of [[-30, 30], [30, -30]]) addModel(propInstance('p_crates', 1.9), x, 0, z);
+  for (const [x, z] of [[-14, 14], [-15, 12.5], [14, 14], [15.4, 12.2], [-22, 24], [-21, 26], [22, 26],
+    [24, -24], [-26, -28], [28, 20], [-30, -10], [12, -28]]) {
+    let b = propInstance(Math.random() < 0.5 ? 'p_barrel' : 'p_barrels', 1.6);
+    if (b) {
+      b.position.set(x, 0, z); b.rotation.y = Math.random() * 3; scene.add(regGLB(b));
+    } else {
+      b = new THREE.Group();
+      b.add(cyl(0.55, 0.55, 1.1, MAT.woodD, 0, 0.55, 0, 10));
+      b.add(cyl(0.58, 0.58, 0.08, MAT.dark, 0, 0.3, 0, 10));
+      b.add(cyl(0.58, 0.58, 0.08, MAT.dark, 0, 0.8, 0, 10));
+      b.position.set(x, 0, z); b.rotation.y = Math.random() * 3; scene.add(reg(b));
+    }
+    addCollider(x, z, 1.2, 1.2);
+  }
+  for (const [x, z] of [[-16, 18], [17, 17], [-24, 20]]) addModel(propInstance('p_keg', 1.1), x, 0, z);
+  for (const [x, z] of [[-13, 15.5], [13.2, 15.8], [-23, 22], [26, 18], [-27, 18], [18, -26], [-18, -27], [8, -30], [-8, 29], [30, -6]]) {
+    let c = propInstance('p_crates', 1.9);
+    if (c) {
+      c.position.set(x, 0, z); c.rotation.y = Math.random(); scene.add(regGLB(c));
+    } else {
+      c = new THREE.Group();
+      c.add(box(1, 1, 1, MAT.wood, 0, 0.5, 0));
+      c.add(box(1.04, 0.12, 1.04, MAT.woodD, 0, 0.5, 0));
+      c.position.set(x, 0, z); c.rotation.y = Math.random(); scene.add(reg(c));
+    }
+    addCollider(x, z, 1, 1);
+  }
+  const fp = new THREE.Group();
+  fp.add(box(4.4, 3.4, 1, MAT.stone, 0, 1.7, 0));
+  fp.add(box(2.6, 2, 0.4, MAT.dark, 0, 1, 0.35));
+  fp.add(box(3.8, 0.5, 1.6, MAT.stone, 0, 0.25, 0.4));
+  const fire = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.2, 8), MAT.flame.clone());
+  fire.position.set(0, 0.9, 0.4); fp.add(fire);
+  world.flames.push(fire);
+  const fpl = new THREE.PointLight(0xff8030, 20, 20, 1.5); fpl.position.set(0, 1.4, 0.6); fp.add(fpl);
+  fire.userData.light = fpl;
+  fp.position.set(0, 0, -12.9); scene.add(reg(fp));
+  addCollider(0, -12.9, 4.4, 1.6);
+  for (const [x, z] of [[-6, -4], [6, -4]]) {
+    const tb = propInstance('p_table', 5);
+    if (tb) {
+      const tbb = new THREE.Box3().setFromObject(tb);
+      tb.scale.setScalar(tb.scale.x * 1.2 / Math.max(0.01, tbb.max.y - tbb.min.y));
+      tb.position.set(x, 0, z); scene.add(regGLB(tb));
+    } else {
+      const tb0 = new THREE.Group();
+      tb0.add(box(2.4, 0.22, 4.6, MAT.wood, 0, 1.05, 0));
+      for (const lx of [-0.6, 0.6]) for (const lz of [-2, 2]) tb0.add(box(0.18, 1, 0.18, MAT.woodD, lx, 0.5, lz));
+      tb0.position.set(x, 0, z); scene.add(reg(tb0));
+    }
+    addCollider(x, z, 2.7, 5.1);
+    for (const i of [-1, 1]) {
+      const bench = propInstance('p_stool', 0.9);
+      if (bench) { bench.position.set(x + i * 1.9, 0, z); scene.add(regGLB(bench)); }
+    }
+    addModel(propInstance('p_chair', 1.1), x, 0, z + 2.9);
+    addModel(propInstance('d_plate', 0.45), x - 0.6, 1.2, z - 1.2);
+    addModel(propInstance('d_plate2', 0.45), x + 0.6, 1.2, z - 0.4);
+    addModel(propInstance('d_bottleA', 0.5), x - 0.4, 1.2, z + 0.8);
+    addModel(propInstance('d_bottleG', 0.45), x + 0.5, 1.2, z + 1.4);
+    addModel(propInstance('d_candleT', 0.4), x, 1.2, z);
+  }
+  for (const [x, z] of [[-10.1, -10.1], [10.1, -10.1]]) addModel(propInstance('p_tableS', 1.9), x, 0, z);
+  addModel(propInstance('d_candleT', 0.6), -3.2, 0, -11.2);
+  addModel(propInstance('d_candleL', 0.6), 3.2, 0, -11.2);
+  addModel(propInstance('d_shelfS', 2.2), 12, 0, -9.6);
+  addModel(propInstance('d_boxS', 0.8), -6, 0, -16);
+  const bt = new THREE.Group();
+  bt.add(box(5, 0.22, 1.8, MAT.wood, 0, 1.05, 0));
+  for (const lx of [-2.1, 2.1]) for (const lz of [-0.7, 0.7]) bt.add(box(0.2, 1, 0.2, MAT.woodD, lx, 0.5, lz));
+  bt.position.set(-28, 0, 22); scene.add(reg(bt)); addCollider(-28, 22, 5, 2);
+  const throne = new THREE.Group();
+  throne.add(box(1.6, 0.6, 1.6, MAT.gold, 0, 0.3, 0));
+  throne.add(box(1.6, 2.6, 0.3, MAT.red, 0, 1.6, -0.6));
+  throne.add(box(0.3, 1.2, 1.6, MAT.gold, -0.8, 1, 0));
+  throne.add(box(0.3, 1.2, 1.6, MAT.gold, 0.8, 1, 0));
+  throne.position.set(0, 0, -21.5); scene.add(reg(throne)); addCollider(0, -21.5, 1.8, 1.8);
+  for (const [x, z] of [[-12, -1.4], [-12, 1.4], [12, -1.4], [12, 1.4], [-11.4, -3.5], [12, -3.4]]) {
+    const sh = propInstance('p_shelf', 3.8);
+    if (sh) {
+      sh.position.set(x, 0, z); scene.add(regGLB(sh));
+    } else {
+      const sh0 = new THREE.Group();
+      sh0.add(box(2.4, 3.4, 0.5, MAT.woodD, 0, 1.7, 0));
+      for (let i = 0; i < 3; i++) {
+        sh0.add(box(2.2, 0.1, 0.44, MAT.wood, 0, 0.9 + i * 1.05, 0.06));
+        for (let b = 0; b < 4; b++) sh0.add(box(0.3, 0.7, 0.3,
+          [MAT.red, MAT.blue, MAT.purple, MAT.leaf][(i + b) % 4], -0.8 + b * 0.5, 1.35 + i * 1.05, 0.06));
+      }
+      sh0.position.set(x, 0, z); scene.add(reg(sh0));
+    }
+    addCollider(x, z, 2.4, 0.6);
+  }
+  const cauldron = new THREE.Group();
+  cauldron.add(cyl(0.75, 0.55, 1, MAT.dark, 0, 0.6, 0, 12));
+  cauldron.add(cyl(0.68, 0.68, 0.1, MAT.purple, 0, 1.05, 0, 12));
+  for (const a of [0, 1, 2]) cauldron.add(box(0.12, 0.5, 0.12, MAT.dark, Math.cos(a * 2.1) * 0.7, 0.25, Math.sin(a * 2.1) * 0.7));
+  cauldron.position.set(-8.2, 0, -11.75); scene.add(reg(cauldron)); addCollider(-8.2, -11.75, 1.6, 1.6);
+  const chestSpots = [
+    { x: -24, z: -30, loot: 'heart' }, { x: 30, z: -20, loot: 'heart' }, { x: -32, z: 26, loot: 'coins' },
+    { x: 20, z: 8, loot: 'heart' }, { x: -20, z: -4, loot: 'coins' }, { x: 26, z: 30, loot: 'coins' },
+    { x: -3.5, z: -2.5, loot: 'weapon_axe' }, { x: 3.5, z: -2.5, loot: 'weapon_spear' }, { x: 0, z: -6.8, loot: 'weapon_hammer' }
+  ];
+  for (const c of chestSpots) makeChest(c.x, c.z, c.loot);
+
+  for (const [x, z, r] of [[-34, 14, .3], [34, -14, 1.2], [-34, -16, 2]]) {
+    const cart = new THREE.Group();
+    cart.add(box(2.6, 0.2, 1.6, MAT.wood, 0, 0.8, 0));
+    cart.add(box(2.6, 0.5, 0.15, MAT.woodD, 0, 1.1, 0.75));
+    cart.add(box(2.6, 0.5, 0.15, MAT.woodD, 0, 1.1, -0.75));
+    for (const wx of [-1, 1]) { const wh = cyl(0.55, 0.55, 0.12, MAT.dark, wx, 0.55, 0, 10); wh.rotation.z = Math.PI / 2; cart.add(wh); }
+    const hay = sph(0.7, MAT.leafD, 0, 1.05, 0, 7); hay.scale.y = 0.7; cart.add(hay);
+    cart.position.set(x, 0, z); cart.rotation.y = r; scene.add(reg(cart)); addCollider(x, z, 3, 2);
+  }
+  let tri = 0;
+  for (const [x, z] of [[-50, 10], [-55, -20], [58, 18], [48, -30], [-46, -38], [55, 40], [-58, 34],
+    [40, 55], [-40, 58], [0, -58], [60, -5], [-62, -5], [35, -58], [-35, 50], [58, 30], [-58, 22]]) {
+    const tr = propInstance(tri++ % 2 ? 'p_trunkB' : 'p_trunkA', 5 + Math.random() * 2.5);
+    if (tr) {
+      tr.position.set(x, 0, z); tr.rotation.y = Math.random() * 3; scene.add(regGLB(tr));
+    } else {
+      const tr0 = new THREE.Group();
+      const h = 2.5 + Math.random() * 2;
+      tr0.add(cyl(0.25, 0.4, h, MAT.woodD, 0, h/2, 0, 7));
+      tr0.add(sph(1.6 + Math.random() * 0.6, MAT.leaf, 0, h + 0.9, 0, 8));
+      tr0.add(sph(1.1, MAT.leafD, 0.8, h + 0.2, 0.4, 8));
+      tr0.add(sph(1, MAT.leafD, -0.7, h + 0.3, -0.4, 8));
+      tr0.position.set(x, 0, z); scene.add(reg(tr0));
+    }
+  }
+  for (const [x, z] of [[-45, 0], [45, 5], [-38, -34], [38, 34], [-56, 12], [56, -12], [-30, 38], [30, -38], [48, 44], [-48, -44]]) {
+    const rk = propInstance('p_rubble', 1.7 + Math.random() * 0.8);
+    if (rk) {
+      rk.position.set(x, 0, z); rk.rotation.y = Math.random() * 3; scene.add(regGLB(rk));
+    } else {
+      const rk0 = new THREE.Group();
+      const s = 0.7 + Math.random() * 0.9;
+      const m = sph(s, MAT.stone, 0, s * 0.6, 0, 6); m.scale.set(1, 0.7, 1.2);
+      rk0.add(m);
+      rk0.add(sph(s * 0.5, MAT.stone, s * 0.7, s * 0.3, s * 0.4, 5));
+      rk0.position.set(x, 0, z); rk0.rotation.y = Math.random() * 3; scene.add(reg(rk0));
+    }
+  }
+  const well = propInstance('wellb', 5.5);
+  if (well) {
+    well.position.set(-20, 0, 4); scene.add(regGLB(well));
+  } else {
+    const w0 = new THREE.Group();
+    w0.add(cyl(1.3, 1.4, 1, MAT.stone, 0, 0.5, 0, 12));
+    w0.add(cyl(1.1, 1.1, 0.15, MAT.dark, 0, 1, 0, 12));
+    for (const wx of [-1.2, 1.2]) w0.add(box(0.15, 2.2, 0.15, MAT.woodD, wx, 2, 0));
+    w0.add(box(3, 0.15, 1.6, MAT.roof, 0, 3.1, 0));
+    w0.add(box(0.3, 0.3, 0.3, MAT.woodD, 0, 1.8, 0));
+    w0.add(cyl(0.03, 0.03, 1.2, MAT.iron, 0, 2.4, 0, 5));
+    w0.position.set(-20, 0, 4); scene.add(reg(w0));
+  }
+  addCollider(-20, 4, 3, 3);
+  addModel(propInstance('p_pillar', 2.8), -4, 0, -10.2);
+  addModel(propInstance('p_pillar', 2.8), 4, 0, -10.2);
+  const keepDeco = [
+    ['crystal1', -4.6, -3.6, 1.4], ['crystal2', 5.4, -3.8, -2.1], ['ingots', 1.2, -5.4, 0.4], ['ingots', -1.2, -5.4, -0.9],
+    ['bookOpen', 0, 2.6, 0.5], ['skull', 4.8, 3.2, 2.2], ['skull', -4.6, 3.2, -1.1], ['bone', 4.8, 5.4, 0.5], ['bone', -4.8, 5.4, 1.4],
+    ['potion1', -2.4, 3.4, 0.3], ['potion2', 2.4, 3.4, -0.8], ['chalice', 1.2, 2.6, 1.2], ['scroll', -1.2, 2.6, 1.9],
+    ['swordBig', -4.6, -1.0, 1.57], ['axeDouble', 4.6, -1.0, -1.57], ['pouch', 4.8, 4.4, 0.4], ['backpack', -4.8, 4.4, -0.6]
+  ];
+  for (const [k, x, z, ry] of keepDeco) {
+    const d = propInstance(k, k === 'crystal1' || k === 'crystal2' ? 1.6 : 0.8);
+    if (d) { d.rotation.y = ry; addModel(d, x, 0, z); }
+  }
+}
+
+function buildScenery() {
+  const treeKeys = ['tree1', 'tree2', 'tree3', 'pine1', 'birch', 'willow'];
+  const treeSpots = [[-30, 18], [32, 20], [-38, 28], [40, 30], [-44, 12], [44, 14], [-39, -30], [39, -36], [-42, -18], [44, -20], [-28, 40], [28, 42], [-16, 44], [18, 46], [-46, 30], [46, 36], [-48, -8], [48, -4], [-40, 44], [42, 46], [-46, -40], [46, -42], [12, -44], [-14, -42]];
+  treeSpots.forEach(([x, z], i) => {
+    const t = propInstance(treeKeys[i % 6], 7 + (i % 3));
+    if (t) {
+      t.rotation.y = i * 1.3;
+      addModel(t, x, 0, z);
+      addCollider(x, z, 0.85, 0.85);
+    }
+  });
+  const outSpots = [[-58, 12], [58, 14], [-60, -14], [62, -20], [-58, 44], [58, 52], [-44, 58], [44, 60], [-30, -58], [30, -58], [-48, 24], [50, 26], [-48, -28], [48, -30], [-34, 52], [36, 54]];
+  outSpots.forEach(([x, z], i) => {
+    const t = propInstance(treeKeys[(i + 1) % 6], 8 + (i % 4));
+    if (t) {
+      t.rotation.y = i * 2.1;
+      addModel(t, x, 0, z);
+      addCollider(x, z, 0.85, 0.85);
+    }
+  });
+  const bushSpots = [[-24, 10], [26, 12], [-34, 22], [36, 24], [-18, 34], [20, 36], [-52, 20], [52, 22], [-26, -22], [28, -26], [-44, 34], [46, -14], [-12, 26], [14, 28], [-60, 36], [60, 40], [-36, 52], [40, -46], [-20, -36], [22, -38]];
+  bushSpots.forEach(([x, z], i) => {
+    const b = propInstance(['bush1', 'bush2', 'berry1', 'berries2'][i % 4], 1.4 + (i % 2) * 0.5);
+    if (b) {
+      b.rotation.y = i * 0.9;
+      addModel(b, x, 0, z);
+    }
+  });
+  const greenSpots = [[-8, 14], [10, 16], [-16, 20], [18, 22], [-10, 30], [12, 32], [-22, 16], [24, 18], [-30, 8], [30, 10], [-6, 38], [8, 40], [-20, 46], [22, 48], [-36, 16], [38, 18], [-14, 12], [16, 14], [-42, 22], [44, 24], [-28, 30], [30, 34], [-46, 4], [46, 6], [-24, 38], [26, 40], [-34, -6], [36, -4], [-50, 14], [50, 16]];
+  greenSpots.forEach(([x, z], i) => {
+    const p = propInstance(['grasstuft', 'grass2', 'flowers1'][i % 3], 1 + (i % 3) * 0.3);
+    if (p) {
+      p.rotation.y = i * 1.7;
+      addModel(p, x, 0, z);
+    }
+  });
+  const rockSpots = [[-22, 8], [24, 6], [-46, -22], [48, 26], [-14, 50], [18, 54], [-52, 30], [54, -30]];
+  rockSpots.forEach(([x, z], i) => {
+    const r = propInstance(i % 3 === 0 ? 'rockMoss' : 'rock1', 2 + (i % 2));
+    if (r) {
+      r.rotation.y = i * 2.4;
+      addModel(r, x, 0, z);
+      addCollider(x, z, 1.6, 1.6);
+    }
+  });
+  addModel(propInstance('stump1', 1.4), -12, 0, 40);
+  addModel(propInstance('stump1', 1.2), 26, 0, 8);
+  addModel(propInstance('stump1', 1.5), -44, 0, -30);
+  addModel(propInstance('stump1', 1.3), 40, 0, -28);
+  const log1 = propInstance('log1', 3);
+  if (log1) {
+    log1.rotation.y = 0.6;
+    addModel(log1, -34, 0, 38);
+  }
+  const log2 = propInstance('log1', 2.6);
+  if (log2) {
+    log2.rotation.y = -1.2;
+    addModel(log2, 34, 0, 44);
+  }
+  const deco = [
+    ['stand1', -52, 40, 0.4], ['stand2', 52, 40, -0.4], ['stand1', 60, 48, 2.2], ['stand2', -56, 30, 1.2],
+    ['bench1', -62, 33, 0.2], ['bench2', -70, 40, 1.6], ['bench1', 62, 14, -1.4], ['bench2', 70, 26, 0.8],
+    ['cartV', 44, 46, 0.7], ['cartV', -46, 20, -2.1],
+    ['crateV', 64, -30, 0.3], ['crateV', 65, -27.5, 1.1], ['bagsV', -64, 4, 0.6], ['packV', -62, 6, -0.9],
+    ['hayV', 22, 58, 0.2], ['hayV', 27, 60, 1.4], ['hayV', -30, 56, -0.7],
+    ['wellV', -30, 60, 0], ['gazeboV', 40, 56, 0.5], ['gazeboV', -44, 58, -0.8],
+    ['bonfireV', -58, 16, 0], ['bonfireV', 50, -18, 0], ['bonfireV', 12, 58, 0], ['bonfireV', -14, 58, 0],
+    ['crateV', 60, 16, 0.8], ['bagsV', 68, -34, 0.2], ['packV', 58, -14, 0.5],
+    ['fenceV', -40, 62, 0], ['fenceV', 34, 62, 0.2], ['fenceV', -66, -10, 1.57], ['fenceV', 66, -12, 1.57]
+  ];
+  for (const [key, x, z, ry] of deco) {
+    const d = propInstance(key, key === 'gazeboV' ? 5 : key === 'cartV' ? 3.2 : key === 'bonfireV' ? 1.6 : 2.2);
+    if (d) {
+      d.rotation.y = ry;
+      addModel(d, x, 0, z);
+      const FOOT = { stand1: [1.5, 1.0], stand2: [1.5, 1.0], bench1: [1.8, 0.6], bench2: [1.8, 0.6], cartV: [2.6, 1.2], crateV: [1.0, 1.0], bagsV: [1.1, 1.1], packV: [0.9, 0.9], wellV: [1.8, 1.8], gazeboV: [1.0, 1.0], bonfireV: [0.9, 0.9] };
+      const fp = FOOT[key];
+      if (fp) addCollider(x, z, fp[0], fp[1]);
+    }
+  }
+  const hillSpots = [[-78, 62, 26, 9], [82, 60, 30, 11], [-86, -58, 28, 10], [78, -66, 24, 8], [-30, 86, 30, 12], [36, 90, 26, 9], [90, 6, 22, 7], [-92, -14, 24, 8], [-20, -88, 28, 10], [22, -92, 26, 9]];
+  for (const [x, z, r, h] of hillSpots) {
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), MAT.grass);
+    hill.scale.set(r, h, r);
+    hill.position.set(x, 0, z);
+    hill.receiveShadow = true;
+    scene.add(reg(hill));
+  }
+  const mtnSpots = [[0, -135, 150], [-55, -125, 120], [60, -128, 135], [-110, -70, 130], [112, -66, 120], [-130, 10, 140], [132, 20, 130], [-120, 80, 125], [118, 88, 140], [-60, 128, 135], [50, 132, 120], [0, 142, 150], [-95, -118, 110], [95, -115, 115], [-140, -20, 120], [142, 55, 125], [-105, 110, 115], [105, -110, 120]];
+  const deadSpots = [[-56, -52], [56, 52], [-56, 52], [58, -54]];
+  deadSpots.forEach(([x, z], i) => {
+    const t = propInstance('deadTree', 8);
+    if (t) { t.rotation.y = i * 1.4; addModel(t, x, 0, z); }
+  });
+  const farmSpots = [[14, 48], [17, 48], [20, 48], [23, 48], [14, 52], [17, 52], [20, 52], [23, 52]];
+  farmSpots.forEach(([x, z], i) => {
+    const w = propInstance(i % 2 ? 'wheat' : 'corn', i % 2 ? 1.5 : 1.7);
+    if (w) { w.rotation.y = i; addModel(w, x, 0, z); }
+  });
+  addModel(propInstance('stumpMoss', 1.5), -24, 0, 44);
+  addModel(propInstance('stumpMoss', 1.3), 38, 0, -38);
+  const lm = propInstance('logMoss', 2.8);
+  if (lm) { lm.rotation.y = 0.9; addModel(lm, -40, 0, 26); }
+  const vil2 = [
+    ['inn', 76, 44, 0.4, 16, 9], ['stable', -64, 60, -0.9, 13, 7], ['bellTower', 58, 28, 0, 12, 2.6],
+    ['houseQ1', 78, -22, -0.7, 13, 7], ['houseQ2', -76, -24, 1.2, 13, 7], ['cauldronV', 61, 16, 0.6, 1.6, 1.3],
+    ['rockQ', -58, 24, 1.1, 2, 1.8], ['rockQ', 56, 8, -0.4, 1.6, 1.5],
+    ['pack2', 58, 42, 0.8, 1.6, 1.0], ['bagOpen', -60, 34, -0.6, 1.6, 1.0],
+    ['chestIngots', 70, 52, 0.3, 1.6, 1.4]
+  ];
+  for (const [k, x, z, ry, size, cw] of vil2) {
+    const m = propInstance(k, size);
+    if (m) {
+      m.rotation.y = ry;
+      addModel(m, x, 0, z);
+      addCollider(x, z, cw, cw);
+    }
+  }
+  const mtnKeys = ['rockSnow', 'rockBig', 'rockMoss'];
+  mtnSpots.forEach(([x, z, sc], i) => {
+    const m = propInstance(mtnKeys[i % 3], sc);
+    if (m) {
+      m.rotation.y = i * 1.7;
+      addModel(m, x, 0, z);
+    }
+  });
+}
+
+function buildGrandCastle() {
+  const village = [
+    ['homeA', -62, 26, 0.5], ['homeA', 58, -18, -2.1], ['homeA', -60, -26, 2.4],
+    ['homeB', 64, 8, -0.6], ['tavern', -66, -2, 1.7], ['blacksmith', 66, 20, -1.3],
+    ['church', -70, 46, 0.9], ['windmill', 72, -6, -1.8], ['watermill', -74, -40, 2.6],
+    ['market', 56, 44, -2.4], ['barracks', 66, -36, 0.4], ['archery', -68, 30, -2.0],
+    ['lumbermill', 70, 34, 1.1], ['stage', -60, 42, 0.2], ['grain', 24, 62, 0],
+    ['wellb', 58, 38, 0.7]
+  ];
+  for (const [k, x, z, ry] of village) {
+    const big = k === 'church' || k === 'windmill' || k === 'watermill';
+    const m = propInstance(k, big ? 17 : 14);
+    if (m) {
+      m.position.set(x, 0, z); m.rotation.y = ry;
+      scene.add(regGLB(m)); addCollider(x, z, big ? 11 : 8.5, big ? 11 : 8.5);
+    }
+  }
+  for (const x of [-70, -60, -50, -40]) addModel(propInstance('fence', 5), x, 0, 56);
+  for (const x of [40, 50, 60]) addModel(propInstance('fence', 5), x, 0, -56);
+}
+
+const WPN_MODEL = { sword: 'w_sword', axe: 'w_axe', spear: 'w_staff', hammer: 'w_axe2h' };
+
+function makeWeaponMesh(type) {
+  const g = new THREE.Group();
+  const rk = WPN_MODEL[type];
+  if (rk && MODELS[rk]) {
+    const inner = MODELS[rk].scene.clone(true);
+    const b = new THREE.Box3().setFromObject(inner);
+    const h = Math.max(0.001, b.max.y - b.min.y);
+    inner.scale.setScalar(1.9 / h);
+    inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    g.add(inner);
+    return g;
+  }
+  const metal = new THREE.MeshStandardMaterial({ color: WEAPONS[type].color, metalness: .75, roughness: .35 });
+  if (type === 'sword') {
+    g.add(box(0.09, 1.5, 0.03, metal, 0, 0.95, 0));
+    g.add(box(0.5, 0.09, 0.09, MAT.gold, 0, 0.2, 0));
+    g.add(cyl(0.05, 0.06, 0.35, MAT.woodD, 0, 0, 0, 6));
+    g.add(sph(0.08, MAT.gold, 0, -0.2, 0, 6));
+  } else if (type === 'axe') {
+    g.add(cyl(0.06, 0.07, 1.4, MAT.woodD, 0, 0.5, 0, 6));
+    g.add(box(0.5, 0.55, 0.06, metal, 0.3, 1.1, 0));
+    g.add(box(0.16, 0.4, 0.06, metal, -0.1, 1.1, 0));
+  } else if (type === 'spear') {
+    g.add(cyl(0.05, 0.05, 2.4, MAT.woodD, 0, 0.9, 0, 6));
+    g.add(box(0.12, 0.55, 0.04, metal, 0, 2.3, 0));
+    g.add(box(0.4, 0.08, 0.08, MAT.gold, 0, 1.95, 0));
+  } else {
+    g.add(cyl(0.06, 0.07, 1.2, MAT.woodD, 0, 0.4, 0, 6));
+    g.add(box(0.7, 0.45, 0.45, metal, 0, 1.1, 0));
+    g.add(box(0.78, 0.12, 0.5, MAT.gold, 0, 0.82, 0));
+  }
+  return g;
+}
+
+function makeChest(x, z, loot) {
+  const c = new THREE.Group();
+  let openG = null;
+  const m = propInstance('chestM', 1.6);
+  if (m) c.add(m);
+  else {
+    c.add(box(1.2, 0.7, 0.8, MAT.woodD, 0, 0.35, 0));
+    const lid = new THREE.Group();
+    lid.add(box(1.2, 0.35, 0.8, MAT.wood, 0, 0.17, 0));
+    lid.add(box(1.24, 0.1, 0.84, MAT.gold, 0, 0.3, 0));
+    lid.position.set(0, 0.7, -0.4);
+    c.add(lid);
+    c.add(box(0.25, 0.3, 0.1, MAT.gold, 0, 0.6, 0.42));
+  }
+  const om = propInstance('chestOpenM', 1.6);
+  if (om) openG = om;
+  c.position.set(x, 0, z); scene.add(reg(c));
+  addCollider(x, z, 1.4, 1.1);
+  addAura(x, z, 1.05, 4.5, 0xffd76e, null);
+  const it = { type: 'chest', x, z, group: c, openG, opened: false, loot, targetRot: -2.1, label: 'Ouvrir le coffre' };
+  world.interactives.push(it);
+  if (world.auras.length) world.auras[world.auras.length - 1].owner = it;
+}
+
+function makePickup(kind, x, z, extra) {
+  const g = new THREE.Group();
+  if (kind === 'key') {
+    const idx = world.pickups.filter(p => p.kind === 'key' && !p.taken).length % 3;
+    const k = propInstance(['key1', 'key2', 'key3'][idx], 0.9) || propInstance('p_key', 0.7);
+    if (k) g.add(k);
+    else {
+      g.add(cyl(0.05, 0.05, 0.5, MAT.gold, 0, 0.25, 0, 6));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.05, 6, 12), MAT.gold);
+      ring.position.y = 0.55; g.add(ring);
+      g.add(box(0.18, 0.06, 0.05, MAT.gold, 0.08, 0.1, 0));
+    }
+  } else if (kind === 'heart') {
+    const h = propInstance('heartM', 0.55);
+    if (h) g.add(h);
+    else {
+      const hm = new THREE.MeshStandardMaterial({ color: 0xe63946, emissive: 0x551111, roughness: .5 });
+      g.add(sph(0.22, hm, -0.13, 0.2, 0, 8));
+      g.add(sph(0.22, hm, 0.13, 0.2, 0, 8));
+      g.add(box(0.4, 0.34, 0.34, hm, 0, 0.08, 0));
+    }
+  } else if (kind === 'coins') {
+    const cs = propInstance('coinM', 0.5) || propInstance('p_coin', 0.5);
+    if (cs) g.add(cs);
+    else for (let i = 0; i < 4; i++) {
+      const coin = cyl(0.18, 0.18, 0.05, MAT.gold, (Math.random()-.5)*0.5, 0.15 + Math.random()*0.1, (Math.random()-.5)*0.5, 10);
+      coin.rotation.x = Math.PI/2; coin.rotation.z = Math.random(); g.add(coin);
+    }
+  } else if (kind === 'weapon') {
+    g.add(makeWeaponMesh(extra));
+  } else if (kind === 'crown') {
+    const cw = propInstance('crownM', 0.7);
+    if (cw) g.add(cw);
+    else {
+      g.add(cyl(0.35, 0.42, 0.3, MAT.gold, 0, 0.2, 0, 10));
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        g.add(sph(0.08, MAT.red, Math.cos(a) * 0.36, 0.42, Math.sin(a) * 0.36, 6));
+      }
+    }
+  }
+  g.position.set(x, 0.5, z);
+  scene.add(reg(g));
+  const pk = { kind, group: g, x, z, extra, taken: false, t: Math.random() * 6 };
+  world.pickups.push(pk);
+  if (kind === 'key') addAura(x, z, 1.4, 16, 0xffd76e, pk);
+  else if (kind === 'crown') addAura(x, z, 1.2, 10, 0xff9de2, pk);
+}
+
+function addAura(x, z, radius, height, color, owner) {
+  const g = new THREE.Group();
+  const beamMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.55, radius, height, 18, 1, true), beamMat);
+  beam.position.y = height / 2;
+  const beam2 = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.22, radius * 0.4, height, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  beam2.position.y = height / 2;
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.15, 0.05, 8, 32),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.rotation.x = -Math.PI / 2; halo.position.y = 0.15;
+  g.add(beam, beam2, halo);
+  g.position.set(x, 0, z);
+  scene.add(g);
+  world.auras.push({ group: g, halo, beam, beam2, color, owner, t: Math.random() * 6 });
+}
+function updateAuras(dt) {
+  for (let i = world.auras.length - 1; i >= 0; i--) {
+    const a = world.auras[i];
+    if (a.owner && (a.owner.opened || a.owner.taken)) {
+      scene.remove(a.group);
+      world.auras.splice(i, 1);
+      continue;
+    }
+    a.t += dt;
+    const p = 0.75 + Math.sin(a.t * 2.2) * 0.25;
+    a.beam.material.opacity = 0.16 * p;
+    a.beam2.material.opacity = 0.22 * p;
+    a.halo.material.opacity = 0.55 * p;
+    a.halo.scale.setScalar(0.9 + Math.sin(a.t * 2.2) * 0.12);
+    a.group.rotation.y += dt * 0.6;
+    if (Math.random() < dt * 3) {
+      const r = Math.random() * 1.2, ang = Math.random() * Math.PI * 2;
+      burst(a.group.position.x + Math.cos(ang) * r, 0.4 + Math.random() * 0.6, a.group.position.z + Math.sin(ang) * r, 0xffd873, 2, { speed: 0.6, up: 2.2, scale: 0.5 });
+    }
+  }
+}
+
+const PICKUP_LABELS = {
+  key: '🗝️ Clé dorée !', heart: '❤️ Cœur de soin (+35 vie) !',
+  coins: '💰 Pièces d\'or !', weapon: '⚔️ Nouvelle arme : ', crown: '👑 La Couronne d\'Eldoria !'
+};
+
+/* ---------------- Chargement des modeles GLB reels ---------------- */
+const KAY = 'https://cdn.jsdelivr.net/gh/KayKit-Game-Assets/';
+const KMH = KAY + 'KayKit-Medieval-Hexagon-Pack-1.0@main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/blue/';
+const KDR = KAY + 'KayKit-Dungeon-Remastered-1.0@main/addons/kaykit_dungeon_remastered/Assets/gltf/';
+const KWA = KAY + 'KayKit-Character-Pack-Adventures-1.0@main/addons/kaykit_character_pack_adventures/Assets/gltf/';
+const KCH = KAY + 'KayKit-Character-Pack-Adventures-1.0@main/addons/kaykit_character_pack_adventures/Characters/gltf/';
+const KSK = KAY + 'KayKit-Character-Pack-Skeletons-1.0@main/addons/kaykit_character_pack_skeletons/Characters/gltf/';
+const KHP = KAY + 'KayKit-Medieval-Hexagon-Pack-1.0@main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/';
+const QQB = 'https://cdn.jsdelivr.net/gh/trebeljahr/quaternius-showcase@main/public/glb/';
+const QQI = QQB + 'rpg_items_pack/';
+const QQN = QQB + 'nature_pack/';
+const QQV = QQB + 'medieval_village_pack/';
+
+const MODEL_URLS = {
+  cyclops: 'https://raw.githubusercontent.com/oosawak/cc0-monsters/main/files/converted/textured-cute-monster-pack/cyclops.glb',
+  crab:    'https://raw.githubusercontent.com/oosawak/cc0-monsters/main/files/converted/textured-cute-monster-pack/crab.glb',
+  cactus:  'https://raw.githubusercontent.com/oosawak/cc0-monsters/main/files/converted/textured-cute-monster-pack/cactus.glb',
+  qwall:   'https://cdn.jsdelivr.net/gh/trebeljahr/quaternius-showcase@main/public/glb/modular_medieval_buildings_pack/TallWall.glb',
+  qgate:   'https://cdn.jsdelivr.net/gh/trebeljahr/quaternius-showcase@main/public/glb/modular_medieval_buildings_pack/TallWallEntrance.glb',
+  qtower:  'https://cdn.jsdelivr.net/gh/trebeljahr/quaternius-showcase@main/public/glb/modular_medieval_buildings_pack/PointyTower.glb',
+  qwatch:  'https://cdn.jsdelivr.net/gh/trebeljahr/quaternius-showcase@main/public/glb/modular_medieval_buildings_pack/Watchtower.glb',
+  horse:   QQB + 'animals_pack/Horse.glb',
+  a_horseW: QQB + 'animals_pack/Horse_White.glb',
+  a_deer:  QQB + 'animals_pack/Deer.glb',
+  a_stag:  QQB + 'animals_pack/Stag.glb',
+  a_cow:   QQB + 'animals_pack/Cow.glb',
+  a_bull:  QQB + 'animals_pack/Bull.glb',
+  a_donkey: QQB + 'animals_pack/Donkey.glb',
+  a_alpaca: QQB + 'animals_pack/Alpaca.glb',
+  a_husky: QQB + 'animals_pack/Husky.glb',
+  fox:     KSK + 'Skeleton_Minion.glb',
+  skelWar: KSK + 'Skeleton_Warrior.glb',
+  skelMage: KSK + 'Skeleton_Mage.glb',
+  bandit:  KCH + 'Rogue_Hooded.glb',
+  knight:  KCH + 'Knight.glb',
+  npcMage: KCH + 'Mage.glb',
+  npcBarb: KCH + 'Barbarian.glb',
+  npcRogue: KCH + 'Rogue.glb',
+  castle:  KMH + 'building_castle_blue.gltf',
+  church:  KMH + 'building_church_blue.gltf',
+  windmill: KMH + 'building_windmill_blue.gltf',
+  watermill: KMH + 'building_watermill_blue.gltf',
+  market:  KMH + 'building_market_blue.gltf',
+  barracks: KMH + 'building_barracks_blue.gltf',
+  archery: KMH + 'building_archeryrange_blue.gltf',
+  homeB:   KMH + 'building_home_B_blue.gltf',
+  lumbermill: KMH + 'building_lumbermill_blue.gltf',
+  stage:   KAY + 'KayKit-Medieval-Hexagon-Pack-1.0@main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/building_stage_A.gltf',
+  grain:   KAY + 'KayKit-Medieval-Hexagon-Pack-1.0@main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/building_grain.gltf',
+  fence:   KAY + 'KayKit-Medieval-Hexagon-Pack-1.0@main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/buildings/neutral/fence_wood_straight.gltf',
+  towerA:  KMH + 'building_tower_A_blue.gltf',
+  towerB:  KMH + 'building_tower_B_blue.gltf',
+  homeA:   KMH + 'building_home_A_blue.gltf',
+  tavern:  KMH + 'building_tavern_blue.gltf',
+  blacksmith: KMH + 'building_blacksmith_blue.gltf',
+  wellb:   KMH + 'building_well_blue.gltf',
+  w_sword:  KWA + 'sword_1handed.gltf',
+  w_axe:    KWA + 'axe_1handed.gltf',
+  w_axe2h:  KWA + 'axe_2handed.gltf',
+  w_dagger: KWA + 'dagger.gltf',
+  w_staff:  KWA + 'staff.gltf',
+  w_sword2h: KWA + 'sword_2handed.gltf',
+  p_barrel:  KDR + 'barrel_large.gltf.glb',
+  p_barrels: KDR + 'barrel_small_stack.gltf.glb',
+  p_keg:     KDR + 'keg_decorated.gltf.glb',
+  p_crates:  KDR + 'crates_stacked.gltf.glb',
+  p_table:   KDR + 'table_long_decorated_A.gltf.glb',
+  p_tableS:  KDR + 'table_small_decorated_A.gltf.glb',
+  p_chair:   KDR + 'chair.gltf.glb',
+  p_stool:   KDR + 'stool.gltf.glb',
+  p_shelf:   KDR + 'shelf_large.gltf.glb',
+  p_column:  KDR + 'column.gltf.glb',
+  p_pillar:  KDR + 'pillar_decorated.gltf.glb',
+  p_key:     KDR + 'key.gltf.glb',
+  p_coin:    KDR + 'coin_stack_large.gltf.glb',
+  p_swordwall: KDR + 'sword_shield_gold.gltf.glb',
+  p_rubble:  KDR + 'rubble_large.gltf.glb',
+  p_trunkA:  KDR + 'trunk_large_A.gltf.glb',
+  p_trunkB:  KDR + 'trunk_medium_A.gltf.glb',
+  p_bed:     KDR + 'bed_decorated.gltf.glb',
+  p_torchS:  KDR + 'torch.gltf.glb',
+  p_torchW:  KDR + 'torch_mounted.gltf.glb',
+  d_boxS:    KDR + 'box_small.gltf.glb',
+  d_boxSt:   KDR + 'box_stacked.gltf.glb',
+  d_boxD:    KDR + 'box_small_decorated.gltf.glb',
+  d_candleL: KDR + 'candle_lit.gltf.glb',
+  d_candleT: KDR + 'candle_thin_lit.gltf.glb',
+  d_shelfS:  KDR + 'shelf_small.gltf.glb',
+  d_shelfC:  KDR + 'shelf_small_candles.gltf.glb',
+  d_keyring: KDR + 'keyring_hanging.gltf.glb',
+  d_coinM:   KDR + 'coin_stack_medium.gltf.glb',
+  d_coinS:   KDR + 'coin_stack_small.gltf.glb',
+  d_barrelD: KDR + 'barrel_large_decorated.gltf.glb',
+  d_rubble2: KDR + 'rubble_half.gltf.glb',
+  d_trunkS:  KDR + 'trunk_small_A.gltf.glb',
+  d_trunkC:  KDR + 'trunk_large_C.gltf.glb',
+  d_stairs:  KDR + 'stairs_wood.gltf.glb',
+  d_swordB:  KDR + 'sword_shield_broken.gltf.glb',
+  d_wallshelf: KDR + 'wall_shelves.gltf.glb',
+  d_bottleA: KDR + 'bottle_A_brown.gltf.glb',
+  d_bottleG: KDR + 'bottle_A_green.gltf.glb',
+  d_plate:   KDR + 'plate_food_A.gltf.glb',
+  d_plate2:  KDR + 'plate_food_B.gltf.glb',
+  d_bannerR: KDR + 'banner_patternA_red.gltf.glb',
+  d_bannerB: KDR + 'banner_patternA_blue.gltf.glb',
+  d_barrier: KDR + 'barrier.gltf.glb',
+  d_bedfloor: KDR + 'bed_floor.gltf.glb',
+  flag_red: KHP + 'flag_red.gltf',
+  flag_blue: KHP + 'flag_blue.gltf',
+  flag_yellow: KHP + 'flag_yellow.gltf',
+  flag_green: KHP + 'flag_green.gltf',
+  tent: KHP + 'tent.gltf',
+  wrack: KHP + 'weaponrack.gltf',
+  target: KHP + 'target.gltf',
+  sack: KHP + 'sack.gltf',
+  wbarrow: KHP + 'wheelbarrow.gltf',
+  chestM: QQI + 'Chest_Closed.glb',
+  chestOpenM: QQI + 'Chest_Open.glb',
+  key1: QQI + 'Key1.glb',
+  key2: QQI + 'Key2.glb',
+  key3: QQI + 'Key3.glb',
+  crownM: QQI + 'Crown.glb',
+  heartM: QQI + 'Heart.glb',
+  coinM: QQI + 'Coin.glb',
+  tree1: QQN + 'CommonTree_1.glb',
+  tree2: QQN + 'CommonTree_3.glb',
+  tree3: QQN + 'CommonTree_Autumn_2.glb',
+  pine1: QQN + 'PineTree_2.glb',
+  rock1: QQN + 'Rock_2.glb',
+  rockBig: QQN + 'Rock_7.glb',
+  rockMoss: QQN + 'Rock_Moss_4.glb',
+  rockSnow: QQN + 'Rock_Snow_2.glb',
+  bush1: QQN + 'Bush_1.glb',
+  berry1: QQN + 'BushBerries_1.glb',
+  grasstuft: QQN + 'Grass.glb',
+  flowers1: QQN + 'Flowers.glb',
+  stump1: QQN + 'TreeStump.glb',
+  log1: QQN + 'WoodLog.glb',
+  stand1: QQV + 'MarketStand_1.glb',
+  stand2: QQV + 'MarketStand_2.glb',
+  bench1: QQV + 'Bench_1.glb',
+  bench2: QQV + 'Bench_2.glb',
+  cartV: QQV + 'Cart.glb',
+  crateV: QQV + 'Crate.glb',
+  hayV: QQV + 'Hay.glb',
+  wellV: QQV + 'Well.glb',
+  bonfireV: QQV + 'Bonfire_Lit.glb',
+  fenceV: QQV + 'Fence.glb',
+  gazeboV: QQV + 'Gazebo.glb',
+  bagsV: QQV + 'Bags.glb',
+  packV: QQV + 'Package_1.glb',
+  pack2: QQV + 'Package_2.glb',
+  bagOpen: QQV + 'Bag_Open.glb',
+  inn: QQV + 'Inn.glb',
+  stable: QQV + 'Stable.glb',
+  bellTower: QQV + 'Bell_Tower.glb',
+  cauldronV: QQV + 'Cauldron.glb',
+  houseQ1: QQV + 'House_1.glb',
+  houseQ2: QQV + 'House_2.glb',
+  rockQ: QQV + 'Rock_1.glb',
+  birch: QQN + 'BirchTree_2.glb',
+  willow: QQN + 'Willow_2.glb',
+  deadTree: QQN + 'CommonTree_Dead_1.glb',
+  grass2: QQN + 'Grass_2.glb',
+  bush2: QQN + 'Bush_2.glb',
+  berries2: QQN + 'BushBerries_2.glb',
+  stumpMoss: QQN + 'TreeStump_Moss.glb',
+  logMoss: QQN + 'WoodLog_Moss.glb',
+  wheat: QQN + 'Wheat.glb',
+  corn: QQN + 'Corn_1.glb',
+  potion1: QQI + 'Potion1_Filled.glb',
+  potion2: QQI + 'Potion4_Filled.glb',
+  crystal1: QQI + 'Crystal1.glb',
+  crystal2: QQI + 'Crystal2.glb',
+  ingots: QQI + 'Gold_Ingots.glb',
+  chalice: QQI + 'Chalice.glb',
+  skull: QQI + 'Skull.glb',
+  bone: QQI + 'Bone.glb',
+  bookOpen: QQI + 'Book1_Open.glb',
+  swordBig: QQI + 'Sword_big.glb',
+  axeDouble: QQI + 'Axe_Double.glb',
+  backpack: QQI + 'Backpack.glb',
+  pouch: QQI + 'Pouch.glb',
+  chestIngots: QQI + 'Chest_Ingots.glb'
+};
+const MODELS = {};
+
+function loadOneGLB(key, url) {
+  return new Promise(resolve => {
+    new GLTFLoader().load(url,
+      gltf => { MODELS[key] = gltf; resolve(true); },
+      undefined,
+      () => { console.warn('GLB indisponible : ' + key); resolve(false); });
+  });
+}
+
+async function loadAllModels(onProgress) {
+  const keys = Object.keys(MODEL_URLS);
+  let done = 0;
+  const results = await Promise.all(keys.map(async k => {
+    const ok = await loadOneGLB(k, MODEL_URLS[k]);
+    done++;
+    onProgress(done, keys.length);
+    return ok;
+  }));
+  return results.filter(Boolean).length;
+}
+
+function findClip(key, words) {
+  const gltf = MODELS[key];
+  if (!gltf) return null;
+  for (const w of words) {
+    const c = gltf.animations.find(a => a.name.toLowerCase() === w)
+      || gltf.animations.find(a => a.name.toLowerCase().indexOf(w) >= 0);
+    if (c) return c;
+  }
+  return gltf.animations[0] || null;
+}
+
+function propInstance(key, targetSize, face) {
+  const gltf = MODELS[key];
+  if (!gltf) return null;
+  const inner = gltf.scene.clone(true);
+  if (face) inner.rotation.y = face;
+  const b = new THREE.Box3().setFromObject(inner);
+  const m = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) || 1;
+  inner.scale.setScalar(targetSize / m);
+  const b2 = new THREE.Box3().setFromObject(inner);
+  inner.position.y -= b2.min.y;
+  inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const g = new THREE.Group();
+  g.userData.glb = true;
+  g.add(inner);
+  return g;
+}
+
+function addModel(g, x, y, z) {
+  if (!g) return null;
+  g.position.set(x, y === undefined ? 0 : y, z);
+  scene.add(g.userData.glb ? regGLB(g) : reg(g));
+  return g;
+}
+
+function updateCharSkeletons(obj) {
+  obj.updateMatrixWorld(true);
+  obj.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.update(); });
+}
+
+const _fitBox = new THREE.Box3(), _fitTmp = new THREE.Box3();
+function charBounds(obj) {
+  updateCharSkeletons(obj);
+  _fitBox.makeEmpty();
+  obj.traverse(o => {
+    if (o.isMesh && o.geometry && o.visible) {
+      let bb;
+      if (o.isSkinnedMesh) { o.computeBoundingBox(); bb = o.boundingBox; }
+      else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb = o.geometry.boundingBox; }
+      _fitTmp.copy(bb).applyMatrix4(o.matrixWorld);
+      _fitBox.union(_fitTmp);
+    }
+  });
+  return _fitBox;
+}
+
+function fitGLB(obj, targetH, faceCorrection) {
+  const b = charBounds(obj);
+  const h = Math.max(0.001, b.max.y - b.min.y);
+  obj.scale.setScalar(targetH / h);
+  const b2 = charBounds(obj);
+  obj.position.y -= b2.min.y;
+  if (faceCorrection) obj.rotation.y = faceCorrection;
+}
+
+const _skinCache = {};
+function makeMonsterSkin(baseHex, spotHex, streakHex) {
+  const ck = baseHex + '_' + spotHex + '_' + (streakHex || 0);
+  if (_skinCache[ck]) return _skinCache[ck];
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const hx = v => '#' + v.toString(16).padStart(6, '0');
+  g.fillStyle = hx(baseHex);
+  g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 240; i++) {
+    g.globalAlpha = 0.06 + Math.random() * 0.2;
+    g.fillStyle = hx(spotHex);
+    g.beginPath();
+    g.arc(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 9, 0, Math.PI * 2);
+    g.fill();
+  }
+  for (let i = 0; i < 70; i++) {
+    g.globalAlpha = 0.05 + Math.random() * 0.14;
+    g.strokeStyle = hx(streakHex || spotHex);
+    g.lineWidth = 1 + Math.random() * 2.5;
+    const x = Math.random() * 256, y = Math.random() * 256;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + (Math.random() - 0.5) * 40, y + (Math.random() - 0.5) * 40, x + (Math.random() - 0.5) * 70, y + (Math.random() - 0.5) * 70);
+    g.stroke();
+  }
+  g.globalAlpha = 0.16;
+  g.fillStyle = '#000';
+  for (let i = 0; i < 40; i++) {
+    g.beginPath();
+    g.arc(Math.random() * 256, Math.random() * 256, 3 + Math.random() * 6, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+  const tx = new THREE.CanvasTexture(c);
+  tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+  tx.colorSpace = THREE.SRGBColorSpace;
+  _skinCache[ck] = tx;
+  return tx;
+}
+const MODEL_SKINS = {
+  cyclops: () => makeMonsterSkin(0x7d9648, 0x557034, 0x8fa85e),
+  cactus:  () => makeMonsterSkin(0x55913c, 0x3a6b28, 0x6fae4e),
+  crab:    () => makeMonsterSkin(0xb3502e, 0x7e3220, 0xd0703e)
+};
+
+function makeGLBCharacter(key, targetH, faceCorrection, tint) {
+  const gltf = MODELS[key];
+  if (!gltf) return null;
+  const inner = skeletonClone(gltf.scene);
+  inner.traverse(o => {
+    if (o.isMesh && o.name && /Sword|Shield|Offhand|Quiver|Staff/i.test(o.name)) o.visible = false;
+  });
+  fitGLB(inner, targetH, faceCorrection);
+  const mats = [];
+  const skin = MODEL_SKINS[key] ? MODEL_SKINS[key]() : null;
+  inner.traverse(o => {
+    if (o.isMesh && o.material) {
+      if (Array.isArray(o.material)) { o.material = o.material.map(m => m.clone()); mats.push(...o.material); }
+      else { o.material = o.material.clone(); mats.push(o.material); }
+      if (skin) for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+        m.map = skin;
+        m.roughness = 0.85;
+        m.metalness = 0.05;
+        m.needsUpdate = true;
+      }
+      if (tint !== undefined && o.material.color) o.material.color.lerp(new THREE.Color(tint), 0.55);
+      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+    }
+  });
+  const group = new THREE.Group();
+  group.add(inner);
+  const mixer = new THREE.AnimationMixer(inner);
+  const mk = clip => clip ? mixer.clipAction(clip) : null;
+  const acts = {
+    idle:   mk(findClip(key, ['idle', 'survey', 'stand'])),
+    walk:   mk(findClip(key, ['walk'])),
+    run:    mk(findClip(key, ['run', 'gallop', 'flying', 'flap'])),
+    attack: mk(findClip(key, ['punch', 'attack', 'bite', 'jump'])),
+    death:  mk(findClip(key, ['death', 'die'])),
+    eat:    mk(findClip(key, ['eat'])),
+    jumpStart: mk(findClip(key, ['jump_start'])),
+    jumpAir:   mk(findClip(key, ['jump_idle'])),
+    jumpFull:  mk(findClip(key, ['jump_full_long', 'jump_full'])),
+    jumpLand:  mk(findClip(key, ['jump_land'])),
+    dodge:     mk(findClip(key, ['dodge_forward', 'dodge']))
+  };
+  if (!acts.walk) acts.walk = acts.run || acts.idle;
+  if (!acts.run) acts.run = acts.walk;
+  if (!acts.idle) acts.idle = acts.walk;
+  return { group, mixer, acts, gltf: true, mats };
+}
+
+function setAction(mob, name) {
+  const target = mob.acts[name];
+  if (!target || target === mob.currentAct) return;
+  if (name === 'death' || name === 'attack') {
+    target.reset();
+    target.setLoop(THREE.LoopOnce, 1);
+    target.clampWhenFinished = true;
+    target.fadeIn(0.12).play();
+  } else {
+    target.reset().fadeIn(0.25).play();
+  }
+  if (mob.currentAct) mob.currentAct.fadeOut(0.2);
+  mob.currentAct = target;
+}
+
+function normNodeName(s) { return (s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+function findHandBone(root) {
+  let slot = null, right = null, palm = null;
+  root.traverse(o => {
+    if (o.isMesh) return;
+    const n = normNodeName(o.name);
+    if (!n || n.indexOf('offhand') >= 0 || n.indexOf('handik') >= 0) return;
+    if (!slot && n.indexOf('handslot') >= 0 && /r$/.test(n)) slot = o;
+    if (!right && o.isBone && n.indexOf('hand') >= 0 && /r$/.test(n)) right = o;
+    if (!palm && o.isBone && (n.indexOf('palm') >= 0 || n.indexOf('wrist') >= 0) && /r$/.test(n)) palm = o;
+  });
+  return slot || right || palm || null;
+}
+
+const ROT24 = (() => {
+  const list = [];
+  const ax = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    if (j === i) continue;
+    for (const s of [1, -1]) for (const t of [1, -1]) {
+      const c0 = ax[i].clone().multiplyScalar(s);
+      const c1 = ax[j].clone().multiplyScalar(t);
+      const c2 = new THREE.Vector3().crossVectors(c0, c1);
+      if (c2.lengthSq() < 0.5) continue;
+      list.push(new THREE.Matrix4().makeBasis(c0, c1, c2));
+    }
+  }
+  return list;
+})();
+
+function autoOrientWeapon(weapon, bone) {
+  bone.updateWorldMatrix(true, false);
+  const bq = new THREE.Quaternion();
+  bone.getWorldQuaternion(bq);
+  const want = new THREE.Vector3(0, 0.92, 0.38).normalize();
+  const blade = new THREE.Vector3(), flat = new THREE.Vector3();
+  let best = ROT24[0], bestScore = -Infinity;
+  for (const m of ROT24) {
+    blade.set(0, 1, 0).applyMatrix4(m).applyQuaternion(bq);
+    flat.set(0, 0, 1).applyMatrix4(m).applyQuaternion(bq);
+    const score = 2 * blade.dot(want) + 0.25 * flat.dot(want);
+    if (score > bestScore) { bestScore = score; best = m; }
+  }
+  weapon.quaternion.setFromRotationMatrix(best);
+}
+
+function attachMobWeapon(built, modelKey, len, mobH) {
+  const gltf = MODELS[modelKey];
+  if (!gltf) return;
+  const inner = gltf.scene.clone(true);
+  const b = new THREE.Box3().setFromObject(inner);
+  const h = Math.max(0.001, b.max.y - b.min.y);
+  inner.scale.setScalar(len / h);
+  inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  const hand = findHandBone(built.group);
+  if (hand) {
+    hand.add(inner);
+    inner.position.set(0, 0, 0);
+    inner.rotation.set(0, 0, 0);
+    if (normNodeName(hand.name).indexOf('handslot') < 0) autoOrientWeapon(inner, hand);
+  } else {
+    built.group.add(inner);
+    inner.position.set(0.38, mobH * 0.62, 0.25);
+    inner.rotation.set(-Math.PI / 2.2, 0, 0);
+  }
+}
+
+/* ---------------- Le heros (Soldier.glb anime) ---------------- */
+const player = { group: null, mixer: null, acts: {}, x: 0, z: 20, r: 0.45, weaponMesh: null, handBone: null, gltf: false, walkT: 0, currentAct: null };
+
+function fallbackHumanoid(mainColor, accentColor) {
+  const m1 = new THREE.MeshStandardMaterial({ color: mainColor, roughness: .8 });
+  const m2 = new THREE.MeshStandardMaterial({ color: accentColor, roughness: .8 });
+  const g = new THREE.Group(), parts = {};
+  parts.body = box(0.62, 0.75, 0.36, m1, 0, 1.15, 0); g.add(parts.body);
+  const head = new THREE.Group();
+  head.add(sph(0.26, m2, 0, 0, 0, 10));
+  head.add(box(0.34, 0.12, 0.32, m1, 0, 0.18, 0));
+  head.position.set(0, 1.78, 0); g.add(head);
+  parts.lArm = new THREE.Group(); parts.rArm = new THREE.Group();
+  for (const [arm, sx] of [[parts.lArm, -0.42], [parts.rArm, 0.42]]) {
+    arm.add(box(0.18, 0.6, 0.2, m1, 0, -0.3, 0));
+    arm.position.set(sx, 1.48, 0); g.add(arm);
+  }
+  parts.lLeg = new THREE.Group(); parts.rLeg = new THREE.Group();
+  for (const [leg, sx] of [[parts.lLeg, -0.17], [parts.rLeg, 0.17]]) {
+    leg.add(box(0.22, 0.72, 0.24, m2, 0, -0.36, 0));
+    leg.position.set(sx, 0.78, 0); g.add(leg);
+  }
+  return { group: g, parts, mats: [m1, m2], gltf: false, mixer: null, acts: {} };
+}
+
+function buildPlayer() {
+  const built = makeGLBCharacter('knight', 1.5, 0) || fallbackHumanoid(0x4a6fa5, 0xd9c9a8);
+  player.group = built.group;
+  player.mixer = built.mixer;
+  player.acts = built.acts;
+  player.gltf = !!built.gltf;
+  player.parts = built.parts || null;
+  player.mats = built.mats || [];
+  if (player.gltf) {
+    player.handBone = findHandBone(player.group);
+  }
+  attachWeaponMesh('sword');
+  const rollPivot = new THREE.Group();
+  rollPivot.position.y = 0.55;
+  const rollInner = new THREE.Group();
+  rollInner.position.y = -0.55;
+  rollPivot.add(rollInner);
+  while (player.group.children.length) rollInner.add(player.group.children[0]);
+  player.group.add(rollPivot);
+  player.rollPivot = rollPivot;
+  player.group.position.set(player.x, 0, player.z);
+  scene.add(regGLB(player.group));
+  if (player.acts.idle) setPlayerAction('idle');
+}
+
+const PLAYER_ONCE = { attack: 1, death: 1, dodge: 1, jumpStart: 1, jumpFull: 1, jumpLand: 1 };
+function setPlayerAction(name) {
+  const target = player.acts[name];
+  if (!target || (target === player.currentAct && name !== 'attack')) return;
+  target.reset();
+  if (PLAYER_ONCE[name]) {
+    target.setLoop(THREE.LoopOnce, 1);
+    target.clampWhenFinished = true;
+    target.fadeIn(name === 'attack' ? 0.08 : 0.12);
+  } else {
+    target.fadeIn(0.18);
+  }
+  target.play();
+  if (player.currentAct) player.currentAct.fadeOut(0.12);
+  player.currentAct = target;
+}
+
+function attachWeaponMesh(type) {
+  const mesh = makeWeaponMesh(type);
+  mesh.scale.setScalar(0.6);
+  if (player.handBone) {
+    mesh.position.set(0, 0, 0);
+    mesh.rotation.set(0, 0, 0);
+    if (normNodeName(player.handBone.name).indexOf('handslot') < 0) autoOrientWeapon(mesh, player.handBone);
+    player.handBone.add(mesh);
+  } else if (player.parts && player.parts.rArm) {
+    mesh.position.set(0.05, -0.6, 0.14);
+    mesh.rotation.x = -Math.PI / 2.2;
+    player.parts.rArm.add(mesh);
+  } else {
+    mesh.position.set(0.3, 0.9, 0.25);
+    player.group.add(mesh);
+  }
+  if (player.weaponMesh) player.weaponMesh.parent && player.weaponMesh.parent.remove(player.weaponMesh);
+  player.weaponMesh = mesh;
+  state.weapon = type;
+  document.getElementById('weapon').textContent = WEAPONS[type].name;
+}
+
+function setPlayerWeapon(type) { attachWeaponMesh(type); }
+
+/* ---------------- Types de monstres (modeles GLB) ---------------- */
+const MOB_TYPES = {
+  fox:     { model: 'fox',    name: 'Squelette',       height: 0.95, face: 0,
+             hp: 45,  dmg: 10, speed: 3.6, aggro: 16, atkRange: 1.4, coins: 12, r: 0.45 },
+  cyclops: { model: 'cyclops', name: 'Cyclope',        height: 1.5, face: 0,
+             hp: 70,  dmg: 13, speed: 2.8, aggro: 14, atkRange: 1.6, coins: 22, r: 0.55 },
+  crab:    { model: 'crab',    name: 'Crabe des rochers', height: 0.75, face: 0,
+             hp: 50,  dmg: 9,  speed: 2.9, aggro: 13, atkRange: 1.3, coins: 15, r: 0.5 },
+  cactus:  { model: 'cactus',  name: 'Cactus vivant',   height: 1.2, face: 0,
+             hp: 75,  dmg: 12, speed: 1.7, aggro: 12, atkRange: 1.4, coins: 20, r: 0.5 },
+  bandit:  { model: 'bandit', name: 'Bandit masqué',   height: 1.3, face: 0,
+             hp: 55,  dmg: 10, speed: 3.0, aggro: 14, atkRange: 1.5, coins: 18, r: 0.45 },
+  knight:  { model: 'knight', name: 'Chevalier noir',  height: 1.5, face: 0, tint: 0x1a1a2e,
+             hp: 110, dmg: 17, speed: 3.2, aggro: 16, atkRange: 1.7, coins: 40, r: 0.5 },
+  skelWar: { model: 'skelWar', name: 'Squelette guerrier', height: 1.35, face: 0,
+             hp: 85,  dmg: 14, speed: 3.0, aggro: 16, atkRange: 1.6, coins: 30, r: 0.5 },
+  skelMage:{ model: 'skelMage', name: 'Nécromant', height: 1.4, face: 0, tint: 0x4a2d6b,
+             hp: 60,  dmg: 16, speed: 2.4, aggro: 18, atkRange: 1.8, coins: 35, r: 0.5 },
+  boss:    { model: 'cyclops', name: 'Gardien du Château', height: 2.8, face: 0, tint: 0x8e1b1b, boss: true,
+             hp: 520, dmg: 28, speed: 2.6, aggro: 60, atkRange: 3.0, coins: 250, r: 1.2 }
+};
+
+const MOB_WPN = { fox: ['w_sword', 0.8], bandit: ['w_dagger', 0.45], knight: ['w_sword', 0.95], skelWar: ['w_sword', 0.95], skelMage: ['w_staff', 1.5] };
+
+const WAVES = [
+  [ ['fox', -14, 24], ['fox', 14, 24], ['cyclops', -24, 10], ['cyclops', 24, 10], ['bandit', -22, -2],
+    ['bandit', 22, -2], ['fox', -30, 30], ['cyclops', 30, 30], ['bandit', -28, -32], ['fox', 28, -32],
+    ['skelWar', -20, 34], ['crab', -10, 40], ['cactus', 16, 26] ],
+  [ ['fox', -14, 20], ['cyclops', 14, 20], ['bandit', -24, 4], ['bandit', 24, 4], ['knight', -8, 17],
+    ['knight', 8, 17], ['fox', -30, -10], ['cyclops', 30, -10], ['bandit', -26, 26], ['cyclops', 26, 26],
+    ['fox', -6, 16], ['knight', 6, 16],
+    ['skelWar', -32, -22], ['skelWar', 32, 18], ['skelMage', 0, 32], ['crab', -34, 8], ['cactus', 34, -18] ],
+  [ ['knight', -8, 17], ['knight', 8, 17], ['cyclops', -20, 0], ['cyclops', 20, 0], ['fox', -20, -10],
+    ['fox', 20, -10], ['bandit', 0, 17], ['cyclops', -22, 18], ['fox', 22, 18], ['knight', 0, 18],
+    ['skelWar', -14, 30], ['skelWar', 14, 30], ['skelMage', -28, 8], ['skelMage', 28, -20],
+    ['crab', 4, -6], ['cactus', -4, -6] ]
+];
+
+function spawnMonster(type, x, z) {
+  const def = MOB_TYPES[type];
+  const lvl = state.level;
+  const built = makeGLBCharacter(def.model, def.height, def.face, def.tint)
+    || fallbackHumanoid(def.boss ? 0x8e1b1b : 0x5a9e3d, 0x2c2c34);
+  const hpMul = 1 + 0.35 * lvl, dmgMul = 1 + 0.25 * lvl;
+  const mw = MOB_WPN[type];
+  if (mw) attachMobWeapon(built, mw[0], mw[1], def.height);
+  built.group.position.set(x, 0, z);
+  const hbG = new THREE.Group();
+  hbG.add(box(1.05, 0.14, 0.02, new THREE.MeshBasicMaterial({ color: 0x14141c })));
+  const hbFg = box(0.95, 0.08, 0.021, new THREE.MeshBasicMaterial({ color: 0x4fe07a }));
+  hbFg.position.z = 0.012;
+  hbG.add(hbFg);
+  hbG.position.y = def.height + 0.55;
+  built.group.add(hbG);
+  if (built.gltf) { scene.add(regGLB(built.group)); } else { scene.add(reg(built.group)); }
+  world.monsters.push({
+    type, def, group: built.group, mixer: built.mixer, acts: built.acts, parts: built.parts || null,
+    mats: built.mats || [], gltf: !!built.gltf, currentAct: null,
+    x, z, hp: Math.round(def.hp * hpMul), maxHp: Math.round(def.hp * hpMul),
+    hpBar: { fg: hbFg, w: 0.95 },
+    dmg: Math.round(def.dmg * dmgMul),
+    speed: def.speed * (1 + 0.08 * lvl),
+    state: 'idle', stateT: Math.random() * 2, atkCd: 0, windup: 0,
+    flash: 0, dead: false, deadT: 0, animT: Math.random() * 10,
+    homeX: x, homeZ: z, vx: 0, vz: 0, wander: null, r: def.r
+  });
+  if (built.acts.idle) setAction(world.monsters[world.monsters.length - 1], 'idle');
+}
+
+function spawnWave(index) {
+  if (index >= WAVES.length) return;
+  for (const [t, x, z] of WAVES[index]) spawnMonster(t, x, z);
+}
+
+const KEY_CAMPS = [
+  { x: -34, z: -34, gap: Math.PI / 2, guards: ['knight', 'skelWar', 'skelWar'] },
+  { x: 34, z: -34, gap: -Math.PI / 2, guards: ['skelMage', 'bandit', 'bandit'] },
+  { x: -34, z: 34, gap: 0, guards: ['cyclops', 'cyclops', 'bandit'] }
+];
+function spawnKeyGuards() {
+  for (const camp of KEY_CAMPS) {
+    for (let i = 0; i < 3; i++) {
+      const a = camp.gap + (Math.PI * 2 / 3) * (i + 0.5) + Math.PI;
+      spawnMonster(camp.guards[i], camp.x + Math.cos(a) * 3.6, camp.z + Math.sin(a) * 3.6);
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = camp.gap + (Math.PI * 2 / 3) * (i + 0.5);
+      const rx = camp.x + Math.cos(a) * 2.3, rz = camp.z + Math.sin(a) * 2.3;
+      const rk = propInstance(i === 1 ? 'rockMoss' : 'rock1', 2.4);
+      if (rk) { rk.rotation.y = i * 2.1; addModel(rk, rx, 0, rz); }
+      addCollider(rx, rz, 1.5, 1.5);
+    }
+    const bf = propInstance('bonfireV', 1.4);
+    if (bf) addModel(bf, camp.x + Math.cos(camp.gap + Math.PI) * 4.6, 0, camp.z + Math.sin(camp.gap + Math.PI) * 4.6);
+  }
+}
+
+/* ---------------- Animaux ambiants (GLB animes) ---------------- */
+function spawnAmbientAnimals() {
+  const animals = [
+    ['a_horseW', 1.7, -6, 30], ['a_horse', 1.7, 6, 31], ['a_horse', 1.55, -13, 44],
+    ['a_deer', 1.5, -45, -20], ['a_deer', 1.35, -49, -12], ['a_stag', 1.7, -52, -18],
+    ['a_deer', 1.4, 47, -34], ['a_stag', 1.6, 51, -40],
+    ['a_cow', 1.5, -5, 48], ['a_cow', 1.45, 5, 49], ['a_bull', 1.6, 25, 53],
+    ['a_donkey', 1.4, -56, 54], ['a_alpaca', 1.3, -9, 40], ['a_alpaca', 1.2, 12, 36],
+    ['a_husky', 0.9, 0, 44]
+  ];
+  for (const [k, h, x, z] of animals) {
+    const built = makeGLBCharacter(k, h, 0);
+    if (!built) continue;
+    built.group.position.set(x, 0, z);
+    scene.add(regGLB(built.group));
+    world.ambient.push({ kind: 'graze', group: built.group, mixer: built.mixer, acts: built.acts,
+      x, z, angle: Math.random() * Math.PI * 2, t: Math.random() * 10, homeX: x, homeZ: z,
+      actT: 1 + Math.random() * 3, act: 'idle', wander: null, currentAct: null });
+  }
+}
+
+function spawnBirds() {
+  const bodyG = new THREE.ConeGeometry(0.12, 0.55, 5);
+  const wingG = new THREE.PlaneGeometry(0.6, 0.24);
+  const bodyM = new THREE.MeshBasicMaterial({ color: 0x35353f });
+  const wingM = new THREE.MeshBasicMaterial({ color: 0x26262e, side: THREE.DoubleSide });
+  const spots = [[0, 14], [-28, -28], [28, 26], [-42, 22], [42, -22], [10, 45]];
+  for (const [cx, cz] of spots) {
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(bodyG, bodyM);
+      body.rotation.x = Math.PI / 2;
+      g.add(body);
+      const wl = new THREE.Mesh(wingG, wingM);
+      wl.position.x = -0.3;
+      g.add(wl);
+      const wr = new THREE.Mesh(wingG, wingM);
+      wr.position.x = 0.3;
+      g.add(wr);
+      scene.add(reg(g));
+      world.ambient.push({ kind: 'bird', group: g, mixer: null, wings: [wl, wr],
+        cx, cz, radius: 7 + Math.random() * 9, height: 8 + Math.random() * 6,
+        speed: (0.22 + Math.random() * 0.22) * (Math.random() < 0.5 ? 1 : -1),
+        angle: Math.random() * Math.PI * 2, t: 0, x: 0, z: 0, homeX: 0, homeZ: 0 });
+    }
+  }
+}
+
+function updateAmbient(dt) {
+  const t = clock.elapsedTime;
+  for (const a of world.ambient) {
+    if (a.mixer) a.mixer.update(dt);
+    if (a.kind === 'bird') {
+      a.angle += dt * a.speed;
+      const x = a.cx + Math.cos(a.angle) * a.radius;
+      const z = a.cz + Math.sin(a.angle) * a.radius;
+      a.group.position.set(x, a.height + Math.sin(t * 2 + a.angle) * 0.6, z);
+      a.group.rotation.y = -a.angle;
+      if (a.wings) {
+        const f = Math.sin(t * 9 + a.angle * 4) * 0.65;
+        a.wings[0].rotation.z = f;
+        a.wings[1].rotation.z = -f;
+      }
+    } else if (a.kind === 'graze') {
+      a.t += dt;
+      a.actT -= dt;
+      if (a.actT <= 0) {
+        const r = Math.random();
+        a.act = (r < 0.4 && a.acts.eat) ? 'eat' : (r < 0.72 ? 'idle' : 'walk');
+        a.actT = a.act === 'eat' ? 3.5 + Math.random() * 4 : 2 + Math.random() * 3;
+        if (a.act === 'walk') {
+          const w = Math.random() * Math.PI * 2;
+          a.wander = { x: Math.cos(w), z: Math.sin(w) };
+        }
+        setAction(a, a.act === 'walk' ? 'walk' : a.act);
+      }
+      if (a.act === 'walk' && a.wander) {
+        const nx = a.x + a.wander.x * dt * 1.1, nz = a.z + a.wander.z * dt * 1.1;
+        if (Math.hypot(nx - a.homeX, nz - a.homeZ) < 7) {
+          a.x = nx; a.z = nz;
+          a.group.rotation.y = Math.atan2(a.wander.x, a.wander.z);
+        } else a.actT = 0;
+      }
+      a.group.position.set(a.x, 0, a.z);
+    } else {
+      a.t += dt;
+      a.angle += Math.sin(a.t * 0.3) * dt * 0.4;
+      const nx = a.x + Math.cos(a.angle) * dt * 1.2;
+      const nz = a.z + Math.sin(a.angle) * dt * 1.2;
+      const hd = Math.hypot(nx - a.homeX, nz - a.homeZ);
+      if (hd < 8) { a.x = nx; a.z = nz; } else { a.angle += Math.PI / 2; }
+      a.group.position.set(a.x, 0, a.z);
+      a.group.rotation.y = a.angle;
+    }
+  }
+}
+
+/* ---------------- Particules ---------------- */
+const PART_POOL = [];
+function initParticles() {
+  const geo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+  for (let i = 0; i < 150; i++) {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }));
+    m.visible = false; scene.add(m);
+    PART_POOL.push({ mesh: m, life: 0, max: 1, vx: 0, vy: 0, vz: 0, g: 12, s: 1 });
+  }
+}
+function burst(x, y, z, color, n = 8, opts = {}) {
+  const speed = opts.speed || 3, up = opts.up === undefined ? 2.5 : opts.up, g = opts.g === undefined ? 12 : opts.g, spread = opts.spread === undefined ? 0.45 : opts.spread;
+  let used = 0;
+  for (const p of PART_POOL) {
+    if (p.life > 0) continue;
+    p.mesh.material.color.setHex(color);
+    p.mesh.material.opacity = 1;
+    p.mesh.position.set(x + (Math.random() - 0.5) * spread, y + (Math.random() - 0.5) * spread, z + (Math.random() - 0.5) * spread);
+    p.mesh.scale.setScalar(opts.scale || (0.7 + Math.random() * 0.9));
+    p.mesh.visible = true;
+    p.max = p.life = opts.life || 0.5 + Math.random() * 0.35;
+    const a = Math.random() * Math.PI * 2, sp = speed * (0.5 + Math.random() * 0.8);
+    p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; p.vy = up * (0.5 + Math.random() * 0.8);
+    p.g = g;
+    if (++used >= n) break;
+  }
+}
+const RING_POOL = [];
+function initRings() {
+  for (let i = 0; i < 6; i++) {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffc866, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m);
+    RING_POOL.push({ mesh: m, life: 0 });
+  }
+}
+function ring(x, y, z, color) {
+  for (const r of RING_POOL) {
+    if (r.life > 0) continue;
+    r.life = 0.3;
+    if (color) r.mesh.material.color.setHex(color);
+    r.mesh.position.set(x, y, z);
+    r.mesh.visible = true;
+    r.mesh.scale.setScalar(0.3);
+    break;
+  }
+}
+function updateParticles(dt) {
+  for (const p of PART_POOL) {
+    if (p.life <= 0) continue;
+    p.life -= dt;
+    p.vy -= p.g * dt;
+    p.mesh.position.x += p.vx * dt;
+    p.mesh.position.y += p.vy * dt;
+    p.mesh.position.z += p.vz * dt;
+    if (p.mesh.position.y < 0.05) { p.mesh.position.y = 0.05; p.vy *= -0.35; p.vx *= 0.7; p.vz *= 0.7; }
+    p.mesh.rotation.x += dt * 6; p.mesh.rotation.y += dt * 5;
+    p.mesh.material.opacity = Math.max(0, Math.min(1, p.life / p.max * 1.4));
+    if (p.life <= 0) p.mesh.visible = false;
+  }
+  for (const r of RING_POOL) {
+    if (r.life <= 0) continue;
+    r.life -= dt;
+    const p2 = 1 - r.life / 0.3;
+    r.mesh.scale.setScalar(0.3 + p2 * 2.1);
+    r.mesh.material.opacity = Math.max(0, 0.75 * (1 - p2));
+    if (r.life <= 0) r.mesh.visible = false;
+  }
+}
+
+const DMG_POOL = [];
+function initDmgNums() {
+  for (let i = 0; i < 12; i++) {
+    const d = document.createElement('div');
+    d.className = 'dmgNum';
+    document.getElementById('hud').appendChild(d);
+    DMG_POOL.push({ el: d, t: 1, dur: 1, x: 0, y: 0, z: 0, vy: 0 });
+  }
+}
+function dmgNum(x, y, z, txt, color) {
+  let s = DMG_POOL.find(p => p.t >= p.dur);
+  if (!s) s = DMG_POOL[0];
+  s.t = 0; s.dur = 1; s.x = x; s.y = y; s.z = z; s.vy = 1.7;
+  s.el.textContent = txt;
+  s.el.style.color = color || '#ff5a4a';
+  s.el.style.display = 'block';
+  s.el.style.opacity = '1';
+}
+const _dmgV = new THREE.Vector3();
+function updateDmgNums(dt) {
+  for (const p of DMG_POOL) {
+    if (p.t >= p.dur) { p.el.style.display = 'none'; continue; }
+    p.t += dt;
+    p.y += p.vy * dt;
+    _dmgV.set(p.x, p.y, p.z).project(camera);
+    if (_dmgV.z > 1) { p.el.style.display = 'none'; continue; }
+    p.el.style.left = (_dmgV.x * 0.5 + 0.5) * innerWidth + 'px';
+    p.el.style.top = (-_dmgV.y * 0.5 + 0.5) * innerHeight + 'px';
+    p.el.style.opacity = String(Math.max(0, 1 - p.t / p.dur));
+  }
+}
+
+/* ---------------- Audio (synthese simple) ---------------- */
+let audioCtx = null;
+function sfx(freq, dur = 0.12, type = 'square', vol = 0.12, slide = 0) {
+  if (!audioCtx) return;
+  try {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    if (slide) o.frequency.linearRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
+    g.gain.value = vol;
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) {}
+}
+
+const KENNEY_SFX = 'https://cdn.jsdelivr.net/gh/zuujis-cc0/opengameart-kenney-sound-effect@main/';
+const KRPG = KENNEY_SFX + '50-rpg-sound-effects/RPGsounds_Kenney/OGG/';
+const KJIN = KENNEY_SFX + '85-short-music-jingles/jingleSounds_Kenney/OGG/';
+const SFX_URLS = {
+  step:   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => KRPG + 'footstep0' + i + '.ogg'),
+  attack: [KRPG + 'knifeSlice.ogg'],
+  hit:    [KRPG + 'chop.ogg', KRPG + 'knifeSlice2.ogg'],
+  hurt:   [KRPG + 'cloth1.ogg', KRPG + 'cloth2.ogg'],
+  coins:  [KRPG + 'handleCoins.ogg', KRPG + 'handleCoins2.ogg'],
+  chest:  [KRPG + 'creak1.ogg', KRPG + 'creak2.ogg', KRPG + 'creak3.ogg'],
+  door:   [KRPG + 'doorOpen_1.ogg'],
+  latch:  [KRPG + 'metalLatch.ogg', KRPG + 'metalClick.ogg'],
+  ui:     [KRPG + 'metalClick.ogg'],
+  pickup: [KRPG + 'handleSmallLeather.ogg', KRPG + 'handleSmallLeather2.ogg'],
+  book:   [KRPG + 'bookOpen.ogg'],
+  flip:   [KRPG + 'bookFlip1.ogg', KRPG + 'bookFlip2.ogg'],
+  bookClose: [KRPG + 'bookClose.ogg'],
+  windup: [KRPG + 'drawKnife1.ogg'],
+  kill:   [KRPG + 'dropLeather.ogg', KRPG + 'cloth2.ogg'],
+  level:  [KJIN + 'jingles_STEEL/jingles_STEEL00.ogg'],
+  victory:[KJIN + 'jingles_NES/jingles_NES00.ogg'],
+  boss:   [KJIN + 'jingles_HIT/jingles_HIT00.ogg']
+};
+const SFX_VOL = { step: 0.16, attack: 0.5, hit: 0.55, hurt: 0.5, coins: 0.55, chest: 0.55, door: 0.8, latch: 0.55, ui: 0.4, pickup: 0.5, book: 0.45, flip: 0.4, bookClose: 0.4, windup: 0.35, kill: 0.45, level: 0.55, victory: 0.7, boss: 0.6 };
+const SFX_BUFS = {};
+async function loadSFX() {
+  if (!audioCtx) return;
+  await Promise.all(Object.entries(SFX_URLS).map(async ([name, urls]) => {
+    const bufs = [];
+    for (const u of urls) {
+      try {
+        const r = await fetch(u);
+        if (!r.ok) continue;
+        const ab = await r.arrayBuffer();
+        bufs.push(await audioCtx.decodeAudioData(ab));
+      } catch (e) {}
+    }
+    if (bufs.length) SFX_BUFS[name] = bufs;
+  }));
+}
+function sfx2(name, volMul = 1) {
+  const arr = SFX_BUFS[name];
+  if (!arr || !arr.length || !audioCtx) return false;
+  try {
+    const src = audioCtx.createBufferSource();
+    src.buffer = arr[Math.floor(Math.random() * arr.length)];
+    src.playbackRate.value = 0.94 + Math.random() * 0.12;
+    const g = audioCtx.createGain();
+    g.gain.value = (SFX_VOL[name] || 0.5) * volMul;
+    src.connect(g).connect(audioCtx.destination);
+    src.start();
+    return true;
+  } catch (e) { return false; }
+}
+
+const MELODY = [
+  [523, 2], [587, 2], [659, 2], [784, 3], [659, 1], [587, 2], [523, 4],
+  [440, 2], [523, 2], [587, 3], [523, 1], [440, 2], [392, 4],
+  [523, 2], [659, 2], [784, 2], [880, 3], [784, 1], [659, 2], [587, 4],
+  [523, 2], [587, 2], [659, 2], [523, 3], [440, 1], [523, 4], [392, 6]
+];
+let musicTimer = null, musicGain = null, birdT = 3;
+function startMusic() {
+  if (!audioCtx || musicTimer) return;
+  try {
+    musicGain = audioCtx.createGain();
+    musicGain.gain.value = 0.055;
+    musicGain.connect(audioCtx.destination);
+  } catch (e) { return; }
+  let note = 0, nextT = audioCtx.currentTime + 0.3;
+  const beat = 0.3;
+  musicTimer = setInterval(() => {
+    if (!audioCtx || audioCtx.state === 'closed') return;
+    while (nextT < audioCtx.currentTime + 0.8) {
+      const [f, steps] = MELODY[note % MELODY.length];
+      const dur = steps * beat;
+      try {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, nextT);
+        g.gain.exponentialRampToValueAtTime(1, nextT + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, nextT + dur * 0.95);
+        o.connect(g).connect(musicGain);
+        o.start(nextT); o.stop(nextT + dur);
+        const o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+        o2.type = 'sine'; o2.frequency.value = f / 2;
+        g2.gain.setValueAtTime(0.0001, nextT);
+        g2.gain.exponentialRampToValueAtTime(0.6, nextT + 0.05);
+        g2.gain.exponentialRampToValueAtTime(0.001, nextT + dur * 0.95);
+        o2.connect(g2).connect(musicGain);
+        o2.start(nextT); o2.stop(nextT + dur);
+      } catch (e) {}
+      nextT += dur;
+      note++;
+    }
+  }, 250);
+}
+
+/* ---------------- HUD & niveaux ---------------- */
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  const box = document.getElementById('toasts');
+  box.appendChild(t);
+  setTimeout(() => t.remove(), 2800);
+  while (box.children.length > 3) box.firstChild.remove();
+}
+function updateHUD() {
+  document.querySelector('#hpBar > div').style.width = Math.max(0, state.hp / state.maxHp * 100) + '%';
+  document.querySelector('#stBar > div').style.width = Math.max(0, state.stamina) + '%';
+  document.getElementById('hpNum').textContent = Math.max(0, Math.ceil(state.hp)) + '/' + state.maxHp;
+  document.getElementById('stNum').textContent = Math.round(state.stamina);
+  document.getElementById('coins').textContent = state.coins;
+  for (let i = 0; i < 3; i++) document.getElementById('kp' + i).className = 'kpip' + (i < state.keysFound ? ' on' : '');
+  document.getElementById('kills').textContent = state.kills;
+  const lvl = LEVELS[state.level];
+  document.getElementById('levelName').textContent = lvl.name;
+  document.getElementById('objective').textContent = state.won ? '👑 Couronne récupérée !' : lvl.obj;
+}
+function showLevelBanner(title, sub) {
+  const b = document.getElementById('levelBanner');
+  b.innerHTML = title + '<small>' + sub + '</small>';
+  b.style.opacity = '1';
+  setTimeout(() => b.style.opacity = '0', 2600);
+  if (!sfx2('level')) {
+    sfx(392, 0.12, 'triangle', 0.09, 0);
+    setTimeout(() => sfx(523, 0.12, 'triangle', 0.09, 0), 130);
+    setTimeout(() => sfx(659, 0.2, 'triangle', 0.1, 0), 260);
+  }
+}
+function applyLevelAmbiance() {
+  const lvl = LEVELS[state.level];
+  scene.background = new THREE.Color(lvl.sky);
+  scene.fog.color = new THREE.Color(lvl.sky);
+  scene.fog.far = lvl.fogFar;
+  sunLight.intensity = lvl.sun;
+  hemiLight.intensity = lvl.hemi;
+}
+function gainKill() {
+  state.kills++;
+  if (!sfx2('kill')) sfx(880, 0.09, 'sine', 0.05, 220);
+  updateHUD();
+}
+function flashVignette() {
+  const v = document.getElementById('vignette');
+  v.style.opacity = '1';
+  setTimeout(() => v.style.opacity = '0', 220);
+}
+
+/* ---------------- Controles ---------------- */
+const input = { fwd: 0, strafe: 0, mag: 0, joyId: null, camId: null, lastPX: 0, lastPY: 0, mouseDown: false,
+  wantAtk: false, wantUse: false, wantJump: false, wantDodge: false };
+const keys = {};
+
+function setupInput() {
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'KeyJ') input.wantAtk = true;
+    if (e.code === 'KeyE') input.wantUse = true;
+    if (e.code === 'KeyB') { if (world.shopOpen) closeShop(); else if (nearestShopNear()) openShop(); }
+    if (e.code === 'Space') { input.wantJump = true; e.preventDefault(); }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.wantDodge = true;
+  });
+  window.addEventListener('keyup', e => keys[e.code] = false);
+
+  const canvas = renderer.domElement;
+  canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' && e.clientX < window.innerWidth * 0.52) return;
+    if (input.camId === null) { input.camId = e.pointerId; input.lastPX = e.clientX; input.lastPY = e.clientY; }
+    if (e.pointerType !== 'touch' && e.button === 0) input.mouseDown = true;
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (e.pointerId !== input.camId) return;
+    const sens = e.pointerType === 'touch' ? 0.0042 : 0.005;
+    state.yaw -= (e.clientX - input.lastPX) * sens;
+    state.pitch = Math.min(1.2, Math.max(-0.2, state.pitch + (e.clientY - input.lastPY) * sens * 0.8));
+    input.lastPX = e.clientX; input.lastPY = e.clientY;
+  });
+  const up = e => {
+    if (input.camId === e.pointerId) {
+      if (input.mouseDown) input.wantAtk = true;
+      input.camId = null; input.mouseDown = false;
+    }
+  };
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  window.addEventListener('wheel', e => {
+    state.camDist = Math.min(11, Math.max(3.5, state.camDist + e.deltaY * 0.005));
+  });
+
+  if (('ontouchstart' in window) || navigator.maxTouchPoints > 0) document.body.classList.add('touch');
+
+  const zone = document.getElementById('joyZone');
+  const base = document.getElementById('joyBase');
+  const stick = document.getElementById('joyStick');
+  const JOY_MAX = 56, JOY_DEAD = 0.16;
+  let joyCX = 0, joyCY = 0;
+  zone.addEventListener('pointerdown', e => {
+    if (input.joyId !== null) return;
+    e.preventDefault();
+    input.joyId = e.pointerId;
+    joyCX = e.clientX; joyCY = e.clientY;
+    base.classList.add('active');
+    base.style.left = (joyCX - 66) + 'px'; base.style.top = (joyCY - 66) + 'px';
+    stick.style.left = '36px'; stick.style.top = '36px';
+    try { zone.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  zone.addEventListener('pointermove', e => {
+    if (e.pointerId !== input.joyId) return;
+    e.preventDefault();
+    let dx = e.clientX - joyCX, dy = e.clientY - joyCY;
+    const d = Math.hypot(dx, dy);
+    if (d > JOY_MAX) { dx = dx / d * JOY_MAX; dy = dy / d * JOY_MAX; }
+    stick.style.left = (36 + dx) + 'px'; stick.style.top = (36 + dy) + 'px';
+    const nx = dx / JOY_MAX, ny = dy / JOY_MAX;
+    const m = Math.hypot(nx, ny);
+    if (m < JOY_DEAD) { input.fwd = 0; input.strafe = 0; input.mag = 0; return; }
+    const t = Math.min(1, (m - JOY_DEAD) / (1 - JOY_DEAD));
+    const eased = t * t * (3 - 2 * t);
+    const k = eased / m;
+    input.strafe = nx * k; input.fwd = -ny * k; input.mag = Math.min(1, eased * 1.25);
+  });
+  const joyEnd = e => {
+    if (e.pointerId !== input.joyId) return;
+    input.joyId = null; input.fwd = 0; input.strafe = 0; input.mag = 0;
+    base.classList.remove('active');
+    base.style.left = ''; base.style.top = '';
+    stick.style.left = '36px'; stick.style.top = '36px';
+  };
+  zone.addEventListener('pointerup', joyEnd);
+  zone.addEventListener('pointercancel', joyEnd);
+
+  const bindBtn = (id, fn) => {
+    const el = document.getElementById(id);
+    el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
+    el.addEventListener('contextmenu', e => e.preventDefault());
+  };
+  bindBtn('btnAtk', () => input.wantAtk = true);
+  bindBtn('btnJump', () => input.wantJump = true);
+  bindBtn('btnDodge', () => input.wantDodge = true);
+  bindBtn('btnUse', () => input.wantUse = true);
+}
+
+function keyboardMove() {
+  let f = 0, s = 0;
+  if (keys['KeyW'] || keys['KeyZ'] || keys['ArrowUp']) f += 1;
+  if (keys['KeyS'] || keys['ArrowDown']) f -= 1;
+  if (keys['KeyA'] || keys['KeyQ'] || keys['ArrowLeft']) s -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) s += 1;
+  const l = Math.hypot(f, s);
+  if (l > 1) { f /= l; s /= l; }
+  if (l > 0) { input.fwd = f; input.strafe = s; input.mag = 1; }
+  else if (input.joyId === null) { input.fwd = 0; input.strafe = 0; input.mag = 0; }
+}
+
+/* ---------------- Collisions ---------------- */
+function resolveCollisions(px, pz, r) {
+  let nx = px, nz = pz;
+  for (const c of world.colliders) {
+    const cx = Math.max(c.x0, Math.min(nx, c.x1));
+    const cz = Math.max(c.z0, Math.min(nz, c.z1));
+    const dx = nx - cx, dz = nz - cz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < r * r) {
+      if (d2 < 0.0001) {
+        const lx = Math.min(nx - c.x0, c.x1 - nx);
+        const lz = Math.min(nz - c.z0, c.z1 - nz);
+        if (lx < lz) nx = (nx - c.x0 < c.x1 - nx) ? c.x0 - r : c.x1 + r;
+        else nz = (nz - c.z0 < c.z1 - nz) ? c.z0 - r : c.z1 + r;
+      } else {
+        const d = Math.sqrt(d2);
+        nx = cx + dx / d * r; nz = cz + dz / d * r;
+      }
+    }
+  }
+  return [nx, nz];
+}
+
+/* ---------------- Combat ---------------- */
+function playerAttack() {
+  if (state.attacking || state.dead) return;
+  if (state.stamina < 12) { sfx(120, 0.1, 'sawtooth', 0.05); return; }
+  state.stamina -= 12;
+  state.attacking = true; state.attackT = 0; state.hitSet = new Set();
+  if (player.acts.attack) setPlayerAction('attack');
+  if (!sfx2('attack')) { sfx(280, 0.08, 'triangle', 0.08, 140); sfx(600, 0.1, 'sine', 0.05, -420); }
+  const w = WEAPONS[state.weapon];
+  const rr = Math.max(1.6, w.range * 0.72);
+  const slash = new THREE.Mesh(
+    new THREE.TorusGeometry(rr, 0.1, 6, 24, Math.PI * 1.15),
+    new THREE.MeshBasicMaterial({ color: w.color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const slash2 = new THREE.Mesh(
+    new THREE.TorusGeometry(rr * 0.8, 0.06, 6, 24, Math.PI * 0.85),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  slash2.position.z = 0.02;
+  slash.add(slash2);
+  slash.position.set(player.x, 1.25 + (player.group.position.y || 0), player.z);
+  slash.rotation.x = Math.PI / 2.15;
+  slash.rotation.z = -state.yaw + Math.PI / 2 - 0.6;
+  slash.scale.setScalar(0.7);
+  scene.add(slash);
+  slash.userData = { life: 0.24, max: 0.24, s2: slash2 };
+  world.slashes = world.slashes || [];
+  world.slashes.push(slash);
+}
+
+function updateSlashes(dt) {
+  if (!world.slashes) return;
+  for (let i = world.slashes.length - 1; i >= 0; i--) {
+    const s = world.slashes[i];
+    s.userData.life -= dt;
+    const k = 1 - Math.max(0, s.userData.life / s.userData.max);
+    s.material.opacity = Math.max(0, s.userData.life / s.userData.max) * 0.95;
+    if (s.userData.s2) s.userData.s2.material.opacity = Math.max(0, s.userData.life / s.userData.max) * 0.8;
+    s.rotation.z += dt * 9;
+    s.scale.setScalar(0.7 + k * 0.45);
+    s.position.set(player.x, 1.25 + (player.group.position.y || 0), player.z);
+    if (s.userData.life <= 0) { scene.remove(s); world.slashes.splice(i, 1); }
+  }
+}
+
+function applyHitToMob(mob, dmg) {
+  mob.hp -= dmg;
+  if (mob.hpBar) {
+    const ratio = Math.max(0, mob.hp / mob.maxHp);
+    mob.hpBar.fg.scale.x = Math.max(0.001, ratio);
+    mob.hpBar.fg.position.x = -(1 - ratio) * mob.hpBar.w / 2;
+  }
+  dmgNum(mob.x, (mob.def.height || 1.5) + 1, mob.z, '-' + Math.round(dmg));
+  mob.flash = 0.18;
+  if (!sfx2('hit')) sfx(160, 0.1, 'square', 0.12, -60);
+  const dx = mob.x - player.x, dz = mob.z - player.z;
+  const d = Math.hypot(dx, dz) || 1;
+  mob.vx += dx / d * 7; mob.vz += dz / d * 7;
+  burst(mob.x, 1.15, mob.z, 0xffc866, 13, { speed: 4.5, up: 3.5 });
+  burst(mob.x, 1.0, mob.z, 0xffffff, 5, { speed: 3, up: 2.5, scale: 0.6 });
+  ring(mob.x, 0.9, mob.z);
+  if (mob.hp <= 0 && !mob.dead) {
+    mob.dead = true; mob.deadT = 0;
+    if (mob.hpBar) mob.hpBar.fg.parent.visible = false;
+    state.coins += mob.def.coins;
+    toast('+' + mob.def.coins + ' or — ' + mob.def.name + ' vaincu !');
+    if (Math.random() < 0.3) makePickup('heart', mob.x, mob.z);
+    else if (Math.random() < 0.5) makePickup('coins', mob.x, mob.z, Math.floor(mob.def.coins / 2));
+    if (mob.def.boss) {
+      sfx2('boss');
+      sfx(523, 0.5, 'triangle', 0.15, 260);
+      toast('👑 Le Gardien est vaincu !');
+      makePickup('crown', mob.x + 1, mob.z);
+      state.level = 2;
+      applyLevelAmbiance();
+      showLevelBanner('👑 La Salle du Trône', 'Récupère la Couronne d\'Eldoria !');
+      spawnWave(2);
+    }
+    gainKill();
+    sfx(90, 0.4, 'sawtooth', 0.14, -50);
+  }
+}
+
+function updatePlayerAttack(dt) {
+  if (!state.attacking) return;
+  state.attackT += dt;
+  const w = WEAPONS[state.weapon];
+  const p = state.attackT / w.dur;
+  if (p >= 1) { state.attacking = false; return; }
+  if (p > 0.15 && p < 0.8) {
+    for (const mob of world.monsters) {
+      if (mob.dead || state.hitSet.has(mob)) continue;
+      const dx = mob.x - player.x, dz = mob.z - player.z;
+      const d = Math.hypot(dx, dz);
+      if (d > w.range + mob.r) continue;
+      const ang = Math.atan2(dx, dz);
+      const diff = Math.abs(((ang - state.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      if (diff > 1.3) continue;
+      state.hitSet.add(mob);
+      applyHitToMob(mob, Math.round((w.dmg + state.bonusDmg) * (1 + 0.35 * state.level)));
+    }
+  }
+}
+
+function damagePlayer(dmg, fromX, fromZ) {
+  if (state.invuln > 0 || state.dead || state.cine) return;
+  state.hp -= dmg;
+  state.invuln = 0.7;
+  flashVignette();
+  if (!sfx2('hurt')) sfx(140, 0.2, 'sawtooth', 0.15, -70);
+  const dx = player.x - fromX, dz = player.z - fromZ;
+  const d = Math.hypot(dx, dz) || 1;
+  player.x += dx / d * 0.8; player.z += dz / d * 0.8;
+  burst(player.x, 1.2, player.z, 0xff2222, 6);
+  updateHUD();
+  if (state.hp <= 0) {
+    state.hp = 0; state.dead = true;
+    if (player.acts.death) setPlayerAction('death');
+    setTimeout(() => document.getElementById('gameover').style.display = 'flex', 1100);
+  }
+}
+
+/* ---------------- IA des monstres ---------------- */
+function updateMonsters(dt) {
+  for (let i = world.monsters.length - 1; i >= 0; i--) {
+    const mob = world.monsters[i];
+    const g = mob.group;
+
+    if (mob.mixer) mob.mixer.update(dt);
+
+    if (mob.dead) {
+      mob.deadT += dt;
+      if (mob.acts.death) {
+        setAction(mob, 'death');
+      } else {
+        g.rotation.z = Math.min(Math.PI / 2, mob.deadT * 3);
+        if (mob.deadT > 0.6) g.position.y -= dt * 1.2;
+      }
+      if (mob.deadT > 2.4) { scene.remove(g); world.monsters.splice(i, 1); }
+      continue;
+    }
+
+    if (mob.flash > 0) {
+      mob.flash -= dt;
+      const on = mob.flash > 0;
+      for (const m of mob.mats) { m.emissive.setHex(on ? 0x881111 : 0x000000); }
+    }
+
+    const dx = player.x - mob.x, dz = player.z - mob.z;
+    const dist = Math.hypot(dx, dz) || 0.001;
+    const def = mob.def;
+    mob.stateT -= dt; mob.atkCd -= dt;
+    mob.animT += dt;
+
+    let mvx = 0, mvz = 0;
+
+    if (dist < def.aggro && !state.dead) {
+      if (dist > def.atkRange) {
+        mvx = dx / dist * mob.speed; mvz = dz / dist * mob.speed;
+        mob.state = 'chase';
+      } else {
+        mob.state = 'attack';
+        if (mob.atkCd <= 0 && mob.windup <= 0) { mob.windup = 0.5; if (!sfx2('windup')) sfx(210, 0.14, 'square', 0.05, -90); }
+      }
+    } else {
+      mob.state = 'idle';
+      if (mob.stateT <= 0) {
+        mob.stateT = 2 + Math.random() * 3;
+        const a = Math.random() * Math.PI * 2;
+        mob.wander = (Math.random() < 0.6) ? { x: Math.cos(a), z: Math.sin(a) } : null;
+      }
+      if (mob.wander) {
+        const hd = Math.hypot(mob.x - mob.homeX, mob.z - mob.homeZ);
+        if (hd > 12) { mob.wander.x = (mob.homeX - mob.x) / hd; mob.wander.z = (mob.homeZ - mob.z) / hd; }
+        mvx = mob.wander.x * mob.speed * 0.35; mvz = mob.wander.z * mob.speed * 0.35;
+      }
+    }
+
+    if (mob.windup > 0) {
+      mob.windup -= dt;
+      mvx = 0; mvz = 0;
+      if (mob.windup <= 0) {
+        if (dist < def.atkRange + 0.6 && !state.dead) damagePlayer(mob.dmg, mob.x, mob.z);
+        burst(mob.x, 1.2, mob.z, 0xffaa33, 5);
+        mob.atkCd = 1.4;
+      }
+    }
+
+    mob.vx *= (1 - Math.min(1, dt * 6));
+    mob.vz *= (1 - Math.min(1, dt * 6));
+    let nx = mob.x + (mvx + mob.vx) * dt;
+    let nz = mob.z + (mvz + mob.vz) * dt;
+    if (mvx || mvz) {
+      const res = resolveCollisions(nx, nz, mob.r);
+      if (Math.abs(res[0] - nx) > 0.01) mvx = -mvx * 0.3;
+      if (Math.abs(res[1] - nz) > 0.01) mvz = -mvz * 0.3;
+      nx = res[0]; nz = res[1];
+    }
+    mob.x = nx; mob.z = nz;
+
+    const moving = Math.hypot(mvx, mvz) > 0.2;
+    if (moving || mob.state === 'chase') g.rotation.y = Math.atan2(dx, dz);
+
+    if (mob.gltf) {
+      if (mob.windup > 0 && mob.acts.attack) setAction(mob, 'attack');
+      else if (moving && mob.acts.run) setAction(mob, 'run');
+      else if (moving && mob.acts.walk) setAction(mob, 'walk');
+      else setAction(mob, 'idle');
+      if (mob.windup <= 0 && mob.currentAct && (mob.currentAct === mob.acts.attack) && mob.acts.idle) {
+        setAction(mob, 'idle');
+      }
+    } else if (mob.parts) {
+      const sw = Math.sin(mob.animT * 8);
+      const amp = moving ? 0.7 : 0.12;
+      if (mob.parts.lLeg && mob.parts.rLeg && mob.parts.lLeg !== mob.parts.rLeg) {
+        mob.parts.lLeg.rotation.x = sw * amp;
+        mob.parts.rLeg.rotation.x = -sw * amp;
+      }
+      if (mob.parts.lArm && mob.parts.rArm) {
+        mob.parts.lArm.rotation.x = -sw * amp * 0.8;
+        mob.parts.rArm.rotation.x = mob.windup > 0 ? -2.2 + (0.5 - mob.windup) * 2 : sw * amp * 0.8;
+      }
+    }
+    g.position.x = mob.x;
+    g.position.z = mob.z;
+  }
+}
+
+/* ---------------- PNJ et dialogues ---------------- */
+const NPC_DEFS = [
+  { key: 'npcMage', name: 'Eldwin l\'Archimage', x: -21, z: 6, face: 2.4,
+    lines: [
+      'Bienvenue au château d\'Eldoria, voyageur. La forteresse est tombée aux mains des créatures…',
+      'Trois épreuves t\'attendent : la Basse-Cour, le Grand Hall, puis la Salle du Trône dans la nuit.',
+      'Trouve les 3 clés dorées, ouvre la grande porte du château et entre dans la cour !'
+    ] },
+  { key: 'npcBarb', name: 'Bruno le Garde', x: 0, z: 33, face: Math.PI,
+    lines: [
+      'Tiens-toi prêt, soldat ! Les squelettes et les golems de fer rôdent déjà dans la basse-cour.',
+      'Frappe avec le clic ou la touche J. Esquive avec Maj et surveille ta barre d\'endurance !',
+      'Ouvre les coffres : la hache, la lance et le marteau frappent bien plus fort que l\'épée.'
+    ] },
+  { key: 'bandit', name: 'Sylas le Rôdeur', x: -18, z: 22, face: 2.4,
+    lines: [
+      'Chut… Je me cache des golems. Ils sont lents mais ils tapent très fort.',
+      'Les torches t\'indiquent le chemin la nuit. Méfie-toi du Gardien dans la cour du château.',
+      'La couronne d\'Eldoria vaut une fortune. Ramasse toutes les pièces sur ton chemin !'
+    ] },
+  { key: 'npcBarb', name: 'Orim le Forgeron', x: 10.5, z: 21, face: 2.2, tint: 0x6b4423,
+    lines: [
+      'Bienvenue à la forge d\'Eldoria ! Mes meilleures armes dorment dans les coffres de la basse-cour.',
+      'Hache, lance, marteau… ouvre-les tous, l\'épée de fer fait pâle figure à côté !',
+      'Un conseil de forgeron : l\'esquive sauve plus de vies qu\'une armure. Roule entre deux coups !'
+    ] },
+  { key: 'knight', name: 'Capitaine Aldric', x: -3.5, z: 17, face: 0.9, tint: 0x9fb4d8,
+    lines: [
+      'Halte, voyageur ! La grande porte du château est scellée par un sortilège.',
+      'Il faut réunir les 3 clés dorées : chaque coin de la cour abrite un camp gardé par des monstres. Suis les colonnes de lumière !',
+      'Une fois la porte ouverte, le Gardien de Golem t\'attendra à l\'intérieur. Sois prêt !'
+    ] },
+  { key: 'npcRogue', name: 'Maera la Marchande', x: -11, z: 24, face: 0.84, shop: true,
+    lines: [
+      'Approche, ami ! Maera la Marchande, la mieux achalandée de tout Eldoria !',
+      'Mes potions, enchantements et bottes ont un prix… mais l\'or que tu ramasses sur les monstres fera l\'affaire.',
+      'Marche jusqu\'à mon étal et appuie sur B — ou touche-le — pour ouvrir ma boutique !'
+    ] },
+  { key: 'npcBarb', name: 'Perrin le Paysan', x: 16, z: 36, face: -2.2, tint: 0x8a6d3b,
+    lines: [
+      'Brrr… Ces champs de blé nourrissaient le château, avant que ces satanées créatures s\'y installent.',
+      'Va donc saluer Orim à la forge : ses armes trempées valent de l\'or, crois-en ma longue barbe !',
+      'Et si tu croises Maera, sa boutique est ouverte même la nuit. Avec assez de pièces d\'or, elle soigne, affine et chausse les braves.'
+    ] }
+];
+
+function makeLabel(text) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(10,12,28,0.8)';
+  ctx.fillRect(96, 24, 320, 80);
+  ctx.strokeStyle = '#c9a24b'; ctx.lineWidth = 6;
+  ctx.strokeRect(96, 24, 320, 80);
+  ctx.fillStyle = '#ffd76e';
+  ctx.font = 'bold 38px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 66);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  sp.scale.set(2.4, 0.6, 1);
+  return sp;
+}
+
+function spawnNPCs() {
+  for (const d of NPC_DEFS) {
+    const built = makeGLBCharacter(d.key, 1.5, d.face, d.tint);
+    if (!built) continue;
+    built.group.position.set(d.x, 0, d.z);
+    scene.add(regGLB(built.group));
+    const npc = { name: d.name, lines: d.lines, group: built.group, mixer: built.mixer, acts: built.acts, x: d.x, z: d.z };
+    world.npcs.push(npc);
+    world.interactives.push({ type: 'npc', npc, x: d.x, z: d.z, label: 'Parler à ' + d.name });
+    if (d.shop) world.interactives.push({ type: 'shop', x: d.x + 1.4, z: d.z + 0.6, label: '🛒 Boutique de Maera (B)' });
+    const label = makeLabel(d.name);
+    label.position.set(d.x, 2.15, d.z);
+    scene.add(reg(label));
+    if (built.acts.idle) setAction(npc, 'idle');
+  }
+}
+
+function openDialogue(npc) {
+  world.dialogue = { npc, idx: 0 };
+  document.getElementById('dialogue').style.display = 'block';
+  showLine();
+  if (!sfx2('book')) sfx(520, 0.08, 'sine', 0.06);
+}
+
+function showLine() {
+  const d = world.dialogue;
+  if (!d) return;
+  document.getElementById('dlgName').textContent = d.npc.name;
+  document.getElementById('dlgText').textContent = d.npc.lines[d.idx];
+  document.getElementById('dlgNext').textContent = d.idx >= d.npc.lines.length - 1
+    ? 'E / UTILISER pour fermer ✕' : 'E / UTILISER pour continuer ▼';
+}
+
+function openShop() {
+  world.shopOpen = true;
+  const box = document.getElementById('shopItems');
+  box.innerHTML = '';
+  for (const it of SHOP_ITEMS) {
+    const row = document.createElement('div');
+    row.className = 'shopRow';
+    const can = state.coins >= it.price;
+    row.innerHTML = '<div class="ic">' + it.icon + '</div><div class="grow"><div class="nm">' + it.name
+      + '</div><div class="ds">' + it.desc + '</div></div>';
+    const btn = document.createElement('button');
+    btn.className = 'shopBuy';
+    btn.textContent = it.price + ' 🪙';
+    btn.disabled = !can;
+    btn.onclick = () => buyItem(it);
+    row.appendChild(btn);
+    box.appendChild(row);
+  }
+  document.getElementById('shopGold').textContent = 'Votre or : ' + state.coins + ' 🪙';
+  document.getElementById('shop').style.display = 'block';
+  if (!sfx2('book')) sfx(520, 0.08, 'sine', 0.06);
+}
+function closeShop() {
+  if (!world.shopOpen) return;
+  world.shopOpen = false;
+  document.getElementById('shop').style.display = 'none';
+  if (!sfx2('bookClose')) sfx(330, 0.09, 'sine', 0.05, -90);
+}
+function buyItem(it) {
+  if (state.coins < it.price) { sfx(160, 0.12, 'square', 0.05); return; }
+  state.coins -= it.price;
+  if (it.id === 'potion') { state.hp = state.maxHp; toast('🧪 Vie restaurée !'); }
+  else if (it.id === 'steel') { state.bonusDmg += 6; toast('⚔️ Dégâts +6 !'); }
+  else if (it.id === 'heart') { state.maxHp += 25; state.hp = state.maxHp; toast('🪨 PV max +25 !'); }
+  else if (it.id === 'boots') { state.bonusSpeed += 0.6; toast('🥾 Vitesse +0.6 !'); }
+  if (!sfx2('coins')) sfx(760, 0.1, 'triangle', 0.08, 200);
+  burst(player.x, 1.2, player.z, 0xffd873, 8, { speed: 2, up: 2.5 });
+  updateHUD();
+  openShop();
+}
+function advanceDialogue() {
+  const d = world.dialogue;
+  if (!d) return;
+  d.idx++;
+  if (d.idx >= d.npc.lines.length) {
+    world.dialogue = null;
+    document.getElementById('dialogue').style.display = 'none';
+    if (!sfx2('bookClose')) sfx(330, 0.09, 'sine', 0.05, -90);
+  } else { showLine(); if (!sfx2('flip')) sfx(500, 0.04, 'sine', 0.04, 60); }
+}
+
+function updateNPCs(dt) {
+  for (const npc of world.npcs) {
+    if (npc.mixer) npc.mixer.update(dt);
+    if (world.dialogue && world.dialogue.npc === npc) {
+      npc.group.rotation.y = Math.atan2(player.x - npc.x, player.z - npc.z);
+    }
+  }
+}
+
+/* ---------------- Interactions ---------------- */
+function nearestShopNear() {
+  for (const it of world.interactives) if (it.type === 'shop' && Math.hypot(player.x - it.x, player.z - it.z) < 3) return it;
+  return null;
+}
+function nearestInteractive() {
+  let best = null, bd = 2.4;
+  for (const it of world.interactives) {
+    if (it.opened) continue;
+    const d = Math.hypot(player.x - it.x, player.z - it.z);
+    if (d < bd) { bd = d; best = it; }
+  }
+  return best;
+}
+
+function doInteract() {
+  if (world.shopOpen) { closeShop(); return; }
+  if (world.dialogue) { advanceDialogue(); return; }
+  const it = nearestInteractive();
+  if (!it) return;
+  if (it.type === 'npc') { openDialogue(it.npc); return; }
+  if (it.type === 'shop') { openShop(); return; }
+  if (it.type === 'treasureDoor') { openTreasureDoor(); return; }
+  it.opened = true;
+  if (it.openG) {
+    while (it.group.children.length) it.group.remove(it.group.children[0]);
+    it.group.add(it.openG);
+  }
+  burst(it.x, 0.9, it.z, 0xffd873, 10, { speed: 2.5, up: 3.5 });
+  if (!sfx2('chest')) sfx(220, 0.25, 'triangle', 0.1, 80);
+  if (it.loot === 'key') makePickup('key', it.x, it.z + 0.5);
+  else if (it.loot === 'heart') makePickup('heart', it.x, it.z + 0.5);
+  else if (it.loot === 'coins') makePickup('coins', it.x, it.z + 0.5, 40);
+  else if (it.loot.indexOf('weapon_') === 0) makePickup('weapon', it.x, it.z + 0.5, it.loot.slice(7));
+}
+
+function startCinematic() {
+  if (state.doorOpened || state.cine) return;
+  state.doorOpened = true;
+  state.cine = { t: 0, dur: 7 };
+  state.level = 1;
+  world.treasureDoorIt.opened = true;
+  world.treasureDoor.userData.opening = true;
+  const ci = world.colliders.indexOf(world.treasureDoorCol);
+  if (ci >= 0) world.colliders.splice(ci, 1);
+  sfx2('door'); sfx2('latch');
+  sfx(46, 2.6, 'sawtooth', 0.18, 26);
+  sfx(34, 3.2, 'sine', 0.22, 12);
+  document.body.classList.add('cine');
+  document.getElementById('cineTitle').textContent = '🗝️ Les 3 clés résonnent… LE CHÂTEAU S\'OUVRE !';
+  applyLevelAmbiance();
+  updateHUD();
+  showLevelBanner('🏰 Le Grand Hall', 'La porte s\'ouvre… Le Gardien s\'éveille !');
+  sfx(262, 0.6, 'triangle', 0.13, 80);
+  setTimeout(() => sfx(330, 0.6, 'triangle', 0.13, 80), 500);
+  setTimeout(() => sfx(392, 0.6, 'triangle', 0.13, 80), 1000);
+  setTimeout(() => sfx(523, 1.0, 'triangle', 0.15, 120), 1500);
+  if (!state.bossSpawned) {
+    state.bossSpawned = true;
+    setTimeout(() => {
+      spawnMonster('boss', 0, -4);
+      spawnWave(1);
+      toast('⚠️ Le GARDIEN DE GOLEM s\'éveille dans le château !');
+      sfx(60, 0.8, 'sawtooth', 0.2, 30);
+    }, 3800);
+  }
+}
+function updateCinematic(dt) {
+  const c = state.cine;
+  c.t += dt;
+  const T = Math.min(1, c.t / c.dur);
+  const ang = 1.25 - T * 1.15, r = 30 - T * 19;
+  camera.position.lerp(new THREE.Vector3(Math.sin(ang) * r, 2.5 + Math.sin(T * Math.PI) * 10.5, 9.3 + Math.cos(ang) * r), Math.min(1, dt * 4.5));
+  camera.lookAt(0, 3 + Math.sin(T * Math.PI) * 4, 9.3);
+  burst((Math.random() - 0.5) * 7, 0.4 + Math.random() * 4.5, 9.3 + (Math.random() - 0.5) * 2, 0xffd873, 1, { speed: 1.6, up: 4.5, g: -1.4, life: 1.1, scale: 0.85, spread: 0.2 });
+  if (c.t > 0.8 && Math.random() < dt * 1.6) ring((Math.random() - 0.5) * 4, 0.35, 9.3 + (Math.random() - 0.5) * 2, 0xffd873);
+  if (c.t >= c.dur) {
+    state.cine = null;
+    document.body.classList.remove('cine');
+  }
+}
+
+function openTreasureDoor() {
+  if (state.keysFound < 3) {
+    toast('Il te faut les 3 clés dorées ! (' + state.keysFound + '/3)');
+    sfx(110, 0.2, 'square', 0.1);
+    setTimeout(() => sfx(95, 0.22, 'square', 0.09, -20), 170);
+    return;
+  }
+  startCinematic();
+}
+
+function updatePickups(dt) {
+  for (let i = world.pickups.length - 1; i >= 0; i--) {
+    const p = world.pickups[i];
+    if (p.taken) continue;
+    p.t += dt;
+    p.group.rotation.y += dt * 2;
+    p.group.position.y = 0.5 + Math.sin(p.t * 3) * 0.12;
+    if (Math.hypot(player.x - p.x, player.z - p.z) < 1.3) {
+      p.taken = true;
+      scene.remove(p.group);
+      world.pickups.splice(i, 1);
+      toast(PICKUP_LABELS[p.kind] + (p.kind === 'coins' ? ' (+' + (p.extra || 25) + ' or)' : '')
+        + (p.kind === 'weapon' ? WEAPONS[p.extra].name : ''));
+      if (p.kind === 'key') {
+        state.keysFound++;
+        if (state.keysFound === 3 && !state.doorOpened) startCinematic();
+      }
+      else if (p.kind === 'heart') state.hp = Math.min(state.maxHp, state.hp + 35);
+      else if (p.kind === 'coins') state.coins += (p.extra || 25);
+      else if (p.kind === 'weapon') setPlayerWeapon(p.extra);
+      else if (p.kind === 'crown') {
+        state.won = true;
+        document.getElementById('victory').style.display = 'flex';
+        sfx2('victory');
+        sfx(523, 0.15, 'triangle', 0.15, 200);
+      }
+      if (p.kind === 'coins') { if (!sfx2('coins')) sfx(600, 0.12, 'triangle', 0.1, 300); }
+      else if (!sfx2('pickup')) sfx(600, 0.12, 'triangle', 0.1, 300);
+      updateHUD();
+    }
+  }
+}
+
+/* ---------------- Boucle principale ---------------- */
+function updatePlayer(dt) {
+  if (state.dead) return;
+  keyboardMove();
+
+  const speed = state.dodging > 0 ? 11.5 : 7.0 + state.bonusSpeed;
+  const analog = input.joyId !== null ? Math.max(0.22, Math.min(1, input.mag)) : 1;
+  const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
+  let vx = (input.fwd * sin - input.strafe * cos) * speed * analog;
+  let vz = (input.fwd * cos + input.strafe * sin) * speed * analog;
+  if (state.attacking) { vx *= 0.35; vz *= 0.35; }
+
+  if (state.dodging > 0) {
+    state.dodging -= dt; state.invuln = Math.max(state.invuln, 0.1);
+    if (player.rollPivot) player.rollPivot.rotation.x = (1 - state.dodging / 0.4) * Math.PI * 2;
+  } else if (player.rollPivot && player.rollPivot.rotation.x !== 0) player.rollPivot.rotation.x = 0;
+
+  const wasGround = state.onGround;
+  if (input.wantJump && state.onGround) { state.vy = 7.5; state.onGround = false; sfx(300, 0.12, 'sine', 0.08, 200); }
+  input.wantJump = false;
+  state.vy -= 20 * dt;
+  let py = player.group.position.y + state.vy * dt;
+  if (py <= 0) { py = 0; state.vy = 0; state.onGround = true; }
+  if (!wasGround && state.onGround) { state.landT = 0.45; sfx(170, 0.09, 'sine', 0.06, 110); burst(player.x, 0.15, player.z, 0xccbbaa, 9, { speed: 2.6, up: 1.4, g: 7, life: 0.45 }); ring(player.x, 0.12, player.z, 0xd8cfc0); }
+  state.landT = Math.max(0, state.landT - dt);
+
+  const res = resolveCollisions(player.x + vx * dt, player.z + vz * dt, player.r);
+  player.x = Math.max(-CASTLE.half - 14, Math.min(CASTLE.half + 14, res[0]));
+  player.z = Math.max(-CASTLE.half - 14, Math.min(CASTLE.half + 14, res[1]));
+  player.group.position.set(player.x, py, player.z);
+
+  const moving = Math.hypot(vx, vz) > 0.5;
+  if (moving) { player.group.rotation.y = state.yaw; state.walkT += dt * (state.dodging > 0 ? 16 : 10); }
+  else state.walkT += dt * 2;
+  if (moving && state.onGround && state.dodging <= 0) {
+    state.stepT = (state.stepT || 0) - dt * Math.hypot(vx, vz);
+    if (state.stepT <= 0) { state.stepT = 2.1; if (!sfx2('step', 0.9)) sfx(72, 0.05, 'triangle', 0.03, -18); }
+  }
+
+  if (player.mixer) {
+    if (!state.attacking && !state.dead) {
+      if (!state.onGround) {
+        if (state.vy > 1.2 && player.acts.jumpStart) setPlayerAction('jumpStart');
+        else if (player.acts.jumpAir) setPlayerAction('jumpAir');
+        else if (player.acts.jumpFull) setPlayerAction('jumpFull');
+      }
+      else if (state.landT > 0 && player.acts.jumpLand) setPlayerAction('jumpLand');
+      else if (state.dodging > 0 && player.acts.dodge) setPlayerAction('dodge');
+      else if (moving) setPlayerAction(state.dodging > 0 ? 'run' : (Math.hypot(vx, vz) > 5 ? 'run' : 'walk'));
+      else setPlayerAction('idle');
+    }
+  } else if (player.parts) {
+    const sw = Math.sin(state.walkT);
+    const amp = moving ? 0.75 : 0.06;
+    player.parts.lLeg.rotation.x = sw * amp;
+    player.parts.rLeg.rotation.x = -sw * amp;
+    player.parts.lArm.rotation.x = -sw * amp * 0.7;
+    player.parts.rArm.rotation.x = sw * amp * 0.7;
+  }
+
+  if (state.dodging > 0) state.stamina = Math.max(0, state.stamina - 30 * dt);
+  else state.stamina = Math.min(100, state.stamina + 16 * dt);
+
+  state.invuln = Math.max(0, state.invuln - dt);
+  player.group.visible = state.invuln > 0 ? Math.floor(state.invuln * 12) % 2 === 0 : true;
+
+  if (input.wantAtk) { input.wantAtk = false; playerAttack(); }
+  if (input.wantDodge) {
+    input.wantDodge = false;
+    if (state.dodging <= 0 && state.stamina > 20 && moving) { state.dodging = 0.4; sfx(200, 0.15, 'sine', 0.08, 300); burst(player.x, 0.25, player.z, 0xb9a98c, 11, { speed: 2.4, up: 1.1, g: 6, life: 0.45 }); }
+  }
+  if (input.wantUse) { input.wantUse = false; doInteract(); }
+
+  if (player.mixer) player.mixer.update(dt);
+  updatePlayerAttack(dt);
+}
+
+function updateCamera(dt) {
+  const dist = state.camDist;
+  const pitch = state.pitch;
+  const cx = player.x - Math.sin(state.yaw) * Math.cos(pitch) * dist;
+  const cz = player.z - Math.cos(state.yaw) * Math.cos(pitch) * dist;
+  const cy = 2 + Math.sin(pitch) * dist;
+  camera.position.lerp(new THREE.Vector3(cx, Math.max(0.8, cy), cz), Math.min(1, dt * 11));
+  camera.lookAt(player.x, 1.5 + player.group.position.y, player.z);
+}
+
+const _flamePos = new THREE.Vector3();
+function updateFlames(dt) {
+  const t = clock.elapsedTime;
+  for (const f of world.flames) {
+    f.scale.y = 1 + Math.sin(t * 11 + f.position.x * 3) * 0.18;
+    f.scale.x = f.scale.z = 1 + Math.sin(t * 9 + f.position.z * 2) * 0.1;
+    if (f.userData.light) f.userData.light.intensity = 12 + Math.sin(t * 13 + f.position.x) * 4;
+    if (Math.random() < dt * 2.2) {
+      f.getWorldPosition(_flamePos);
+      burst(_flamePos.x, _flamePos.y + 0.3, _flamePos.z, 0xffa040, 1, { speed: 0.4, up: 1.6, g: -1.2, life: 0.9, scale: 0.55, spread: 0.2 });
+    }
+  }
+  if (world.treasureDoor.userData.opening && world.treasureDoor.position.y < (world.treasureDoor.userData.openH || 5.4)) {
+    world.treasureDoor.position.y += dt * 1.5;
+  }
+  for (const it of world.interactives) {
+    if (it.opened && it.lid && it.lid.rotation.x > it.targetRot) {
+      it.lid.rotation.x = Math.max(it.targetRot, it.lid.rotation.x - dt * 4);
+    }
+  }
+}
+
+function updateHint() {
+  const hint = document.getElementById('hint');
+  const btnUse = document.getElementById('btnUse');
+  let text = null;
+  const door = world.treasureDoorIt;
+  if (world.dialogue) {
+    text = '▼ Continuer (E)';
+  } else if (!door.opened && Math.hypot(player.x - door.x, player.z - door.z) < 4.5) {
+    text = '🗝️ Porte scellée — 3 clés dorées requises (' + state.keysFound + '/3) (E)';
+  } else {
+    const it = nearestInteractive();
+    if (it) text = '📦 ' + it.label + ' (E)';
+  }
+  if (text) { hint.style.display = 'block'; hint.textContent = text; btnUse.style.display = 'flex'; }
+  else { hint.style.display = 'none'; btnUse.style.display = 'none'; }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (!running) return;
+  const dt = Math.min(0.05, clock.getDelta());
+  if (state.cine) updateCinematic(dt); else updatePlayer(dt);
+  updateMonsters(dt);
+  updateNPCs(dt);
+  updateAmbient(dt);
+  updatePickups(dt);
+  updateAuras(dt);
+  updateParticles(dt);
+  birdT -= dt;
+  if (birdT <= 0 && !state.cine) {
+    birdT = 4 + Math.random() * 7;
+    const f = 1600 + Math.random() * 900;
+    sfx(f, 0.07, 'sine', 0.018, 400);
+    setTimeout(() => sfx(f * 1.12, 0.06, 'sine', 0.014, -200), 120);
+  }
+  updateSlashes(dt);
+  updateFlames(dt);
+  updateDmgNums(dt);
+  if (!state.cine) updateCamera(dt);
+  updateHint();
+  renderer.render(scene, camera);
+}
+
+/* ---------------- Init ---------------- */
+async function init() {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  document.getElementById('game').appendChild(renderer.domElement);
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87b5d9);
+  scene.fog = new THREE.Fog(0x87b5d9, 60, 160);
+  clock = new THREE.Clock();
+
+  camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 400);
+  camera.position.set(0, 5, 28);
+
+  hemiLight = new THREE.HemisphereLight(0xbfd9ff, 0x54503c, 0.9);
+  scene.add(hemiLight);
+  sunLight = new THREE.DirectionalLight(0xfff2d0, 1.6);
+  sunLight.position.set(35, 55, 20);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.camera.left = -60; sunLight.shadow.camera.right = 60;
+  sunLight.shadow.camera.top = 60; sunLight.shadow.camera.bottom = -60;
+  sunLight.shadow.camera.far = 140;
+  scene.add(sunLight);
+  scene.add(new THREE.AmbientLight(0x404050, 0.5));
+
+  const loadBar = document.getElementById('loadBar');
+  const loadTxt = document.getElementById('loadTxt');
+
+  if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  loadSFX();
+
+  buildTextures();
+  buildMaterials();
+  buildGround();
+
+  const loaded = await loadAllModels((done, total) => {
+    loadBar.style.width = Math.round(done / total * 100) + '%';
+    loadTxt.textContent = 'Modèles 3D chargés : ' + done + ' / ' + total;
+  });
+
+  buildWalls();
+  buildKeep();
+  buildGrandCastle();
+  buildProps();
+  buildScenery();
+  initParticles();
+  initRings();
+  initDmgNums();
+  setupInput();
+  buildPlayer();
+  spawnNPCs();
+  spawnWave(0);
+  spawnKeyGuards();
+  spawnAmbientAnimals();
+  spawnBirds();
+  makePickup('key', -34, -34);
+  makePickup('key', 34, -34);
+  makePickup('key', -34, 34);
+
+  updateHUD();
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('intro').style.display = 'flex';
+  if (loaded < Object.keys(MODEL_URLS).length) {
+    toast('⚠️ ' + (Object.keys(MODEL_URLS).length - loaded) + ' modèle(s) 3D non chargé(s) — créatures de secours utilisées.');
+  }
+
+  document.getElementById('playBtn').addEventListener('click', () => {
+    document.getElementById('intro').style.display = 'none';
+    if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (audioCtx) { try { audioCtx.resume().catch(() => {}); } catch (e) {} }
+    if (!sfx2('ui')) sfx(520, 0.06, 'sine', 0.07, 140);
+    startMusic();
+    try {
+      const el = document.documentElement;
+      const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+      if (fn) {
+        const p = fn.call(el);
+        if (p && p.catch) p.catch(() => {});
+      }
+    } catch (e) {}
+    try {
+      if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+    } catch (e) {}
+    running = true;
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  animate();
+}
+
+init().catch(err => {
+  document.getElementById('loading').innerHTML =
+    '<h1>⚠️ Erreur de chargement</h1><p>' + err.message + '</p><p>Le jeu charge Three.js et les modèles GLB depuis des CDN : vérifiez votre connexion internet puis rechargez la page.</p>';
+  console.error(err);
+});
+</script>
+</body>
+</html>
