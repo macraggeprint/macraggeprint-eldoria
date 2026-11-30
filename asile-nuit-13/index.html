@@ -24,6 +24,10 @@
   #objective{ position:absolute; left:24px; top:78px; font-size:12px; letter-spacing:1px; color:#777; max-width:340px; }
   #toast{ position:absolute; left:50%; top:60%; transform:translateX(-50%); width:min(86vw,640px); font-size:15px; letter-spacing:1px; color:#e8e8e8; text-shadow:0 0 10px #000; opacity:0; transition:opacity .4s; text-align:center; white-space:pre-line; }
   #crosshair{ position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px; background:rgba(255,255,255,.35); border-radius:50%; }
+  #minimap{ position:absolute; left:50%; top:12px; transform:translateX(-50%); z-index:5; pointer-events:none;
+    width:min(172px, 26vw); height:auto; display:none;
+    border:1px solid rgba(120,120,120,.4); border-radius:4px; background:rgba(0,0,0,.55); }
+  #minimap.on{ display:block; }
   #interact-hint{ position:absolute; left:50%; top:68%; transform:translateX(-50%); font-size:13px; letter-spacing:2px;
     color:#e8d9a0; text-shadow:0 0 10px #000; opacity:0; transition:opacity .25s; pointer-events:none; }
   #vignette{ position:fixed; inset:0; pointer-events:none; z-index:6;
@@ -110,6 +114,7 @@
   <div id="toast"></div>
   <div id="interact-hint">[ E ] — OUVRIR LA VANNE</div>
   <div id="crosshair"></div>
+  <canvas id="minimap" width="176" height="176"></canvas>
 </div>
 <div id="hide-overlay"></div>
 <div id="vignette"></div>
