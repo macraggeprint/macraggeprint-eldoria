@@ -108,7 +108,7 @@
 </div>
 <div class="screen" id="intro" style="display:none">
   <h1>🏰 Le Château d'Eldoria</h1>
-  <p>Le château d'Eldoria est envahi ! Explorez la basse-cour peuplée de créatures (squelettes, golems, bandits — vrais modèles GLB animés et texturés), rassemblez les <b style="color:#ffd76e">3 clés dorées</b> et assistez à l'ouverture spectaculaire de la porte du château. À l'intérieur, le Gardien de Golem protège la <b style="color:#ffd76e">Couronne d'Eldoria</b>… Parlez aux PNJ avec E : le forgeron et les villageois vous aideront !</p>
+  <p>Le château d'Eldoria est envahi ! Explorez la basse-cour peuplée de créatures (squelettes, golems, bandits — vrais modèles GLB animés et texturés), rassemblez les <b style="color:#ffd76e">3 clés dorées</b> (repérables à leurs colonnes de lumière dorée) et assistez à l'ouverture spectaculaire de la porte du château. À l'intérieur, le Gardien de Golem protège la <b style="color:#ffd76e">Couronne d'Eldoria</b>… Parlez aux PNJ avec E : le forgeron et les villageois vous aideront !</p>
   <div class="keys">
     🖥️ <b>ZQSD / WASD / Flèches</b> : se déplacer • <b>Souris (glisser)</b> : caméra<br>
     <b>Clic gauche / J</b> : attaquer • <b>E</b> : interagir • <b>Espace</b> : sauter • <b>Maj</b> : esquive<br>
@@ -151,7 +151,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 
 let renderer, scene, camera, clock, sunLight, hemiLight;
 let running = false;
-const world = { colliders: [], pickups: [], monsters: [], interactives: [], flames: [], ambient: [], npcs: [], dialogue: null };
+const world = { colliders: [], pickups: [], monsters: [], interactives: [], flames: [], ambient: [], npcs: [], auras: [], dialogue: null };
 let MODEL_COUNT = 0, GLB_COUNT = 0;
 
 const state = {
@@ -216,15 +216,31 @@ function buildTextures() {
     }
   }, 3, 1.5);
   TEX.floor = makeTex(256, (g, s) => {
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-      const v = ((i + j) % 2) ? 120 : 88;
-      g.fillStyle = 'rgb(' + v + ',' + (v+2) + ',' + (v+6) + ')';
-      g.fillRect(i*s/4, j*s/4, s/4, s/4);
-      g.strokeStyle = 'rgba(40,40,50,.6)'; g.strokeRect(i*s/4, j*s/4, s/4, s/4);
+    g.fillStyle = '#4f4636'; g.fillRect(0, 0, s, s);
+    const r = rnd(31);
+    const tones = ['#8d8474', '#7e7666', '#968d7c', '#736c5d', '#a19786', '#877e6d'];
+    const cell = s / 4;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const cx = i * cell + cell / 2 + (j % 2 ? cell * 0.22 : -cell * 0.22);
+      const cy = j * cell + cell / 2;
+      g.fillStyle = tones[(i * 3 + j * 5 + (r() * 6 | 0)) % 6];
+      g.beginPath();
+      g.ellipse(cx, cy, cell * (0.38 + r() * 0.08), cell * (0.3 + r() * 0.07), r() * 3, 0, 7);
+      g.fill();
+      g.strokeStyle = 'rgba(52,44,30,.55)';
+      g.lineWidth = 2.5;
+      g.stroke();
+      g.fillStyle = 'rgba(255,244,220,.13)';
+      g.beginPath();
+      g.ellipse(cx - cell * 0.08, cy - cell * 0.1, cell * 0.16, cell * 0.1, r(), 0, 7);
+      g.fill();
     }
-    const r = rnd(3);
-    for (let k = 0; k < 120; k++) { g.fillStyle = 'rgba(0,0,0,' + (r()*.15) + ')'; g.fillRect(r()*s, r()*s, 3, 3); }
-  }, 6, 6);
+    for (let k = 0; k < 60; k++) {
+      g.fillStyle = 'rgba(70,110,55,' + (0.12 + r() * 0.2) + ')';
+      g.beginPath(); g.ellipse(r() * s, r() * s, 2 + r() * 6, 2 + r() * 4, r() * 3, 0, 7); g.fill();
+    }
+    for (let k = 0; k < 140; k++) { g.fillStyle = 'rgba(0,0,0,' + (r() * .14) + ')'; g.fillRect(r() * s, r() * s, 2.5, 2.5); }
+  }, 14, 14);
   TEX.wood = makeTex(128, (g, s) => {
     g.fillStyle = '#7a5230'; g.fillRect(0, 0, s, s);
     const r = rnd(11);
@@ -236,13 +252,35 @@ function buildTextures() {
     for (let k = 0; k < 12; k++) { g.beginPath(); g.moveTo(0, r()*s); g.lineTo(s, r()*s); g.stroke(); }
   }, 1, 1);
   TEX.grass = makeTex(256, (g, s) => {
-    g.fillStyle = '#4a7c3a'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#3f7031'; g.fillRect(0, 0, s, s);
     const r = rnd(5);
-    for (let k = 0; k < 900; k++) {
-      g.fillStyle = 'rgb(' + (50+r()*40|0) + ',' + (100+r()*50|0) + ',' + (40+r()*30|0) + ')';
-      g.fillRect(r()*s, r()*s, 2, 4);
+    for (let k = 0; k < 40; k++) {
+      g.fillStyle = 'rgba(' + (45 + r() * 30 | 0) + ',' + (95 + r() * 40 | 0) + ',' + (35 + r() * 25 | 0) + ',.5)';
+      g.beginPath(); g.ellipse(r() * s, r() * s, 12 + r() * 26, 8 + r() * 18, r() * 3, 0, 7); g.fill();
     }
-  }, 10, 10);
+    for (let k = 0; k < 1400; k++) {
+      const x = r() * s, y = r() * s;
+      g.strokeStyle = 'rgb(' + (55 + r() * 45 | 0) + ',' + (105 + r() * 55 | 0) + ',' + (40 + r() * 35 | 0) + ')';
+      g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 3, y - 3 - r() * 5); g.stroke();
+    }
+    for (let k = 0; k < 26; k++) {
+      g.fillStyle = r() < .5 ? 'rgba(250,225,120,.8)' : 'rgba(235,240,250,.7)';
+      g.beginPath(); g.arc(r() * s, r() * s, 1.4 + r() * 1.6, 0, 7); g.fill();
+    }
+  }, 12, 12);
+  TEX.dirt = makeTex(256, (g, s) => {
+    g.fillStyle = '#7a5c38'; g.fillRect(0, 0, s, s);
+    const r = rnd(23);
+    for (let k = 0; k < 90; k++) {
+      g.fillStyle = 'rgba(' + (95 + r() * 40 | 0) + ',' + (70 + r() * 30 | 0) + ',' + (42 + r() * 20 | 0) + ',.55)';
+      g.beginPath(); g.ellipse(r() * s, r() * s, 6 + r() * 18, 5 + r() * 12, r() * 3, 0, 7); g.fill();
+    }
+    for (let k = 0; k < 130; k++) {
+      g.fillStyle = 'rgb(' + (120 + r() * 45 | 0) + ',' + (110 + r() * 40 | 0) + ',' + (95 + r() * 35 | 0) + ')';
+      g.beginPath(); g.arc(r() * s, r() * s, 1 + r() * 2.6, 0, 7); g.fill();
+    }
+  }, 4, 4);
   TEX.roof = makeTex(128, (g, s) => {
     g.fillStyle = '#7c3a3a'; g.fillRect(0, 0, s, s);
     const r = rnd(17);
@@ -285,6 +323,7 @@ function buildMaterials() {
   MAT.leaf   = new THREE.MeshStandardMaterial({ color: 0x3f7d2c, roughness: 1 });
   MAT.leafD  = new THREE.MeshStandardMaterial({ color: 0x2f6120, roughness: 1 });
   MAT.grass  = new THREE.MeshStandardMaterial({ map: TEX.grass, roughness: 1 });
+  MAT.dirt   = new THREE.MeshStandardMaterial({ map: TEX.dirt, roughness: 1 });
   MAT.red    = new THREE.MeshStandardMaterial({ color: 0xa83232, roughness: .7 });
   MAT.blue   = new THREE.MeshStandardMaterial({ color: 0x2d5d9e, roughness: .7 });
   MAT.marble = new THREE.MeshStandardMaterial({ color: 0xcfc9bd, roughness: .6 });
@@ -313,14 +352,29 @@ function addCollider(x, z, w, d) { const c = { x0: x - w/2, x1: x + w/2, z0: z -
 const CASTLE = { half: 52 };
 
 function buildGround() {
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), MAT.grass);
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(300, 300, 110, 110), MAT.grass);
   g.rotation.x = -Math.PI/2; g.receiveShadow = true; scene.add(g);
+  const pos = g.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i), py = pos.getY(i);
+    const d = Math.max(Math.abs(px), Math.abs(py));
+    if (d > 74) {
+      const t = Math.min(1, (d - 74) / 34);
+      const n = Math.sin(px * 0.05 + py * 0.065) * Math.cos(px * 0.09 - py * 0.04) * 0.5 + 0.5;
+      pos.setZ(i, t * t * (1.2 + n * 6));
+    }
+  }
+  g.geometry.computeVertexNormals();
   const court = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), MAT.floor);
   court.rotation.x = -Math.PI/2; court.position.y = 0.02; court.receiveShadow = true; scene.add(court);
   const hall = new THREE.Mesh(new THREE.PlaneGeometry(25, 25), MAT.floor);
   hall.rotation.x = -Math.PI/2; hall.position.y = 0.04; hall.receiveShadow = true; scene.add(hall);
   const rug = new THREE.Mesh(new THREE.PlaneGeometry(5, 20), MAT.rug);
   rug.rotation.x = -Math.PI/2; rug.position.set(0, 0.06, -4); rug.receiveShadow = true; scene.add(rug);
+  const path1 = new THREE.Mesh(new THREE.PlaneGeometry(7, 40), MAT.dirt);
+  path1.rotation.x = -Math.PI/2; path1.position.set(0, 0.035, 31.5); path1.receiveShadow = true; scene.add(path1);
+  const path2 = new THREE.Mesh(new THREE.PlaneGeometry(6, 15), MAT.dirt);
+  path2.rotation.x = -Math.PI/2; path2.position.set(0, 0.035, 58.5); path2.receiveShadow = true; scene.add(path2);
   scene.add(reg(new THREE.Group()));
 }
 
@@ -453,7 +507,7 @@ function buildEnterableCastle() {
   const pos = geo.attributes.position;
   const idx = geo.index;
   const triCount = (idx ? idx.count : pos.count) / 3;
-  const cutX = 0.145, cutY = 0.78, cutZ = 0.45;
+  const cutX = 0.18, cutY = 0.78, cutZ = 0.45;
   const dropTriangle = t => {
     let sx = 0, sy = 0, sz = 0;
     for (let v = 0; v < 3; v++) {
@@ -503,14 +557,14 @@ function buildEnterableCastle() {
   scene.add(regGLB(g));
   for (const [rx, rz, rw, rd] of CASTLE_RECTS) addCollider(rx + rw / 2, rz + rd / 2, rw, rd);
   const door = new THREE.Group();
-  door.add(box(4.6, 6.8, 0.5, MAT.woodD, 0, 3.4, 0));
+  door.add(box(5.8, 6.8, 0.5, MAT.woodD, 0, 3.4, 0));
   door.add(box(0.6, 0.6, 0.25, MAT.gold, 0, 3.4, 0.35));
-  for (const sx of [-1.9, 1.9]) door.add(box(0.35, 6.8, 0.6, MAT.iron, sx, 3.4, 0));
+  for (const sx of [-2.45, 2.45]) door.add(box(0.35, 6.8, 0.6, MAT.iron, sx, 3.4, 0));
   door.position.set(0, 0, 9.3);
   door.userData.openH = 7.4;
   scene.add(reg(door));
   world.treasureDoor = door;
-  world.treasureDoorCol = addCollider(0, 9.3, 5.4, 3.4);
+  world.treasureDoorCol = addCollider(0, 9.3, 6.6, 3.4);
   world.treasureDoorIt = { type: 'treasureDoor', x: 0, z: 9.3, opened: false };
   world.interactives.push(world.treasureDoorIt);
   scene.add(reg(box(3.2, 0.08, 19, MAT.red, 0, 0.06, -7.2)));
@@ -821,6 +875,103 @@ function buildProps() {
   addModel(propInstance('p_pillar', 2.8), 4, 0, -10.2);
 }
 
+function buildScenery() {
+  const treeKeys = ['tree1', 'tree2', 'tree3', 'pine1'];
+  const treeSpots = [[-30, 18], [32, 20], [-38, 28], [40, 30], [-44, 12], [44, 14], [-39, -30], [39, -36], [-42, -18], [44, -20], [-28, 40], [28, 42], [-16, 44], [18, 46], [-46, 30], [46, 36], [-48, -8], [48, -4], [-40, 44], [42, 46], [-46, -40], [46, -42], [12, -44], [-14, -42]];
+  treeSpots.forEach(([x, z], i) => {
+    const t = propInstance(treeKeys[i % 4], 7 + (i % 3));
+    if (t) {
+      t.rotation.y = i * 1.3;
+      addModel(t, x, 0, z);
+      addCollider(x, z, 1.1, 1.1);
+    }
+  });
+  const outSpots = [[-58, 12], [58, 14], [-60, -14], [62, -20], [-58, 44], [58, 52], [-44, 58], [44, 60], [-30, -58], [30, -58], [-48, 24], [50, 26], [-48, -28], [48, -30], [-34, 52], [36, 54]];
+  outSpots.forEach(([x, z], i) => {
+    const t = propInstance(treeKeys[(i + 1) % 4], 8 + (i % 4));
+    if (t) {
+      t.rotation.y = i * 2.1;
+      addModel(t, x, 0, z);
+      addCollider(x, z, 1.1, 1.1);
+    }
+  });
+  const bushSpots = [[-24, 10], [26, 12], [-34, 22], [36, 24], [-18, 34], [20, 36], [-52, 20], [52, 22], [-26, -22], [28, -26], [-44, 34], [46, -14], [-12, 26], [14, 28], [-60, 36], [60, 40], [-36, 52], [40, -46], [-20, -36], [22, -38]];
+  bushSpots.forEach(([x, z], i) => {
+    const b = propInstance(i % 3 === 0 ? 'berry1' : 'bush1', 1.4 + (i % 2) * 0.5);
+    if (b) {
+      b.rotation.y = i * 0.9;
+      addModel(b, x, 0, z);
+    }
+  });
+  const greenSpots = [[-8, 14], [10, 16], [-16, 20], [18, 22], [-10, 30], [12, 32], [-22, 16], [24, 18], [-30, 8], [30, 10], [-6, 38], [8, 40], [-20, 46], [22, 48], [-36, 16], [38, 18], [-14, 12], [16, 14], [-42, 22], [44, 24], [-28, 30], [30, 34], [-46, 4], [46, 6], [-24, 38], [26, 40], [-34, -6], [36, -4], [-50, 14], [50, 16]];
+  greenSpots.forEach(([x, z], i) => {
+    const p = propInstance(i % 3 === 0 ? 'flowers1' : 'grasstuft', 1 + (i % 3) * 0.3);
+    if (p) {
+      p.rotation.y = i * 1.7;
+      addModel(p, x, 0, z);
+    }
+  });
+  const rockSpots = [[-22, 8], [24, 6], [-46, -22], [48, 26], [-14, 50], [18, 54], [-52, 30], [54, -30]];
+  rockSpots.forEach(([x, z], i) => {
+    const r = propInstance(i % 3 === 0 ? 'rockMoss' : 'rock1', 2 + (i % 2));
+    if (r) {
+      r.rotation.y = i * 2.4;
+      addModel(r, x, 0, z);
+      addCollider(x, z, 2.2, 2.2);
+    }
+  });
+  addModel(propInstance('stump1', 1.4), -12, 0, 40);
+  addModel(propInstance('stump1', 1.2), 26, 0, 8);
+  addModel(propInstance('stump1', 1.5), -44, 0, -30);
+  addModel(propInstance('stump1', 1.3), 40, 0, -28);
+  const log1 = propInstance('log1', 3);
+  if (log1) {
+    log1.rotation.y = 0.6;
+    addModel(log1, -34, 0, 38);
+  }
+  const log2 = propInstance('log1', 2.6);
+  if (log2) {
+    log2.rotation.y = -1.2;
+    addModel(log2, 34, 0, 44);
+  }
+  const deco = [
+    ['stand1', -52, 40, 0.4], ['stand2', 52, 40, -0.4], ['stand1', 60, 48, 2.2], ['stand2', -56, 30, 1.2],
+    ['bench1', -62, 33, 0.2], ['bench2', -70, 40, 1.6], ['bench1', 62, 14, -1.4], ['bench2', 70, 26, 0.8],
+    ['cartV', 44, 46, 0.7], ['cartV', -46, 20, -2.1],
+    ['crateV', 64, -30, 0.3], ['crateV', 65, -27.5, 1.1], ['bagsV', -64, 4, 0.6], ['packV', -62, 6, -0.9],
+    ['hayV', 22, 58, 0.2], ['hayV', 27, 60, 1.4], ['hayV', -30, 56, -0.7],
+    ['wellV', -30, 60, 0], ['gazeboV', 40, 56, 0.5], ['gazeboV', -44, 58, -0.8],
+    ['bonfireV', -58, 16, 0], ['bonfireV', 50, -18, 0], ['bonfireV', 12, 58, 0], ['bonfireV', -14, 58, 0],
+    ['crateV', 60, 16, 0.8], ['bagsV', 68, -34, 0.2], ['packV', 58, -14, 0.5],
+    ['fenceV', -40, 62, 0], ['fenceV', 34, 62, 0.2], ['fenceV', -66, -10, 1.57], ['fenceV', 66, -12, 1.57]
+  ];
+  for (const [key, x, z, ry] of deco) {
+    const d = propInstance(key, key === 'gazeboV' ? 5 : key === 'cartV' ? 3.2 : key === 'bonfireV' ? 1.6 : 2.2);
+    if (d) {
+      d.rotation.y = ry;
+      addModel(d, x, 0, z);
+      if (key !== 'hayV' && key !== 'fenceV') addCollider(x, z, 1.6, 1.6);
+    }
+  }
+  const hillSpots = [[-78, 62, 26, 9], [82, 60, 30, 11], [-86, -58, 28, 10], [78, -66, 24, 8], [-30, 86, 30, 12], [36, 90, 26, 9], [90, 6, 22, 7], [-92, -14, 24, 8], [-20, -88, 28, 10], [22, -92, 26, 9]];
+  for (const [x, z, r, h] of hillSpots) {
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), MAT.grass);
+    hill.scale.set(r, h, r);
+    hill.position.set(x, 0, z);
+    hill.receiveShadow = true;
+    scene.add(reg(hill));
+  }
+  const mtnSpots = [[0, -135, 150], [-55, -125, 120], [60, -128, 135], [-110, -70, 130], [112, -66, 120], [-130, 10, 140], [132, 20, 130], [-120, 80, 125], [118, 88, 140], [-60, 128, 135], [50, 132, 120], [0, 142, 150], [-95, -118, 110], [95, -115, 115], [-140, -20, 120], [142, 55, 125], [-105, 110, 115], [105, -110, 120]];
+  const mtnKeys = ['rockSnow', 'rockBig', 'rockMoss'];
+  mtnSpots.forEach(([x, z, sc], i) => {
+    const m = propInstance(mtnKeys[i % 3], sc);
+    if (m) {
+      m.rotation.y = i * 1.7;
+      addModel(m, x, 0, z);
+    }
+  });
+}
+
 function buildGrandCastle() {
   const village = [
     ['homeA', -62, 26, 0.5], ['homeA', 58, -18, -2.1], ['homeA', -60, -26, 2.4],
@@ -880,22 +1031,33 @@ function makeWeaponMesh(type) {
 
 function makeChest(x, z, loot) {
   const c = new THREE.Group();
-  c.add(box(1.2, 0.7, 0.8, MAT.woodD, 0, 0.35, 0));
-  const lid = new THREE.Group();
-  lid.add(box(1.2, 0.35, 0.8, MAT.wood, 0, 0.17, 0));
-  lid.add(box(1.24, 0.1, 0.84, MAT.gold, 0, 0.3, 0));
-  lid.position.set(0, 0.7, -0.4);
-  c.add(lid);
-  c.add(box(0.25, 0.3, 0.1, MAT.gold, 0, 0.6, 0.42));
+  let openG = null;
+  const m = propInstance('chestM', 1.6);
+  if (m) c.add(m);
+  else {
+    c.add(box(1.2, 0.7, 0.8, MAT.woodD, 0, 0.35, 0));
+    const lid = new THREE.Group();
+    lid.add(box(1.2, 0.35, 0.8, MAT.wood, 0, 0.17, 0));
+    lid.add(box(1.24, 0.1, 0.84, MAT.gold, 0, 0.3, 0));
+    lid.position.set(0, 0.7, -0.4);
+    c.add(lid);
+    c.add(box(0.25, 0.3, 0.1, MAT.gold, 0, 0.6, 0.42));
+  }
+  const om = propInstance('chestOpenM', 1.6);
+  if (om) openG = om;
   c.position.set(x, 0, z); scene.add(reg(c));
-  addCollider(x, z, 1.3, 1);
-  world.interactives.push({ type: 'chest', x, z, group: c, lid, opened: false, loot, targetRot: -2.1, label: 'Ouvrir le coffre' });
+  addCollider(x, z, 1.4, 1.1);
+  addAura(x, z, 1.05, 4.5, 0xffd76e, null);
+  const it = { type: 'chest', x, z, group: c, openG, opened: false, loot, targetRot: -2.1, label: 'Ouvrir le coffre' };
+  world.interactives.push(it);
+  if (world.auras.length) world.auras[world.auras.length - 1].owner = it;
 }
 
 function makePickup(kind, x, z, extra) {
   const g = new THREE.Group();
   if (kind === 'key') {
-    const k = propInstance('p_key', 0.6);
+    const idx = world.pickups.filter(p => p.kind === 'key' && !p.taken).length % 3;
+    const k = propInstance(['key1', 'key2', 'key3'][idx], 0.9) || propInstance('p_key', 0.7);
     if (k) g.add(k);
     else {
       g.add(cyl(0.05, 0.05, 0.5, MAT.gold, 0, 0.25, 0, 6));
@@ -904,12 +1066,16 @@ function makePickup(kind, x, z, extra) {
       g.add(box(0.18, 0.06, 0.05, MAT.gold, 0.08, 0.1, 0));
     }
   } else if (kind === 'heart') {
-    const hm = new THREE.MeshStandardMaterial({ color: 0xe63946, emissive: 0x551111, roughness: .5 });
-    g.add(sph(0.22, hm, -0.13, 0.2, 0, 8));
-    g.add(sph(0.22, hm, 0.13, 0.2, 0, 8));
-    g.add(box(0.4, 0.34, 0.34, hm, 0, 0.08, 0));
+    const h = propInstance('heartM', 0.55);
+    if (h) g.add(h);
+    else {
+      const hm = new THREE.MeshStandardMaterial({ color: 0xe63946, emissive: 0x551111, roughness: .5 });
+      g.add(sph(0.22, hm, -0.13, 0.2, 0, 8));
+      g.add(sph(0.22, hm, 0.13, 0.2, 0, 8));
+      g.add(box(0.4, 0.34, 0.34, hm, 0, 0.08, 0));
+    }
   } else if (kind === 'coins') {
-    const cs = propInstance('p_coin', 0.5);
+    const cs = propInstance('coinM', 0.5) || propInstance('p_coin', 0.5);
     if (cs) g.add(cs);
     else for (let i = 0; i < 4; i++) {
       const coin = cyl(0.18, 0.18, 0.05, MAT.gold, (Math.random()-.5)*0.5, 0.15 + Math.random()*0.1, (Math.random()-.5)*0.5, 10);
@@ -918,15 +1084,60 @@ function makePickup(kind, x, z, extra) {
   } else if (kind === 'weapon') {
     g.add(makeWeaponMesh(extra));
   } else if (kind === 'crown') {
-    g.add(cyl(0.35, 0.42, 0.3, MAT.gold, 0, 0.2, 0, 10));
-    for (let i = 0; i < 6; i++) {
-      const a = i / 6 * Math.PI * 2;
-      g.add(sph(0.08, MAT.red, Math.cos(a) * 0.36, 0.42, Math.sin(a) * 0.36, 6));
+    const cw = propInstance('crownM', 0.7);
+    if (cw) g.add(cw);
+    else {
+      g.add(cyl(0.35, 0.42, 0.3, MAT.gold, 0, 0.2, 0, 10));
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        g.add(sph(0.08, MAT.red, Math.cos(a) * 0.36, 0.42, Math.sin(a) * 0.36, 6));
+      }
     }
   }
   g.position.set(x, 0.5, z);
   scene.add(reg(g));
-  world.pickups.push({ kind, group: g, x, z, extra, taken: false, t: Math.random() * 6 });
+  const pk = { kind, group: g, x, z, extra, taken: false, t: Math.random() * 6 };
+  world.pickups.push(pk);
+  if (kind === 'key') addAura(x, z, 1.4, 16, 0xffd76e, pk);
+  else if (kind === 'crown') addAura(x, z, 1.2, 10, 0xff9de2, pk);
+}
+
+function addAura(x, z, radius, height, color, owner) {
+  const g = new THREE.Group();
+  const beamMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.55, radius, height, 18, 1, true), beamMat);
+  beam.position.y = height / 2;
+  const beam2 = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.22, radius * 0.4, height, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  beam2.position.y = height / 2;
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.15, 0.05, 8, 32),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.rotation.x = -Math.PI / 2; halo.position.y = 0.15;
+  g.add(beam, beam2, halo);
+  g.position.set(x, 0, z);
+  scene.add(g);
+  world.auras.push({ group: g, halo, beam, beam2, color, owner, t: Math.random() * 6 });
+}
+function updateAuras(dt) {
+  for (let i = world.auras.length - 1; i >= 0; i--) {
+    const a = world.auras[i];
+    if (a.owner && (a.owner.opened || a.owner.taken)) {
+      scene.remove(a.group);
+      world.auras.splice(i, 1);
+      continue;
+    }
+    a.t += dt;
+    const p = 0.75 + Math.sin(a.t * 2.2) * 0.25;
+    a.beam.material.opacity = 0.16 * p;
+    a.beam2.material.opacity = 0.22 * p;
+    a.halo.material.opacity = 0.55 * p;
+    a.halo.scale.setScalar(0.9 + Math.sin(a.t * 2.2) * 0.12);
+    a.group.rotation.y += dt * 0.6;
+    if (Math.random() < dt * 3) {
+      const r = Math.random() * 1.2, ang = Math.random() * Math.PI * 2;
+      burst(a.group.position.x + Math.cos(ang) * r, 0.4 + Math.random() * 0.6, a.group.position.z + Math.sin(ang) * r, 0xffd873, 2, { speed: 0.6, up: 2.2, scale: 0.5 });
+    }
+  }
 }
 
 const PICKUP_LABELS = {
@@ -942,6 +1153,10 @@ const KWA = KAY + 'KayKit-Character-Pack-Adventures-1.0@main/addons/kaykit_chara
 const KCH = KAY + 'KayKit-Character-Pack-Adventures-1.0@main/addons/kaykit_character_pack_adventures/Characters/gltf/';
 const KSK = KAY + 'KayKit-Character-Pack-Skeletons-1.0@main/addons/kaykit_character_pack_skeletons/Characters/gltf/';
 const KHP = KAY + 'KayKit-Medieval-Hexagon-Pack-1.0@main/addons/kaykit_medieval_hexagon_pack/Assets/gltf/decoration/props/';
+const QQB = 'https://cdn.jsdelivr.net/gh/trebeljahr/quaternius-showcase@main/public/glb/';
+const QQI = QQB + 'rpg_items_pack/';
+const QQN = QQB + 'nature_pack/';
+const QQV = QQB + 'medieval_village_pack/';
 
 const MODEL_URLS = {
   cyclops: 'https://raw.githubusercontent.com/oosawak/cc0-monsters/main/files/converted/textured-cute-monster-pack/cyclops.glb',
@@ -1030,7 +1245,42 @@ const MODEL_URLS = {
   wrack: KHP + 'weaponrack.gltf',
   target: KHP + 'target.gltf',
   sack: KHP + 'sack.gltf',
-  wbarrow: KHP + 'wheelbarrow.gltf'
+  wbarrow: KHP + 'wheelbarrow.gltf',
+  chestM: QQI + 'Chest_Closed.glb',
+  chestOpenM: QQI + 'Chest_Open.glb',
+  key1: QQI + 'Key1.glb',
+  key2: QQI + 'Key2.glb',
+  key3: QQI + 'Key3.glb',
+  crownM: QQI + 'Crown.glb',
+  heartM: QQI + 'Heart.glb',
+  coinM: QQI + 'Coin.glb',
+  tree1: QQN + 'CommonTree_1.glb',
+  tree2: QQN + 'CommonTree_3.glb',
+  tree3: QQN + 'CommonTree_Autumn_2.glb',
+  pine1: QQN + 'PineTree_2.glb',
+  rock1: QQN + 'Rock_2.glb',
+  rockBig: QQN + 'Rock_7.glb',
+  rockMoss: QQN + 'Rock_Moss_4.glb',
+  rockSnow: QQN + 'Rock_Snow_2.glb',
+  bush1: QQN + 'Bush_1.glb',
+  berry1: QQN + 'BushBerries_1.glb',
+  grasstuft: QQN + 'Grass.glb',
+  flowers1: QQN + 'Flowers.glb',
+  stump1: QQN + 'TreeStump.glb',
+  log1: QQN + 'WoodLog.glb',
+  stand1: QQV + 'MarketStand_1.glb',
+  stand2: QQV + 'MarketStand_2.glb',
+  bench1: QQV + 'Bench_1.glb',
+  bench2: QQV + 'Bench_2.glb',
+  cartV: QQV + 'Cart.glb',
+  crateV: QQV + 'Crate.glb',
+  hayV: QQV + 'Hay.glb',
+  wellV: QQV + 'Well.glb',
+  bonfireV: QQV + 'Bonfire_Lit.glb',
+  fenceV: QQV + 'Fence.glb',
+  gazeboV: QQV + 'Gazebo.glb',
+  bagsV: QQV + 'Bags.glb',
+  packV: QQV + 'Package_1.glb'
 };
 const MODELS = {};
 
@@ -1559,6 +1809,49 @@ function sfx(freq, dur = 0.12, type = 'square', vol = 0.12, slide = 0) {
   } catch (e) {}
 }
 
+const MELODY = [
+  [523, 2], [587, 2], [659, 2], [784, 3], [659, 1], [587, 2], [523, 4],
+  [440, 2], [523, 2], [587, 3], [523, 1], [440, 2], [392, 4],
+  [523, 2], [659, 2], [784, 2], [880, 3], [784, 1], [659, 2], [587, 4],
+  [523, 2], [587, 2], [659, 2], [523, 3], [440, 1], [523, 4], [392, 6]
+];
+let musicTimer = null, musicGain = null, birdT = 3;
+function startMusic() {
+  if (!audioCtx || musicTimer) return;
+  try {
+    musicGain = audioCtx.createGain();
+    musicGain.gain.value = 0.055;
+    musicGain.connect(audioCtx.destination);
+  } catch (e) { return; }
+  let note = 0, nextT = audioCtx.currentTime + 0.3;
+  const beat = 0.3;
+  musicTimer = setInterval(() => {
+    if (!audioCtx || audioCtx.state === 'closed') return;
+    while (nextT < audioCtx.currentTime + 0.8) {
+      const [f, steps] = MELODY[note % MELODY.length];
+      const dur = steps * beat;
+      try {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, nextT);
+        g.gain.exponentialRampToValueAtTime(1, nextT + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, nextT + dur * 0.95);
+        o.connect(g).connect(musicGain);
+        o.start(nextT); o.stop(nextT + dur);
+        const o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+        o2.type = 'sine'; o2.frequency.value = f / 2;
+        g2.gain.setValueAtTime(0.0001, nextT);
+        g2.gain.exponentialRampToValueAtTime(0.6, nextT + 0.05);
+        g2.gain.exponentialRampToValueAtTime(0.001, nextT + dur * 0.95);
+        o2.connect(g2).connect(musicGain);
+        o2.start(nextT); o2.stop(nextT + dur);
+      } catch (e) {}
+      nextT += dur;
+      note++;
+    }
+  }, 250);
+}
+
 /* ---------------- HUD & niveaux ---------------- */
 function toast(msg) {
   const t = document.createElement('div');
@@ -1741,6 +2034,7 @@ function playerAttack() {
   state.attacking = true; state.attackT = 0; state.hitSet = new Set();
   if (player.acts.attack) setPlayerAction('attack');
   sfx(280, 0.08, 'triangle', 0.08, 140);
+  sfx(600, 0.1, 'sine', 0.05, -420);
   const w = WEAPONS[state.weapon];
   const rr = Math.max(1.6, w.range * 0.72);
   const slash = new THREE.Mesh(
@@ -1800,6 +2094,7 @@ function applyHitToMob(mob, dmg) {
     if (Math.random() < 0.3) makePickup('heart', mob.x, mob.z);
     else if (Math.random() < 0.5) makePickup('coins', mob.x, mob.z, Math.floor(mob.def.coins / 2));
     if (mob.def.boss) {
+      sfx(523, 0.5, 'triangle', 0.15, 260);
       toast('👑 Le Gardien est vaincu !');
       makePickup('crown', mob.x + 1, mob.z);
       state.level = 2;
@@ -2083,6 +2378,11 @@ function doInteract() {
   if (it.type === 'npc') { openDialogue(it.npc); return; }
   if (it.type === 'treasureDoor') { openTreasureDoor(); return; }
   it.opened = true;
+  if (it.openG) {
+    while (it.group.children.length) it.group.remove(it.group.children[0]);
+    it.group.add(it.openG);
+  }
+  burst(it.x, 0.9, it.z, 0xffd873, 10, { speed: 2.5, up: 3.5 });
   sfx(220, 0.25, 'triangle', 0.1, 80);
   if (it.loot === 'key') makePickup('key', it.x, it.z + 0.5);
   else if (it.loot === 'heart') makePickup('heart', it.x, it.z + 0.5);
@@ -2100,6 +2400,8 @@ function startCinematic() {
   world.treasureDoor.userData.opening = true;
   const ci = world.colliders.indexOf(world.treasureDoorCol);
   if (ci >= 0) world.colliders.splice(ci, 1);
+  sfx(46, 2.6, 'sawtooth', 0.18, 26);
+  sfx(34, 3.2, 'sine', 0.22, 12);
   document.body.classList.add('cine');
   document.getElementById('cineTitle').textContent = '🗝️ Les 3 clés résonnent… LE CHÂTEAU S\'OUVRE !';
   applyLevelAmbiance();
@@ -2305,7 +2607,15 @@ function animate() {
   updateNPCs(dt);
   updateAmbient(dt);
   updatePickups(dt);
+  updateAuras(dt);
   updateParticles(dt);
+  birdT -= dt;
+  if (birdT <= 0 && !state.cine) {
+    birdT = 4 + Math.random() * 7;
+    const f = 1600 + Math.random() * 900;
+    sfx(f, 0.07, 'sine', 0.018, 400);
+    setTimeout(() => sfx(f * 1.12, 0.06, 'sine', 0.014, -200), 120);
+  }
   updateSlashes(dt);
   updateFlames(dt);
   updateDmgNums(dt);
@@ -2360,6 +2670,7 @@ async function init() {
   buildKeep();
   buildGrandCastle();
   buildProps();
+  buildScenery();
   initParticles();
   initRings();
   initDmgNums();
@@ -2382,6 +2693,19 @@ async function init() {
   document.getElementById('playBtn').addEventListener('click', () => {
     document.getElementById('intro').style.display = 'none';
     if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (audioCtx) { try { audioCtx.resume().catch(() => {}); } catch (e) {} }
+    startMusic();
+    try {
+      const el = document.documentElement;
+      const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+      if (fn) {
+        const p = fn.call(el);
+        if (p && p.catch) p.catch(() => {});
+      }
+    } catch (e) {}
+    try {
+      if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+    } catch (e) {}
     running = true;
   });
 
