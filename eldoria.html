@@ -191,6 +191,17 @@ function makeTex(size, draw, repX = 1, repY = 1) {
   return t;
 }
 function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function rrect(g, x, y, w, h, rad) {
+  rad = Math.min(rad, w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + rad, y);
+  g.arcTo(x + w, y, x + w, y + h, rad);
+  g.arcTo(x + w, y + h, x, y + h, rad);
+  g.arcTo(x, y + h, x, y, rad);
+  g.arcTo(x, y, x + w, y, rad);
+  g.closePath();
+  g.fill();
+}
 
 const TEX = {};
 function buildTextures() {
@@ -215,32 +226,46 @@ function buildTextures() {
       if (r() < .3) { g.fillStyle = 'rgba(60,110,60,.25)'; g.fillRect(col*s/3+off+3, row*bh+3, s/3-6, 5); }
     }
   }, 3, 1.5);
-  TEX.floor = makeTex(256, (g, s) => {
-    g.fillStyle = '#4f4636'; g.fillRect(0, 0, s, s);
-    const r = rnd(31);
-    const tones = ['#8d8474', '#7e7666', '#968d7c', '#736c5d', '#a19786', '#877e6d'];
-    const cell = s / 4;
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-      const cx = i * cell + cell / 2 + (j % 2 ? cell * 0.22 : -cell * 0.22);
-      const cy = j * cell + cell / 2;
-      g.fillStyle = tones[(i * 3 + j * 5 + (r() * 6 | 0)) % 6];
-      g.beginPath();
-      g.ellipse(cx, cy, cell * (0.38 + r() * 0.08), cell * (0.3 + r() * 0.07), r() * 3, 0, 7);
-      g.fill();
-      g.strokeStyle = 'rgba(52,44,30,.55)';
-      g.lineWidth = 2.5;
-      g.stroke();
-      g.fillStyle = 'rgba(255,244,220,.13)';
-      g.beginPath();
-      g.ellipse(cx - cell * 0.08, cy - cell * 0.1, cell * 0.16, cell * 0.1, r(), 0, 7);
-      g.fill();
+  TEX.floor = makeTex(512, (g, s) => {
+    g.fillStyle = '#37342d'; g.fillRect(0, 0, s, s);
+    const r = rnd(47);
+    const pal = ['#8d867a', '#9a9184', '#7f7869', '#a49a8a', '#8a8172', '#746d5f', '#948a7c', '#6d675b'];
+    const n = 5, cell = s / n;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const off = (j % 2) ? cell * 0.5 : 0;
+      const cx = ((i * cell + cell / 2 + off + (r() - .5) * cell * 0.14) % s + s) % s;
+      const cy = j * cell + cell / 2 + (r() - .5) * cell * 0.1;
+      const w = cell * (0.8 + r() * 0.1), h = cell * (0.62 + r() * 0.14);
+      const col = pal[(r() * pal.length) | 0];
+      const speck = r() < .45;
+      const drawStone = x => {
+        g.fillStyle = 'rgba(18,15,11,.6)';
+        rrect(g, x - w / 2 + 4, cy - h / 2 + 6, w, h, cell * 0.18);
+        g.fillStyle = col;
+        rrect(g, x - w / 2, cy - h / 2, w, h, cell * 0.18);
+        g.fillStyle = 'rgba(255,248,230,.17)';
+        rrect(g, x - w / 2 + w * 0.07, cy - h / 2 + h * 0.06, w * 0.86, h * 0.3, cell * 0.13);
+        g.fillStyle = 'rgba(15,12,8,.2)';
+        rrect(g, x - w / 2 + w * 0.07, cy + h * 0.1, w * 0.86, h * 0.32, cell * 0.13);
+        if (speck) {
+          g.fillStyle = 'rgba(255,250,238,.05)';
+          for (let d = 0; d < 5; d++) rrect(g, x - w / 2 + w * (0.12 + r() * 0.6), cy - h / 2 + h * (0.14 + r() * 0.6), w * 0.14, h * 0.1, 3);
+        }
+      };
+      for (const dx of [-s, 0, s]) {
+        if (cx + dx + w / 2 < 0 || cx + dx - w / 2 > s) continue;
+        drawStone(cx + dx);
+      }
     }
-    for (let k = 0; k < 60; k++) {
-      g.fillStyle = 'rgba(70,110,55,' + (0.12 + r() * 0.2) + ')';
-      g.beginPath(); g.ellipse(r() * s, r() * s, 2 + r() * 6, 2 + r() * 4, r() * 3, 0, 7); g.fill();
+    for (let k = 0; k < 46; k++) {
+      g.fillStyle = 'rgba(92,112,60,' + (0.04 + r() * 0.09) + ')';
+      g.beginPath(); g.ellipse(r() * s, r() * s, 12 + r() * 34, 9 + r() * 22, r() * 3, 0, 7); g.fill();
     }
-    for (let k = 0; k < 140; k++) { g.fillStyle = 'rgba(0,0,0,' + (r() * .14) + ')'; g.fillRect(r() * s, r() * s, 2.5, 2.5); }
-  }, 14, 14);
+    for (let k = 0; k < 300; k++) {
+      g.fillStyle = r() < .5 ? 'rgba(255,250,240,' + (r() * .05) + ')' : 'rgba(0,0,0,' + (r() * .07) + ')';
+      g.fillRect(r() * s, r() * s, 2 + r() * 4, 2 + r() * 4);
+    }
+  }, 9, 9);
   TEX.wood = makeTex(128, (g, s) => {
     g.fillStyle = '#7a5230'; g.fillRect(0, 0, s, s);
     const r = rnd(11);
@@ -883,7 +908,7 @@ function buildScenery() {
     if (t) {
       t.rotation.y = i * 1.3;
       addModel(t, x, 0, z);
-      addCollider(x, z, 1.1, 1.1);
+      addCollider(x, z, 0.85, 0.85);
     }
   });
   const outSpots = [[-58, 12], [58, 14], [-60, -14], [62, -20], [-58, 44], [58, 52], [-44, 58], [44, 60], [-30, -58], [30, -58], [-48, 24], [50, 26], [-48, -28], [48, -30], [-34, 52], [36, 54]];
@@ -892,7 +917,7 @@ function buildScenery() {
     if (t) {
       t.rotation.y = i * 2.1;
       addModel(t, x, 0, z);
-      addCollider(x, z, 1.1, 1.1);
+      addCollider(x, z, 0.85, 0.85);
     }
   });
   const bushSpots = [[-24, 10], [26, 12], [-34, 22], [36, 24], [-18, 34], [20, 36], [-52, 20], [52, 22], [-26, -22], [28, -26], [-44, 34], [46, -14], [-12, 26], [14, 28], [-60, 36], [60, 40], [-36, 52], [40, -46], [-20, -36], [22, -38]];
@@ -917,7 +942,7 @@ function buildScenery() {
     if (r) {
       r.rotation.y = i * 2.4;
       addModel(r, x, 0, z);
-      addCollider(x, z, 2.2, 2.2);
+      addCollider(x, z, 1.6, 1.6);
     }
   });
   addModel(propInstance('stump1', 1.4), -12, 0, 40);
@@ -950,7 +975,9 @@ function buildScenery() {
     if (d) {
       d.rotation.y = ry;
       addModel(d, x, 0, z);
-      if (key !== 'hayV' && key !== 'fenceV') addCollider(x, z, 1.6, 1.6);
+      const FOOT = { stand1: [1.5, 1.0], stand2: [1.5, 1.0], bench1: [1.8, 0.6], bench2: [1.8, 0.6], cartV: [2.6, 1.2], crateV: [1.0, 1.0], bagsV: [1.1, 1.1], packV: [0.9, 0.9], wellV: [1.8, 1.8], gazeboV: [1.0, 1.0], bonfireV: [0.9, 0.9] };
+      const fp = FOOT[key];
+      if (fp) addCollider(x, z, fp[0], fp[1]);
     }
   }
   const hillSpots = [[-78, 62, 26, 9], [82, 60, 30, 11], [-86, -58, 28, 10], [78, -66, 24, 8], [-30, 86, 30, 12], [36, 90, 26, 9], [90, 6, 22, 7], [-92, -14, 24, 8], [-20, -88, 28, 10], [22, -92, 26, 9]];
@@ -1657,6 +1684,29 @@ function spawnWave(index) {
   for (const [t, x, z] of WAVES[index]) spawnMonster(t, x, z);
 }
 
+const KEY_CAMPS = [
+  { x: -34, z: -34, gap: Math.PI / 2, guards: ['knight', 'skelWar', 'skelWar'] },
+  { x: 34, z: -34, gap: -Math.PI / 2, guards: ['skelMage', 'bandit', 'bandit'] },
+  { x: -34, z: 34, gap: 0, guards: ['cyclops', 'cyclops', 'bandit'] }
+];
+function spawnKeyGuards() {
+  for (const camp of KEY_CAMPS) {
+    for (let i = 0; i < 3; i++) {
+      const a = camp.gap + (Math.PI * 2 / 3) * (i + 0.5) + Math.PI;
+      spawnMonster(camp.guards[i], camp.x + Math.cos(a) * 3.6, camp.z + Math.sin(a) * 3.6);
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = camp.gap + (Math.PI * 2 / 3) * (i + 0.5);
+      const rx = camp.x + Math.cos(a) * 2.3, rz = camp.z + Math.sin(a) * 2.3;
+      const rk = propInstance(i === 1 ? 'rockMoss' : 'rock1', 2.4);
+      if (rk) { rk.rotation.y = i * 2.1; addModel(rk, rx, 0, rz); }
+      addCollider(rx, rz, 1.5, 1.5);
+    }
+    const bf = propInstance('bonfireV', 1.4);
+    if (bf) addModel(bf, camp.x + Math.cos(camp.gap + Math.PI) * 4.6, 0, camp.z + Math.sin(camp.gap + Math.PI) * 4.6);
+  }
+}
+
 /* ---------------- Animaux ambiants (GLB animes) ---------------- */
 function spawnAmbientAnimals() {
   for (const [x, z] of [[-52, 26], [54, -8], [-50, -30]]) {
@@ -2281,7 +2331,7 @@ const NPC_DEFS = [
   { key: 'knight', name: 'Capitaine Aldric', x: -3.5, z: 17, face: 0.9, tint: 0x9fb4d8,
     lines: [
       'Halte, voyageur ! La grande porte du château est scellée par un sortilège.',
-      'Il faut réunir les 3 clés dorées : elles apparaissent aux coins de la cour quand la nuit tombe.',
+      'Il faut réunir les 3 clés dorées : chaque coin de la cour abrite un camp gardé par des monstres. Suis les colonnes de lumière !',
       'Une fois la porte ouverte, le Gardien de Golem t\'attendra à l\'intérieur. Sois prêt !'
     ] },
   { key: 'npcRogue', name: 'Maera la Marchande', x: -11, z: 24, face: 0.84,
@@ -2678,6 +2728,7 @@ async function init() {
   buildPlayer();
   spawnNPCs();
   spawnWave(0);
+  spawnKeyGuards();
   spawnAmbientAnimals();
   makePickup('key', -34, -34);
   makePickup('key', 34, -34);
