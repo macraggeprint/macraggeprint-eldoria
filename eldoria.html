@@ -446,8 +446,8 @@ function buildWalls() {
   for (const sx of [-10.6, 10.6]) {
     if (wallPiece('qwatch', sx, half, 0)) addCollider(sx, half, 5.6, 5.6);
   }
-  buildTorch(-4.8, 0, half - 2.8, true);
-  buildTorch(4.8, 0, half - 2.8, true);
+  buildTorch(-4.8, half - 2.8, true);
+  buildTorch(4.8, half - 2.8, true);
 }
 
 function buildKeep() {
@@ -603,8 +603,10 @@ function buildEnterableCastle() {
     const col = propInstance('p_column', 7.5);
     if (col) { col.position.set(sx, 0, -14); scene.add(regGLB(col)); addCollider(sx, -14, 1.3, 1.3); }
   }
-  buildTorch(-1.5, 0, -5, true);
-  buildTorch(4.5, 0, -5, true);
+  buildTorch(-1.5, -5, true);
+  buildTorch(4.5, -5, true);
+  buildWallTorch(6.45, 0, -1, -Math.PI / 2, true);
+  buildWallTorch(-5.45, 0, -1, Math.PI / 2, false);
   for (const [x, z] of [[-9, 1], [9.4, 2.5]]) {
     const wr = propInstance('wrack', 2.2);
     if (wr) { wr.position.set(x, 0, z); scene.add(regGLB(wr)); addCollider(x, z, 1.6, 1); }
@@ -668,33 +670,50 @@ function buildKeepFallback() {
   world.interactives.push(world.treasureDoorIt);
 }
 
-function buildTorch(x, y, z, withLight) {
-  let t = propInstance('p_torch', 1.2);
+function buildTorch(x, z, withLight) {
+  const H = 2.2;
+  const t = propInstance('p_torchS', H);
+  const g = t || new THREE.Group();
   if (!t) {
-    t = new THREE.Group();
-    t.add(cyl(0.09, 0.12, 0.7, MAT.woodD, 0, -0.2, 0, 6));
-    t.add(cyl(0.22, 0.12, 0.3, MAT.dark, 0, 0.25, 0, 8));
+    g.add(cyl(0.09, 0.13, 1.7, MAT.woodD, 0, 0.85, 0, 6));
+    g.add(cyl(0.2, 0.11, 0.35, MAT.dark, 0, 1.75, 0, 8));
   }
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 7), MAT.flame.clone());
-  flame.position.y = t.userData.glb ? 0.85 : 0.65; t.add(flame);
-  world.flames.push(flame);
   if (withLight) {
+    const top = t ? H : 1.95;
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.62, 7), MAT.flame.clone());
+    flame.position.y = top - 0.15; g.add(flame);
+    world.flames.push(flame);
     const li = new THREE.PointLight(0xff9540, 14, 16, 1.6);
-    li.position.y = 0.9; t.add(li);
+    li.position.y = top + 0.1; g.add(li);
     flame.userData.light = li;
   }
-  t.position.set(x, y, z);
-  scene.add(t.userData.glb ? regGLB(t) : reg(t));
+  g.position.set(x, 0, z);
+  scene.add(t ? regGLB(g) : reg(g));
+}
+
+function buildWallTorch(x, y, z, ry, withLight) {
+  const t = propInstance('p_torchW', 1.5);
+  if (!t) return;
+  t.position.set(x, y, z); t.rotation.y = ry;
+  if (withLight) {
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 7), MAT.flame.clone());
+    flame.position.set(0, 1.3, 0.55); t.add(flame);
+    world.flames.push(flame);
+    const li = new THREE.PointLight(0xff9540, 13, 15, 1.6);
+    li.position.set(0, 1.45, 0.6); t.add(li);
+    flame.userData.light = li;
+  }
+  scene.add(regGLB(t));
 }
 
 function buildProps() {
   let lit = 0;
   const torchSpots = [
-    [-5, 0, 3], [5, 0, 3], [-12, 0, -3.2], [12, 0, -3.2], [-12, 0, -12], [12, 0, -12],
-    [-11.2, 0, -15.2], [12, 0, -15], [-6.6, 0, 10.6], [6.6, 0, 10.6],
-    [-20, 0, 20], [20, 0, 20], [-20, 0, -20], [20, 0, -20], [-30, 0, 8], [30, 0, 8], [-8, 0, 30], [8, 0, 30]
+    [-5, 3], [5, 3], [-12, -3.2], [12, -3.2], [-12, -12], [12, -12],
+    [-12, -15.2], [12, -15.2], [-6.6, 10.6], [6.6, 10.6],
+    [-20, 20], [20, 20], [-20, -20], [20, -20], [-30, 8], [30, 8], [-8, 30], [8, 30]
   ];
-  for (const [x, y, z] of torchSpots) buildTorch(x, y, z, lit++ < 5);
+  for (const [x, z] of torchSpots) buildTorch(x, z, lit++ < 5);
 
   for (const [x, z] of [[-23, 16], [23, 16], [-23, -14], [23, -14]]) {
     const s = new THREE.Group();
@@ -711,7 +730,7 @@ function buildProps() {
     const fl = propInstance(k, 3.6);
     if (fl) { fl.position.set(x, 0, z); fl.rotation.y = Math.random() * 0.6 - 0.3; scene.add(regGLB(fl)); }
   }
-  for (const [x, z, ry] of [[-5.35, 3, Math.PI / 2], [6.3, 3, -Math.PI / 2], [-6.85, -5, Math.PI / 2], [6.3, -5, -Math.PI / 2]]) {
+  for (const [x, z, ry] of [[-5.35, 3, Math.PI / 2], [6.3, 3, -Math.PI / 2], [-5.35, -1.5, Math.PI / 2], [6.3, -5, -Math.PI / 2]]) {
     const sw = propInstance('p_swordwall', 1.5);
     if (sw) { sw.position.set(x, 1.9, z); sw.rotation.y = ry; scene.add(regGLB(sw)); }
   }
@@ -722,8 +741,14 @@ function buildProps() {
   addModel(propInstance('d_candleT', 0.5), -1.6, 0, -7.6);
   addModel(propInstance('d_candleT', 0.5), 2.7, 0, -8.1);
   addModel(propInstance('d_keyring', 0.7), -5.35, 2.4, 0.6);
-  addModel(propInstance('d_swordB', 1.5), -20, 1.9, 40.9);
-  addModel(propInstance('d_swordB', 1.5), 20, 1.9, 40.9);
+  const sb1 = propInstance('d_swordB', 1.5);
+  if (sb1) { sb1.position.set(-4.6, 0, 10.85); sb1.rotation.set(-0.18, 0, 0.05); scene.add(regGLB(sb1)); }
+  const sb2 = propInstance('d_swordB', 1.5);
+  if (sb2) { sb2.position.set(4.6, 0, 10.85); sb2.rotation.set(-0.18, 0, -0.05); scene.add(regGLB(sb2)); }
+  for (const [k, x, z, ry] of [['d_bannerR', -5.85, -2.2, Math.PI / 2], ['d_bannerB', 6.85, -3.5, -Math.PI / 2], ['d_bannerR', 6.85, 6, -Math.PI / 2], ['d_bannerB', -5.85, 4, Math.PI / 2]]) {
+    const bn = propInstance(k, 2.6);
+    if (bn) { bn.position.set(x, 1, z); bn.rotation.y = ry; scene.add(regGLB(bn)); }
+  }
   addModel(propInstance('d_stairs', 3), -13.5, 0, -13.5);
   addModel(propInstance('d_shelfC', 2.4), -12, 0, -9.6);
   addModel(propInstance('d_boxD', 1), 10.5, 0, 10);
@@ -787,19 +812,26 @@ function buildProps() {
   for (const [x, z] of [[-6, -4], [6, -4]]) {
     const tb = propInstance('p_table', 5);
     if (tb) {
+      const tbb = new THREE.Box3().setFromObject(tb);
+      tb.scale.setScalar(tb.scale.x * 1.2 / Math.max(0.01, tbb.max.y - tbb.min.y));
       tb.position.set(x, 0, z); scene.add(regGLB(tb));
     } else {
       const tb0 = new THREE.Group();
-      tb0.add(box(4.6, 0.22, 1.6, MAT.wood, 0, 1.05, 0));
-      for (const lx of [-2, 2]) for (const lz of [-0.6, 0.6]) tb0.add(box(0.18, 1, 0.18, MAT.woodD, lx, 0.5, lz));
+      tb0.add(box(2.4, 0.22, 4.6, MAT.wood, 0, 1.05, 0));
+      for (const lx of [-0.6, 0.6]) for (const lz of [-2, 2]) tb0.add(box(0.18, 1, 0.18, MAT.woodD, lx, 0.5, lz));
       tb0.position.set(x, 0, z); scene.add(reg(tb0));
     }
-    addCollider(x, z, 4.6, 1.8);
+    addCollider(x, z, 2.7, 5.1);
     for (const i of [-1, 1]) {
       const bench = propInstance('p_stool', 0.9);
-      if (bench) { bench.position.set(x, 0, z + i * 1.7); scene.add(regGLB(bench)); }
+      if (bench) { bench.position.set(x + i * 1.9, 0, z); scene.add(regGLB(bench)); }
     }
-    addModel(propInstance('p_chair', 1.1), x + 2.9, 0, z);
+    addModel(propInstance('p_chair', 1.1), x, 0, z + 2.9);
+    addModel(propInstance('d_plate', 0.45), x - 0.6, 1.2, z - 1.2);
+    addModel(propInstance('d_plate2', 0.45), x + 0.6, 1.2, z - 0.4);
+    addModel(propInstance('d_bottleA', 0.5), x - 0.4, 1.2, z + 0.8);
+    addModel(propInstance('d_bottleG', 0.45), x + 0.5, 1.2, z + 1.4);
+    addModel(propInstance('d_candleT', 0.4), x, 1.2, z);
   }
   for (const [x, z] of [[-10.1, -10.1], [10.1, -10.1]]) addModel(propInstance('p_tableS', 1.9), x, 0, z);
   addModel(propInstance('d_candleT', 0.6), -3.2, 0, -11.2);
@@ -1232,7 +1264,15 @@ const MODEL_URLS = {
   qgate:   'https://cdn.jsdelivr.net/gh/trebeljahr/quaternius-showcase@main/public/glb/modular_medieval_buildings_pack/TallWallEntrance.glb',
   qtower:  'https://cdn.jsdelivr.net/gh/trebeljahr/quaternius-showcase@main/public/glb/modular_medieval_buildings_pack/PointyTower.glb',
   qwatch:  'https://cdn.jsdelivr.net/gh/trebeljahr/quaternius-showcase@main/public/glb/modular_medieval_buildings_pack/Watchtower.glb',
-  horse:   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Horse.glb',
+  horse:   QQB + 'animals_pack/Horse.glb',
+  a_horseW: QQB + 'animals_pack/Horse_White.glb',
+  a_deer:  QQB + 'animals_pack/Deer.glb',
+  a_stag:  QQB + 'animals_pack/Stag.glb',
+  a_cow:   QQB + 'animals_pack/Cow.glb',
+  a_bull:  QQB + 'animals_pack/Bull.glb',
+  a_donkey: QQB + 'animals_pack/Donkey.glb',
+  a_alpaca: QQB + 'animals_pack/Alpaca.glb',
+  a_husky: QQB + 'animals_pack/Husky.glb',
   fox:     KSK + 'Skeleton_Minion.glb',
   skelWar: KSK + 'Skeleton_Warrior.glb',
   skelMage: KSK + 'Skeleton_Mage.glb',
@@ -1283,7 +1323,8 @@ const MODEL_URLS = {
   p_trunkA:  KDR + 'trunk_large_A.gltf.glb',
   p_trunkB:  KDR + 'trunk_medium_A.gltf.glb',
   p_bed:     KDR + 'bed_decorated.gltf.glb',
-  p_torch:   KDR + 'torch_lit.gltf.glb',
+  p_torchS:  KDR + 'torch.gltf.glb',
+  p_torchW:  KDR + 'torch_mounted.gltf.glb',
   d_boxS:    KDR + 'box_small.gltf.glb',
   d_boxSt:   KDR + 'box_stacked.gltf.glb',
   d_boxD:    KDR + 'box_small_decorated.gltf.glb',
@@ -1301,6 +1342,12 @@ const MODEL_URLS = {
   d_stairs:  KDR + 'stairs_wood.gltf.glb',
   d_swordB:  KDR + 'sword_shield_broken.gltf.glb',
   d_wallshelf: KDR + 'wall_shelves.gltf.glb',
+  d_bottleA: KDR + 'bottle_A_brown.gltf.glb',
+  d_bottleG: KDR + 'bottle_A_green.gltf.glb',
+  d_plate:   KDR + 'plate_food_A.gltf.glb',
+  d_plate2:  KDR + 'plate_food_B.gltf.glb',
+  d_bannerR: KDR + 'banner_patternA_red.gltf.glb',
+  d_bannerB: KDR + 'banner_patternA_blue.gltf.glb',
   d_barrier: KDR + 'barrier.gltf.glb',
   d_bedfloor: KDR + 'bed_floor.gltf.glb',
   flag_red: KHP + 'flag_red.gltf',
@@ -1496,6 +1543,7 @@ function makeGLBCharacter(key, targetH, faceCorrection, tint) {
     run:    mk(findClip(key, ['run', 'gallop', 'flying', 'flap'])),
     attack: mk(findClip(key, ['punch', 'attack', 'bite', 'jump'])),
     death:  mk(findClip(key, ['death', 'die'])),
+    eat:    mk(findClip(key, ['eat'])),
     jumpStart: mk(findClip(key, ['jump_start'])),
     jumpAir:   mk(findClip(key, ['jump_idle'])),
     jumpFull:  mk(findClip(key, ['jump_full_long', 'jump_full'])),
@@ -1781,13 +1829,22 @@ function spawnKeyGuards() {
 
 /* ---------------- Animaux ambiants (GLB animes) ---------------- */
 function spawnAmbientAnimals() {
-  for (const [x, z] of [[-52, 26], [54, -8], [-50, -30]]) {
-    const built = makeGLBCharacter('horse', 1.4, 0);
-    if (!built) break;
+  const animals = [
+    ['a_horseW', 1.7, 6, 58], ['a_horse', 1.7, 10, 61], ['a_horse', 1.55, -12, 60],
+    ['a_deer', 1.5, -45, -20], ['a_deer', 1.35, -49, -12], ['a_stag', 1.7, -52, -18],
+    ['a_deer', 1.4, 47, -34], ['a_stag', 1.6, 51, -40],
+    ['a_cow', 1.5, 17, 55], ['a_cow', 1.45, 21, 58], ['a_bull', 1.6, 25, 53],
+    ['a_donkey', 1.4, -56, 54], ['a_alpaca', 1.3, -9, 64], ['a_alpaca', 1.2, -14, 66],
+    ['a_husky', 0.9, 68, 50]
+  ];
+  for (const [k, h, x, z] of animals) {
+    const built = makeGLBCharacter(k, h, 0);
+    if (!built) continue;
     built.group.position.set(x, 0, z);
     scene.add(regGLB(built.group));
-    world.ambient.push({ kind: 'horse', group: built.group, mixer: built.mixer,
-      x, z, angle: Math.random() * Math.PI * 2, speed: 0.35, t: Math.random() * 10, homeX: x, homeZ: z });
+    world.ambient.push({ kind: 'graze', group: built.group, mixer: built.mixer, acts: built.acts,
+      x, z, angle: Math.random() * Math.PI * 2, t: Math.random() * 10, homeX: x, homeZ: z,
+      actT: 1 + Math.random() * 3, act: 'idle', wander: null, currentAct: null });
   }
 }
 
@@ -1801,6 +1858,27 @@ function updateAmbient(dt) {
       const z = a.cz + Math.sin(a.angle) * a.radius;
       a.group.position.set(x, a.height + Math.sin(t * 2 + a.angle) * 0.6, z);
       a.group.rotation.y = -a.angle;
+    } else if (a.kind === 'graze') {
+      a.t += dt;
+      a.actT -= dt;
+      if (a.actT <= 0) {
+        const r = Math.random();
+        a.act = (r < 0.4 && a.acts.eat) ? 'eat' : (r < 0.72 ? 'idle' : 'walk');
+        a.actT = a.act === 'eat' ? 3.5 + Math.random() * 4 : 2 + Math.random() * 3;
+        if (a.act === 'walk') {
+          const w = Math.random() * Math.PI * 2;
+          a.wander = { x: Math.cos(w), z: Math.sin(w) };
+        }
+        setAction(a, a.act === 'walk' ? 'walk' : a.act);
+      }
+      if (a.act === 'walk' && a.wander) {
+        const nx = a.x + a.wander.x * dt * 1.1, nz = a.z + a.wander.z * dt * 1.1;
+        if (Math.hypot(nx - a.homeX, nz - a.homeZ) < 7) {
+          a.x = nx; a.z = nz;
+          a.group.rotation.y = Math.atan2(a.wander.x, a.wander.z);
+        } else a.actT = 0;
+      }
+      a.group.position.set(a.x, 0, a.z);
     } else {
       a.t += dt;
       a.angle += Math.sin(a.t * 0.3) * dt * 0.4;
@@ -2249,13 +2327,13 @@ function updatePlayerAttack(dt) {
       const diff = Math.abs(((ang - state.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
       if (diff > 1.3) continue;
       state.hitSet.add(mob);
-      applyHitToMob(mob, w.dmg);
+      applyHitToMob(mob, Math.round(w.dmg * (1 + 0.35 * state.level)));
     }
   }
 }
 
 function damagePlayer(dmg, fromX, fromZ) {
-  if (state.invuln > 0 || state.dead) return;
+  if (state.invuln > 0 || state.dead || state.cine) return;
   state.hp -= dmg;
   state.invuln = 0.7;
   flashVignette();
@@ -2521,7 +2599,6 @@ function startCinematic() {
   if (state.doorOpened || state.cine) return;
   state.doorOpened = true;
   state.cine = { t: 0, dur: 7 };
-  state.invuln = Math.max(state.invuln, 7.5);
   state.level = 1;
   world.treasureDoorIt.opened = true;
   world.treasureDoor.userData.opening = true;
