@@ -98,6 +98,7 @@ let levelGroup = null;
 let spawnCell = null, exitCell = null, valveCells = [];
 const items = [];
 const valves = [];
+const wardrobes = [];
 const monsters = [];
 const notesFound = save.notes.filter(i => i >= 0 && i < 8);
 const isHard = () => save.hard;
@@ -290,6 +291,7 @@ function clearLevel() {
   floorCells = [];
   items.length = 0;
   valves.length = 0;
+  wardrobes.length = 0;
   for (const m of monsters) scene.remove(m.model.group);
   monsters.length = 0;
 }
@@ -352,6 +354,7 @@ function buildLevel(idx) {
   }
 
   buildProps();
+  buildWardrobes();
   buildDebris();
   buildDust();
   spawnLevelItems();
@@ -417,6 +420,193 @@ function buildProps() {
       levelGroup.add(bed);
     }
   }
+}
+
+// ---- armoires (cachettes) + décos supplémentaires ----
+function wardRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function buildWardrobe(cx, cz, rotY, rnd) {
+  const wood = new THREE.MeshStandardMaterial({ color: 0x4a3520, roughness: 0.85 });
+  const woodDark = new THREE.MeshStandardMaterial({ color: 0x33240f, roughness: 0.9 });
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.14, 2.1, 0.62), wood);
+  body.position.y = 1.05;
+  g.add(body);
+  const cornice = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.09, 0.7), woodDark);
+  cornice.position.y = 2.14;
+  g.add(cornice);
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.12, 0.68), woodDark);
+  plinth.position.y = 0.06;
+  g.add(plinth);
+  const doorGeo = new THREE.BoxGeometry(0.5, 1.86, 0.04);
+  const knobGeo = new THREE.SphereGeometry(0.028, 8, 8);
+  const knobMat = new THREE.MeshStandardMaterial({ color: 0xb9985a, roughness: 0.35, metalness: 0.85 });
+  for (const side of [-1, 1]) {
+    const door = new THREE.Mesh(doorGeo, woodDark);
+    door.position.set(side * 0.29, 1.07, 0.33);
+    door.geometry.translate(0, 0, 0);
+    door.position.x += side * 0.06;
+    door.rotation.y = -side * 0.12;
+    g.add(door);
+    const knob = new THREE.Mesh(knobGeo, knobMat);
+    knob.position.set(side * 0.08, 1.05, 0.36);
+    g.add(knob);
+  }
+  g.position.set(cx, 0, cz);
+  g.rotation.y = rotY;
+  g.traverse(o => { o.castShadow = true; o.receiveShadow = true; });
+  levelGroup.add(g);
+  wardrobes.push({ group: g, x: cx, z: cz, rotY });
+}
+function buildWardrobes() {
+  const rnd = wardRng(1337 + levelIdx * 7919);
+  const spots = floorCells.filter(s => s.ch === '.' &&
+    !(spawnCell && s.c === spawnCell.c && s.r === spawnCell.r) &&
+    !(exitCell && s.c === exitCell.c && s.r === exitCell.r) &&
+    !valveCells.some(v => v.c === s.c && v.r === s.r) &&
+    [[1,0],[-1,0],[0,1],[0,-1]].some(([dc, dr]) => isSolidCell(s.c + dc, s.r + dr)));
+  const taken = [];
+  const n = 3;
+  for (let i = 0; i < n; i++) {
+    let best = null, bestScore = -1;
+    for (let t = 0; t < 60; t++) {
+      const s = spots[Math.floor(rnd() * spots.length)];
+      if (!s) break;
+      if (taken.some(o => Math.abs(o.c - s.c) + Math.abs(o.r - s.r) < 6)) continue;
+      const dSpawn = Math.abs(s.c - (spawnCell ? spawnCell.c : 0)) + Math.abs(s.r - (spawnCell ? spawnCell.r : 0));
+      if (dSpawn < 4) continue;
+      const score = rnd();
+      if (score > bestScore) { bestScore = score; best = s; }
+    }
+    if (!best) continue;
+    taken.push(best);
+    const sides = [[1,0,Math.PI/2],[-1,0,-Math.PI/2],[0,1,0],[0,-1,Math.PI]].filter(s => isSolidCell(best.c + s[0], best.r + s[1]));
+    if (!sides.length) continue;
+    const side = sides[Math.floor(rnd() * sides.length)];
+    const cx = cellCenterX(best.c) + side[0] * (CELL / 2 - 0.42);
+    const cz = cellCenterZ(best.r) + side[1] * (CELL / 2 - 0.42);
+    buildWardrobe(cx, cz, side[2] + (rnd() - 0.5) * 0.06, rnd);
+  }
+  buildExtraProps(rnd);
+}
+function buildExtraProps(rnd) {
+  const crateMat = new THREE.MeshStandardMaterial({ color: 0x6b5230, roughness: 0.95 });
+  const crateMat2 = new THREE.MeshStandardMaterial({ color: 0x57431f, roughness: 0.95 });
+  const barrelMat = new THREE.MeshStandardMaterial({ color: 0x3f4a3a, roughness: 0.6, metalness: 0.55 });
+  const shelfMat = new THREE.MeshStandardMaterial({ color: 0x41301c, roughness: 0.9 });
+  const spots = floorCells.filter(s => s.ch === '.' &&
+    !wardrobes.some(w => Math.hypot(w.x - cellCenterX(s.c), w.z - cellCenterZ(s.r)) < CELL));
+  let n = 0;
+  for (let i = 0; i < 26 && n < 14; i++) {
+    const s = spots[Math.floor(rnd() * spots.length)];
+    if (!s) break;
+    if (Math.abs(s.c - (spawnCell ? spawnCell.c : 0)) + Math.abs(s.r - (spawnCell ? spawnCell.r : 0)) < 3) continue;
+    if (valveCells.some(v => v.c === s.c && v.r === s.r)) continue;
+    if (exitCell && s.c === exitCell.c && s.r === exitCell.r) continue;
+    n++;
+    const cx = cellCenterX(s.c) + (rnd() - 0.5) * 1.6, cz = cellCenterZ(s.r) + (rnd() - 0.5) * 1.6;
+    const kind = rnd();
+    if (kind < 0.34) {
+      for (let k = 0; k < 2 + Math.floor(rnd() * 2); k++) {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.5 + rnd() * 0.18, 0.42 + rnd() * 0.2, 0.5 + rnd() * 0.16), rnd() < 0.5 ? crateMat : crateMat2);
+        box.position.set(cx + (rnd() - 0.5) * 0.5, 0.24 + k * 0.44, cz + (rnd() - 0.5) * 0.5);
+        box.rotation.y = rnd() * Math.PI;
+        box.castShadow = true; box.receiveShadow = true;
+        levelGroup.add(box);
+      }
+    } else if (kind < 0.67) {
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.88, 14), barrelMat);
+      barrel.position.set(cx, 0.44, cz);
+      barrel.castShadow = true; barrel.receiveShadow = true;
+      levelGroup.add(barrel);
+      if (rnd() < 0.4) {
+        const b2 = barrel.clone();
+        b2.position.set(cx + 0.55, 0.44, cz + 0.2);
+        levelGroup.add(b2);
+      }
+    } else {
+      const shelf = new THREE.Group();
+      for (const [lx, lz] of [[-0.6, -0.22],[0.6, -0.22],[-0.6, 0.22],[0.6, 0.22]]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.05), shelfMat);
+        leg.position.set(lx, 0.75, lz);
+        shelf.add(leg);
+      }
+      for (const hy of [0.5, 1.0, 1.5]) {
+        const board = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.5), shelfMat);
+        board.position.y = hy;
+        shelf.add(board);
+      }
+      shelf.position.set(cx, 0, cz);
+      shelf.rotation.y = rnd() * Math.PI;
+      shelf.traverse(o => { o.castShadow = true; o.receiveShadow = true; });
+      levelGroup.add(shelf);
+    }
+  }
+}
+function resolveWardrobes(x, z, radius) {
+  for (const w of wardrobes) {
+    const dx = x - w.x, dz = z - w.z;
+    if (Math.abs(dx) > 1.2 || Math.abs(dz) > 1.2) continue;
+    const c = Math.cos(-w.rotY), s = Math.sin(-w.rotY);
+    const lx = dx * c - dz * s, lz = dx * s + dz * c;
+    const hx = 0.6, hz = 0.36;
+    const px = Math.max(-hx, Math.min(lx, hx)), pz = Math.max(-hz, Math.min(lz, hz));
+    const ox = lx - px, oz = lz - pz;
+    const d2 = ox * ox + oz * oz;
+    if (d2 >= radius * radius) continue;
+    const d = Math.sqrt(d2) || 0.001;
+    const push = (radius - d) / d;
+    let nx = lx + ox * push, nz = lz + oz * push;
+    if (d2 === 0) { nx = lx + hx + radius; }
+    const c2 = Math.cos(w.rotY), s2 = Math.sin(w.rotY);
+    x = w.x + nx * c2 - nz * s2;
+    z = w.z + nx * s2 + nz * c2;
+  }
+  return { x, z };
+}
+function nearestWardrobe() {
+  let best = null, bestD = 1.7;
+  for (const w of wardrobes) {
+    const fx = w.x + Math.sin(w.rotY) * 0.62, fz = w.z + Math.cos(w.rotY) * 0.62;
+    const d = Math.min(
+      Math.hypot(fx - player.x, fz - player.z),
+      Math.hypot(w.x - player.x, w.z - player.z));
+    if (d < bestD) { bestD = d; best = w; }
+  }
+  return best;
+}
+function hidePlayer(w) {
+  player.hidden = true;
+  player.hideW = w;
+  player.yaw = w.rotY;
+  player.pitch = 0;
+  player.preHide = { x: player.x, z: player.z };
+  playSample('door', { vol: 0.3, rate: 1.15, once: true });
+  playSample('breath', { vol: 0.22, loop: true, once: true });
+  const ov = $('hide-overlay');
+  if (ov) ov.classList.add('active');
+  toast('Tu retiens ton souffle. [ E ] pour sortir.', 2600);
+}
+function unhidePlayer() {
+  const w = player.hideW;
+  player.hidden = false;
+  player.hideW = null;
+  if (w) {
+    const fx = w.x + Math.sin(w.rotY) * 0.85, fz = w.z + Math.cos(w.rotY) * 0.85;
+    const np = collideMove(player.x, player.z, fx - player.x, fz - player.z, player.radius);
+    player.x = np.x; player.z = np.z;
+  }
+  stopSample('breath');
+  playSample('door', { vol: 0.26, rate: 1.3, once: true });
+  const ov = $('hide-overlay');
+  if (ov) ov.classList.remove('active');
 }
 
 // ---- débris (gravats, planches, papiers, sang) ----
@@ -673,6 +863,7 @@ const player = {
   stamina: 1, battery: 1, crouch: false,
   radius: 0.35, fuses: 0, valvesOpened: 0,
   alive: true, won: false, stepAcc: 0,
+  hidden: false, hideW: null,
 };
 const EYE_H = 1.68, EYE_CROUCH = 1.0;
 let bobT = 0, camShake = 0;
@@ -694,6 +885,7 @@ function collideMove(px, pz, dx, dz, radius) {
   let nx = px, nz = pz;
   if (!solid(px + dx, pz)) nx = px + dx;
   if (!solid(nx, pz + dz)) nz = pz + dz;
+  if (wardrobes.length) ({ x: nx, z: nz } = resolveWardrobes(nx, nz, radius));
   return { x: nx, z: nz };
 }
 
@@ -756,7 +948,7 @@ buildPistol();
 
 const _v3 = new THREE.Vector3();
 function shoot() {
-  if (!running || !player.alive || player.won || uiPaused()) return;
+  if (!running || !player.alive || player.won || uiPaused() || player.hidden) return;
   if (gunRig.reloading > 0) return;
   if (gunRig.mag <= 0) {
     playNoise(0.05, 2500, 0.08, 'highpass');
@@ -812,6 +1004,7 @@ function hitMonster(m) {
 function tryReload() {
   if (gunRig.reloading > 0 || gunRig.mag >= gunRig.magSize || gunRig.reserve <= 0) return;
   gunRig.reloading = 1.7;
+  playSample('reload', { vol: 0.45 });
   playNoise(0.08, 1800, 0.12, 'highpass');
   setTimeout(() => playNoise(0.07, 2400, 0.1, 'highpass'), 850);
 }
@@ -967,6 +1160,10 @@ let MODEL_LOADER = null, MODEL_SKCLONE = null;
 const gltfCache = {};
 let modelsPromise = null, pistolApplied = false;
 const MODEL_FILES = {
+  vestige2: [
+    'models/vestige-pixabay.glb',
+    'https://raw.githubusercontent.com/macraggeprint/macraggeprint-eldoria/vibe/asile-horror-3d-1f3f11/asile-nuit-13/models/vestige-pixabay.glb',
+  ],
   vestige: [
     'models/CesiumMan.glb',
     'https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Models@main/2.0/CesiumMan/glTF-Binary/CesiumMan.glb',
@@ -1005,7 +1202,7 @@ function preloadModels() {
       MODEL_SKCLONE = skClone;
       const EMBED = (typeof window !== 'undefined' && window.__EMBED__) || {};
       for (const k of Object.keys(MODEL_FILES)) gltfCache[k] = await loadGLBChain([EMBED[k], ...MODEL_FILES[k]].filter(Boolean));
-    } catch (err) { gltfCache.vestige = gltfCache.crawler = gltfCache.pistol = null; }
+    } catch (err) { gltfCache.vestige2 = gltfCache.vestige = gltfCache.crawler = gltfCache.pistol = null; }
     applyPistolModel();
     return gltfCache;
   })();
@@ -1048,18 +1245,32 @@ function instantiateModel(type, opts) {
   const mixer = new THREE.AnimationMixer(obj);
   const actions = {};
   for (const clip of src.animations) actions[clip.name] = mixer.clipAction(clip);
-  return { group, mixer, actions, gltf: true, current: null };
+  return { group, mixer, actions, obj, gltf: true, current: null, phase: Math.random() * 6 };
 }
 function buildMonsterModel(type) {
-  const m = type === 'vestige'
-    ? instantiateModel('vestige', { height: 1.95, tint: 0x8f867c, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1 })
-    : instantiateModel('crawler', { length: 1.35, tint: 0x2b2624, eyes: true, eyesColor: 'rgba(255,170,30,1)', eyeFront: 1 });
+  let m = null;
+  if (type === 'vestige') {
+    m = instantiateModel('vestige2', { height: 1.95, rotY: Math.PI, tint: 0xffffff, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1 })
+      || instantiateModel('vestige', { height: 1.95, tint: 0x8f867c, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1 });
+  } else {
+    m = instantiateModel('crawler', { length: 1.35, tint: 0x2b2624, eyes: true, eyesColor: 'rgba(255,170,30,1)', eyeFront: 1 });
+  }
   if (m) return m;
   return type === 'vestige' ? buildVestigeModel() : buildCrawlerModel();
 }
 function updateMonsterAnim(m, spd, dt) {
   const clips = Object.keys(m.model.actions);
-  if (!clips.length) { m.model.mixer.update(dt); return; }
+  if (!clips.length) {
+    const amp = Math.min(1, spd / 3);
+    m.model.phase += spd * dt * 2.2 + dt * 0.6;
+    if (m.model.obj) {
+      m.model.obj.rotation.z = Math.sin(m.model.phase) * 0.05 * (0.3 + amp);
+      m.model.obj.rotation.x = ((m.state === 'chase' ? 0.2 : 0.04)) * (0.5 + amp);
+    }
+    m.model.group.position.y = Math.abs(Math.cos(m.model.phase)) * 0.045 * amp;
+    m.model.mixer.update(dt);
+    return;
+  }
   const runClip = clips.find(c => /run/i.test(c)) || clips[0];
   const walkClip = clips.find(c => /walk/i.test(c)) || runClip;
   const idleClip = clips.find(c => /survey|idle/i.test(c)) || walkClip;
@@ -1140,6 +1351,7 @@ function emitNoise(x, z, radius) {
 function monsterCanSee(m) {
   const dx = player.x - m.x, dz = player.z - m.z;
   const dist = Math.hypot(dx, dz);
+  if (player.hidden) return false;
   const range = (player.battery > 0 ? m.sightRange : m.sightRange * 0.45) * (player.crouch ? 0.7 : 1);
   if (dist > range) return false;
   if (dist < 2.5) return true;
@@ -1186,6 +1398,7 @@ function updateMonsterAI(m, dt) {
     else noiseRadius = 7;
   }
   const hearsBoost = m.type === 'crawler' ? 1.3 : 1;
+  if (player.hidden) noiseRadius = 0;
   const sees = monsterCanSee(m);
 
   if (sees) {
@@ -1249,6 +1462,7 @@ function updateMonsterAI(m, dt) {
   }
   m.x += mvx * speed * dt;
   m.z += mvz * speed * dt;
+  if (wardrobes.length && (mvx || mvz)) ({ x: m.x, z: m.z } = resolveWardrobes(m.x, m.z, 0.42));
 
   if (mvx || mvz) {
     const targetRot = Math.atan2(mvx, mvz) + (m.model.gltf ? 0 : Math.PI);
@@ -1304,7 +1518,23 @@ function updateMonsterAI(m, dt) {
     growlGain.gain.value += (targetGain - growlGain.gain.value) * Math.min(1, dt * 3);
   }
 
-  if (dist < m.catchDist && player.alive && scareTimer <= 0) {
+  m.growlTimer = (m.growlTimer || 2 + Math.random() * 4) - dt;
+  if (m.growlTimer <= 0 && dist < 14) {
+    m.growlTimer = 4 + Math.random() * 6;
+    const gv = Math.max(0.04, Math.min(0.6, 0.7 - dist * 0.045));
+    if (!playSample('growl', { vol: gv, rate: m.type === 'crawler' ? 1.25 : 0.9, once: true })) {
+      if (m.state === 'chase' && growlGain) { growlGain.gain.value = Math.min(0.35, growlGain.gain.value + 0.1); }
+    }
+  }
+
+  if (dist < m.catchDist && player.alive && scareTimer <= 0 && (!player.hidden || m.state === 'chase')) {
+    if (player.hidden) {
+      player.hidden = false;
+      stopSample('breath');
+      const ov = $('hide-overlay');
+      if (ov) ov.classList.remove('active');
+      playSample('door', { vol: 0.4, rate: 0.9, once: true });
+    }
     killer = m;
     die();
   }
@@ -1313,6 +1543,69 @@ function updateMonsterAI(m, dt) {
 
 // ============================================================
 //  AUDIO PROCÉDURAL
+// ============================================================
+//  SONS RÉELS (fichiers) — repli procédural conservé si absent
+// ============================================================
+const SND_FILES = {
+  ambience: 'sounds/ambience.ogg',
+  heartbeat: 'sounds/heartbeat.wav',
+  growl: 'sounds/growl.mp3',
+  scream: 'sounds/scream.ogg',
+  gunshot: 'sounds/gunshot.wav',
+  reload: 'sounds/reload.mp3',
+  jumpscare: 'sounds/jumpscare.mp3',
+  footstep: 'sounds/footstep.ogg',
+  door: 'sounds/door.wav',
+  breath: 'sounds/breath.ogg',
+};
+const SND = {};
+let SND_BUS = null, ambienceStarted = false;
+const SND_last = {};
+function preloadSounds() {
+  if (!AC) return;
+  if (!SND_BUS) { SND_BUS = AC.createGain(); SND_BUS.gain.value = 1; SND_BUS.connect(master); }
+  const EMB = (typeof window !== 'undefined' && window.__EMBED__) || {};
+  for (const [key, url] of Object.entries(SND_FILES)) {
+    if (SND[key] || SND[key + '_fail']) continue;
+    const src = (EMB.sounds && EMB.sounds[key]) || url;
+    fetch(src).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+      .then(ab => AC.decodeAudioData(ab))
+      .then(buf => {
+        SND[key] = buf;
+        if (key === 'ambience' && !ambienceStarted) startAmbienceLoop();
+      })
+      .catch(() => { SND[key + '_fail'] = true; });
+  }
+}
+function startAmbienceLoop() {
+  if (!AC || !SND.ambience || ambienceStarted) return;
+  ambienceStarted = true;
+  const src = AC.createBufferSource();
+  src.buffer = SND.ambience; src.loop = true;
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+  const g = AC.createGain(); g.gain.value = 0.5;
+  src.connect(lp); lp.connect(g); g.connect(SND_BUS || master);
+  src.start();
+}
+function playSample(key, opts = {}) {
+  if (!AC || !SND[key]) return false;
+  const { vol = 0.5, rate = 1, offset = 0, duration = 0, loop = false, once = false } = opts;
+  if (once && SND_last[key]) { try { SND_last[key].stop(); } catch (e) {} }
+  const src = AC.createBufferSource();
+  src.buffer = SND[key];
+  src.playbackRate.value = rate;
+  src.loop = loop;
+  const g = AC.createGain(); g.gain.value = vol;
+  src.connect(g); g.connect(SND_BUS || master);
+  src.start(0, offset, duration || undefined);
+  SND_last[key] = src;
+  src.onended = () => { if (SND_last[key] === src) SND_last[key] = null; };
+  return true;
+}
+function stopSample(key) {
+  if (SND_last[key]) { try { SND_last[key].stop(); } catch (e) {} SND_last[key] = null; }
+}
+
 // ============================================================
 let AC = null, master = null, growlGain = null;
 let heartbeatAcc = 0, creakTimer = 6;
@@ -1343,6 +1636,7 @@ function initAudio() {
   growlGain = AC.createGain(); growlGain.gain.value = 0;
   growlOsc.connect(gf); gf.connect(growlGain); growlGain.connect(master);
   growlOsc.start(); lfo.start();
+  preloadSounds();
 }
 function noiseBuffer(sec) {
   const b = AC.createBuffer(1, AC.sampleRate * sec, AC.sampleRate);
@@ -1360,8 +1654,17 @@ function playNoise(dur, freq, vol, type = 'lowpass') {
   src.connect(f); f.connect(g); g.connect(master);
   src.start();
 }
-function footstep(vol, pitch = 420) { playNoise(0.09, pitch, vol); }
+function footstep(vol, pitch = 420) {
+  const dur = SND.footstep ? Math.max(0.2, Math.min(0.5, SND.footstep.duration * 0.4)) : 0.45;
+  const off = SND.footstep ? Math.random() * Math.max(0.01, SND.footstep.duration - dur) : 0;
+  if (playSample('footstep', { vol: Math.min(0.5, vol * 4.5), rate: 0.92 + Math.random() * 0.2, offset: off, duration: dur })) return;
+  playNoise(0.09, pitch, vol);
+}
 function monsterStep(vol) {
+  const dur = SND.footstep ? Math.max(0.2, Math.min(0.6, SND.footstep.duration * 0.5)) : 0.5;
+  const off = SND.footstep ? Math.random() * Math.max(0.01, SND.footstep.duration - dur) : 0;
+  playSample('footstep', { vol: Math.min(0.65, vol * 3.2), rate: 0.5, offset: off, duration: dur });
+  if (!AC) return;
   playNoise(0.16, 120, vol);
   if (!AC) return;
   const o = AC.createOscillator(); o.type = 'sine';
@@ -1385,6 +1688,7 @@ function squeal() {
 }
 function gunshotSound() {
   if (!AC) return;
+  if (playSample('gunshot', { vol: 0.75 })) return;
   playNoise(0.12, 900, 0.55);
   playNoise(0.4, 150, 0.3);
   setTimeout(() => playNoise(0.3, 300, 0.08), 180);
@@ -1409,6 +1713,7 @@ function valveSound() {
 }
 function heartbeat(vol) {
   if (!AC) return;
+  if (playSample('heartbeat', { vol: Math.min(0.5, vol * 2.6), once: true })) return;
   const thump = (t, v) => {
     const o = AC.createOscillator(); o.type = 'sine';
     o.frequency.setValueAtTime(58, AC.currentTime + t);
@@ -1469,6 +1774,7 @@ function creak() {
 }
 function doorGrind() {
   if (!AC) return;
+  playSample('door', { vol: 0.32, once: true });
   const src = AC.createBufferSource(); src.buffer = noiseBuffer(2.5);
   const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 90; f.Q.value = 2;
   const g = AC.createGain();
@@ -1492,6 +1798,7 @@ function paperSound() {
 }
 function distantScream() {
   if (!AC) return;
+  if (playSample('scream', { vol: 0.28, rate: 0.82 + Math.random() * 0.1 })) return;
   const o = AC.createOscillator(); o.type = 'sawtooth';
   const f0 = 500 + Math.random() * 300;
   o.frequency.setValueAtTime(f0, AC.currentTime);
@@ -1877,6 +2184,9 @@ function startRun(idx) {
   player.yaw = Math.PI; player.pitch = 0;
   player.stamina = 1; player.battery = 1; player.battWarned = false;
   player.fuses = 0; player.valvesOpened = 0;
+  player.hidden = false; player.hideW = null;
+  { const ov = $('hide-overlay'); if (ov) ov.classList.remove('active'); }
+  stopSample('breath');
   player.alive = true; player.won = false;
   gunRig.mag = gunRig.magSize; gunRig.reserve = idx === 0 ? 7 : Math.max(gunRig.reserve, 7);
   gunRig.reloading = 0; gunRig.recoil = 0;
@@ -1889,15 +2199,17 @@ function startRun(idx) {
     buildValves();
   }
   $('objective').textContent = idx === 0
-    ? 'Trouve les 4 fusibles du bloc sécurité pour ouvrir la porte de sortie.'
-    : 'Ouvre les 3 vannes pour vider les cuves, puis rejoins la bonde.';
+    ? 'Trouve les 4 fusibles du bloc sécurité pour ouvrir la porte de sortie. Les armoires peuvent te cacher de lui.'
+    : 'Ouvre les 3 vannes pour vider les cuves, puis rejoins la bonde. Cache-toi dans les armoires s\'il s\'approche.';
   running = true;
   updateHUD();
 }
 
 function die() {
   player.alive = false;
-  scream();
+  stopSample('breath');
+  if (!playSample('jumpscare', { vol: 0.85, duration: 3 })) scream();
+  else playSample('scream', { vol: 0.4, rate: 0.7 });
   $('bloodflash').style.opacity = 1;
   if (locked) document.exitPointerLock();
   scareTimer = 1.2;
@@ -1946,6 +2258,9 @@ function nearestValve() {
 }
 function tryInteract() {
   if (!running || player.alive === false || player.won || uiPaused()) return;
+  if (player.hidden) { unhidePlayer(); return; }
+  const w = nearestWardrobe();
+  if (w) { hidePlayer(w); return; }
   const v = nearestValve();
   if (v) {
     v.opened = true;
@@ -1988,7 +2303,7 @@ function animate() {
     const sprinting = wantSprint && player.stamina > 0.02;
     const speed = player.crouch ? player.crouchSpeed : (sprinting ? player.sprintSpeed : player.walkSpeed);
 
-    if (mvF || mvR) {
+    if ((mvF || mvR) && !player.hidden) {
       const len = Math.hypot(mvF, mvR);
       const nf = mvF / len, nr = mvR / len;
       const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
@@ -2015,7 +2330,15 @@ function animate() {
     } else breathAcc = 0;
 
     const eye = player.crouch ? EYE_CROUCH : EYE_H;
-    camera.position.set(player.x, eye + Math.sin(bobT * 2) * 0.035, player.z);
+    if (player.hidden && player.hideW) {
+      const w = player.hideW;
+      camera.position.set(
+        w.x + Math.sin(w.rotY) * 0.08 + Math.sin(t * 1.4) * 0.006,
+        1.5 + Math.sin(t * 2.2) * 0.01,
+        w.z + Math.cos(w.rotY) * 0.08);
+    } else {
+      camera.position.set(player.x, eye + Math.sin(bobT * 2) * 0.035, player.z);
+    }
     camera.rotation.order = 'YXZ';
     camera.rotation.y = player.yaw;
     camera.rotation.x = player.pitch;
@@ -2139,9 +2462,15 @@ function animate() {
     }
 
     // indice d'interaction
-    const nv = levelIdx === 1 ? nearestValve() : null;
-    $('interact-hint').style.opacity = nv ? 1 : 0;
-    if (nv) $('btn-use').classList.add('available'); else $('btn-use').classList.remove('available');
+    let showUse = false;
+    if (player.hidden) { $('interact-hint').textContent = '[ E ] — SORTIR DE L\'ARMOIRE'; showUse = true; }
+    else if (nearestWardrobe()) { $('interact-hint').textContent = '[ E ] — SE CACHER'; showUse = true; }
+    else {
+      const nv = levelIdx === 1 ? nearestValve() : null;
+      if (nv) { $('interact-hint').textContent = '[ E ] — OUVRIR LA VANNE'; showUse = true; }
+    }
+    $('interact-hint').style.opacity = showUse ? 1 : 0;
+    if (showUse) $('btn-use').classList.add('available'); else $('btn-use').classList.remove('available');
     msgCooldown -= dt;
 
     updateHUD();
@@ -2216,4 +2545,4 @@ window.__BOOT_OK__ = true;
 const __be = document.getElementById('boot-error');
 if (__be) __be.classList.add('hidden');
 preloadModels();
-window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2) };
+window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2), wardrobes: () => wardrobes, snd: () => SND, hide: () => nearestWardrobe() && hidePlayer(nearestWardrobe()), unhide: () => unhidePlayer(), fire: () => shoot() };

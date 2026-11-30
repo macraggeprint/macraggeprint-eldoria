@@ -33,6 +33,11 @@
     animation:grain .4s steps(3) infinite; }
   @keyframes grain{ 0%{transform:translate(0,0)} 33%{transform:translate(-30px,12px)} 66%{transform:translate(18px,-22px)} 100%{transform:translate(0,0)} }
   #bloodflash{ position:fixed; inset:0; pointer-events:none; z-index:8; background:radial-gradient(ellipse at center, rgba(120,0,0,.0) 30%, rgba(120,0,0,.75) 100%); opacity:0; transition:opacity .15s; }
+  #hide-overlay{ position:fixed; inset:0; pointer-events:none; z-index:8; opacity:0; transition:opacity .3s;
+    background:repeating-linear-gradient(180deg, rgba(0,0,0,.96) 0px, rgba(0,0,0,.96) 26px, rgba(6,4,2,.25) 26px, rgba(6,4,2,.25) 34px, rgba(0,0,0,.96) 34px, rgba(0,0,0,.96) 60px); }
+  #hide-overlay.active{ opacity:1; }
+  #hide-overlay::after{ content:''; position:absolute; inset:0;
+    background:radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,.9) 100%); }
 
   .icon-btn{ position:fixed; z-index:9; pointer-events:auto; background:rgba(10,10,10,.7); color:#bdbdbd;
     border:1px solid #3a3a3a; border-radius:6px; width:46px; height:46px; font-size:20px; font-family:inherit;
@@ -106,6 +111,7 @@
   <div id="interact-hint">[ E ] — OUVRIR LA VANNE</div>
   <div id="crosshair"></div>
 </div>
+<div id="hide-overlay"></div>
 <div id="vignette"></div>
 <div id="grain"></div>
 <div id="bloodflash"></div>
