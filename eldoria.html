@@ -10,26 +10,42 @@
   #game { position:fixed; inset:0; }
   canvas { display:block; }
   #hud { position:fixed; inset:0; pointer-events:none; z-index:10; color:#fff; }
-  .panel { position:absolute; left:12px; top:12px; background:rgba(10,10,25,.55); border:1px solid rgba(255,215,120,.35); border-radius:12px; padding:10px 14px; backdrop-filter:blur(4px); min-width:230px; }
-  .bar { height:14px; border-radius:7px; background:rgba(255,255,255,.12); overflow:hidden; margin:4px 0 8px; }
-  .bar > div { height:100%; border-radius:7px; transition:width .15s; }
-  #hpBar > div { background:linear-gradient(90deg,#e63946,#ff7b7b); width:100%; }
-  #stBar > div { background:linear-gradient(90deg,#2a9d8f,#7ee8c7); width:100%; }
-  .lbl { font-size:11px; letter-spacing:1px; text-transform:uppercase; opacity:.85; }
+  #hud, #dialogue, #shop, #objective, #levelBanner { font-family:Georgia, 'Palatino Linotype', serif; }
+  .panel { position:absolute; left:12px; top:12px; background:linear-gradient(180deg,rgba(41,29,16,.93),rgba(23,16,9,.95)); border:2px solid #8a6a33; border-radius:10px; padding:12px 16px; backdrop-filter:blur(4px); min-width:236px; box-shadow:0 6px 24px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,215,120,.22), inset 0 0 34px rgba(0,0,0,.5); }
+  .bar { height:15px; border-radius:4px; background:rgba(0,0,0,.55); overflow:hidden; margin:4px 0 9px; border:1px solid #5c4526; box-shadow:inset 0 2px 5px rgba(0,0,0,.75); position:relative; }
+  .bar::after { content:''; position:absolute; inset:0; pointer-events:none; box-shadow:inset 0 3px 4px rgba(255,255,255,.12); }
+  .bar > div { height:100%; transition:width .15s; }
+  #hpBar > div { background:linear-gradient(90deg,#7e1414,#c92f2f 55%,#ff7b6b); width:100%; box-shadow:inset 0 -3px 5px rgba(0,0,0,.4); }
+  #stBar > div { background:linear-gradient(90deg,#0e6b52,#2a9d7f 55%,#8fe8c7); width:100%; box-shadow:inset 0 -3px 5px rgba(0,0,0,.4); }
+  .lbl { font-size:11px; letter-spacing:2px; text-transform:uppercase; opacity:.9; color:#e8d9b0; font-variant:small-caps; }
   .lblrow { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
-  .num { font-size:12px; font-weight:bold; opacity:.95; }
-  #stats { display:flex; gap:6px; flex-wrap:wrap; margin-top:7px; }
-  .chip { background:rgba(255,255,255,.09); border:1px solid rgba(255,215,120,.28); border-radius:14px; padding:3px 10px; font-size:12.5px; white-space:nowrap; }
+  .num { font-size:12.5px; font-weight:bold; opacity:.95; color:#fff2d4; }
+  #stats { display:flex; gap:6px; flex-wrap:wrap; margin-top:9px; align-items:center; }
+  .chip { background:linear-gradient(180deg,rgba(70,50,24,.85),rgba(40,28,13,.9)); border:1px solid #8a6a33; border-radius:16px; padding:3px 11px; font-size:12.5px; white-space:nowrap; box-shadow:inset 0 1px 2px rgba(255,230,160,.18), 0 2px 5px rgba(0,0,0,.4); }
   .chip b { color:#ffd76e; }
-  #levelName { font-size:15px; font-weight:bold; color:#ffd76e; margin-bottom:3px; text-shadow:0 1px 4px rgba(0,0,0,.6); }
-  #weapon { display:inline-block; margin-top:8px; padding:4px 12px; border-radius:14px; font-size:13.5px; color:#cfe8ff; font-weight:bold; background:linear-gradient(180deg,rgba(90,140,220,.28),rgba(40,70,130,.4)); border:1px solid rgba(159,215,255,.45); }
-  #objective { position:absolute; top:12px; left:50%; transform:translateX(-50%); background:rgba(10,10,25,.55); border:1px solid rgba(255,215,120,.35); border-radius:20px; padding:8px 18px; font-size:14px; white-space:nowrap; }
+  .kpipe { display:inline-flex; gap:5px; align-items:center; }
+  .kpip { width:13px; height:13px; display:inline-block; background:radial-gradient(circle at 34% 30%,#6b5a33,#3a2f18); border:1px solid #7c6335; transform:rotate(45deg); border-radius:2px; box-shadow:inset 0 1px 2px rgba(0,0,0,.7); }
+  .kpip.on { background:radial-gradient(circle at 34% 30%,#fff3b8,#ffd35e 55%,#b8860b); border-color:#ffe9a0; box-shadow:0 0 8px rgba(255,210,90,.85), inset 0 1px 2px rgba(255,255,255,.6); }
+  #levelName { font-size:15px; font-weight:bold; color:#ffd76e; margin-bottom:5px; text-shadow:0 1px 4px rgba(0,0,0,.6); letter-spacing:1px; font-variant:small-caps; border-bottom:1px solid rgba(201,162,75,.45); padding-bottom:5px; }
+  #weapon { display:inline-block; margin-top:9px; padding:5px 14px; border-radius:5px; font-size:13.5px; color:#ffe9c2; font-weight:bold; background:linear-gradient(180deg,#4a3320,#2c1e10); border:1px solid #8a6a33; box-shadow:inset 0 1px 2px rgba(255,230,160,.2), 0 2px 5px rgba(0,0,0,.45); }
+  #objective { position:absolute; top:12px; left:50%; transform:translateX(-50%); background:linear-gradient(180deg,rgba(41,29,16,.93),rgba(23,16,9,.95)); border:2px solid #8a6a33; border-radius:8px; padding:9px 20px; font-size:14px; white-space:nowrap; color:#f4e6c2; box-shadow:0 5px 20px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,215,120,.2); }
   #modelCount { position:absolute; right:12px; top:12px; background:rgba(10,10,25,.55); border:1px solid rgba(255,215,120,.25); border-radius:20px; padding:6px 14px; font-size:12px; opacity:.9; }
   #hint { position:absolute; bottom:170px; left:50%; transform:translateX(-50%); font-size:15px; background:rgba(10,10,25,.7); padding:8px 16px; border-radius:10px; border:1px solid rgba(255,215,120,.4); display:none; }
-  #dialogue { position:absolute; bottom:90px; left:50%; transform:translateX(-50%); width:min(560px, 86%); background:rgba(12,14,30,.9); border:2px solid #c9a24b; border-radius:14px; padding:14px 18px; display:none; z-index:5; }
-  #dlgName { color:#ffd76e; font-weight:bold; font-size:15px; margin-bottom:6px; }
+  #dialogue { position:absolute; bottom:90px; left:50%; transform:translateX(-50%); width:min(560px, 86%); background:linear-gradient(180deg,rgba(41,29,16,.95),rgba(23,16,9,.96)); border:2px solid #c9a24b; border-radius:14px; padding:14px 18px; display:none; z-index:5; color:#f4e6c2; box-shadow:0 8px 30px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,215,120,.2); }
+  #dlgName { color:#ffd76e; font-weight:bold; font-size:15px; margin-bottom:6px; font-variant:small-caps; letter-spacing:1px; }
   #dlgText { font-size:15px; line-height:1.45; }
-  #dlgNext { font-size:12px; color:#9aa4c0; margin-top:8px; }
+  #dlgNext { font-size:12px; color:#b8a87e; margin-top:8px; }
+  #shop { position:absolute; bottom:90px; left:50%; transform:translateX(-50%); width:min(620px,92%); background:linear-gradient(180deg,rgba(30,22,14,.94),rgba(18,14,9,.96)); border:2px solid #c9a24b; border-radius:14px; padding:14px 18px; display:none; z-index:6; box-shadow:0 10px 40px rgba(0,0,0,.6); }
+  #shopTitle { color:#ffd76e; font-weight:bold; font-size:16px; margin-bottom:10px; display:flex; justify-content:space-between; }
+  #shopGold { color:#ffe9a8; }
+  .shopRow { display:flex; align-items:center; gap:12px; padding:8px 10px; border:1px solid rgba(201,162,75,.35); border-radius:10px; margin-bottom:7px; background:rgba(255,255,255,.045); }
+  .shopRow .ic { font-size:24px; }
+  .shopRow .nm { font-weight:bold; font-size:14px; color:#ffe9c2; }
+  .shopRow .ds { font-size:12px; opacity:.8; }
+  .shopRow .grow { flex:1; }
+  .shopBuy { border:none; border-radius:16px; padding:7px 14px; font-size:13px; font-weight:bold; cursor:pointer; color:#2a1c08; background:linear-gradient(180deg,#ffe08a,#d9a92e); box-shadow:0 2px 6px rgba(0,0,0,.45); }
+  .shopBuy:disabled { filter:grayscale(.8); opacity:.55; cursor:not-allowed; }
+  #shopClose { font-size:12px; color:#9aa4c0; margin-top:4px; text-align:right; }
   #vignette { position:absolute; inset:0; box-shadow:inset 0 0 120px 40px rgba(230,20,20,.85); opacity:0; transition:opacity .3s; }
   #toasts { position:absolute; bottom:250px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:6px; }
   .toast { background:rgba(10,10,25,.75); border:1px solid rgba(255,215,120,.4); padding:6px 16px; border-radius:18px; font-size:14px; animation:toastIn .25s ease-out; }
@@ -79,13 +95,14 @@
     <div class="bar" id="hpBar"><div></div></div>
     <div class="lblrow"><span class="lbl">⚡ Endurance</span><span class="num" id="stNum">100</span></div>
     <div class="bar" id="stBar"><div></div></div>
-    <div id="stats"><span class="chip">🪙 <b id="coins">0</b></span><span class="chip">🗝️ <b id="keys">0</b>/3</span><span class="chip">⚔️ <b id="kills">0</b> vaincus</span></div>
+    <div id="stats"><span class="chip">🪙 <b id="coins">0</b></span><span class="chip kpipe"><span class="kpip" id="kp0"></span><span class="kpip" id="kp1"></span><span class="kpip" id="kp2"></span></span><span class="chip">⚔️ <b id="kills">0</b> vaincus</span></div>
     <div id="weapon">⚔️ Épée de fer</div>
   </div>
   <div id="objective">🔑 Trouve les 3 clés dorées de la basse-cour</div>
   <div id="modelCount">Modèles 3D : <b id="mc">0</b> • modèles GLB réels : <b id="gcnt">0</b></div>
   <div id="hint"></div>
   <div id="dialogue"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgNext"></div></div>
+  <div id="shop"><div id="shopTitle">🛒 Boutique de Maera <span id="shopGold"></span></div><div id="shopItems"></div><div id="shopClose">E / UTILISER ou ✕ pour fermer</div></div>
   <div id="toasts"></div>
   <div id="vignette"></div>
 </div>
@@ -108,7 +125,7 @@
 </div>
 <div class="screen" id="intro" style="display:none">
   <h1>🏰 Le Château d'Eldoria</h1>
-  <p>Le château d'Eldoria est envahi ! Explorez la basse-cour peuplée de créatures (squelettes, golems, bandits — vrais modèles GLB animés et texturés), rassemblez les <b style="color:#ffd76e">3 clés dorées</b> (repérables à leurs colonnes de lumière dorée) et assistez à l'ouverture spectaculaire de la porte du château. À l'intérieur, le Gardien de Golem protège la <b style="color:#ffd76e">Couronne d'Eldoria</b>… Parlez aux PNJ avec E : le forgeron et les villageois vous aideront !</p>
+  <p>Le château d'Eldoria est envahi ! Explorez la basse-cour peuplée de créatures (squelettes, golems, bandits — vrais modèles GLB animés et texturés), rassemblez les <b style="color:#ffd76e">3 clés dorées</b> (repérables à leurs colonnes de lumière dorée) et assistez à l'ouverture spectaculaire de la porte du château. À l'intérieur, le Gardien de Golem protège la <b style="color:#ffd76e">Couronne d'Eldoria</b>… Parlez aux PNJ avec E : le forgeron, la marchande Maera (boutique : touchez son étal ou appuyez sur B pour dépenser votre or) et les villageois vous aideront !</p>
   <div class="keys">
     🖥️ <b>ZQSD / WASD / Flèches</b> : se déplacer • <b>Souris (glisser)</b> : caméra<br>
     <b>Clic gauche / J</b> : attaquer • <b>E</b> : interagir • <b>Espace</b> : sauter • <b>Maj</b> : esquive<br>
@@ -156,6 +173,7 @@ let MODEL_COUNT = 0, GLB_COUNT = 0;
 
 const state = {
   hp: 100, maxHp: 100, stamina: 100, coins: 0, keysFound: 0, kills: 0,
+  bonusDmg: 0, bonusSpeed: 0,
   level: 0, levelSpawned: false,
   weapon: 'sword', attacking: false, attackT: 0, hitSet: null,
   invuln: 0, dodging: 0, vy: 0, onGround: true, landT: 0,
@@ -170,6 +188,13 @@ const WEAPONS = {
   spear:  { name:'Lance d\'acier',  dmg:30, range:4.6, dur:0.5,  color:0xb9c2cc },
   hammer: { name:'Marteau lourd',   dmg:58, range:3.7, dur:0.8,  color:0x8a8f98 }
 };
+
+const SHOP_ITEMS = [
+  { id:'potion', name:'Potion de soin majeure', icon:'🧪', desc:'Restaure toute votre vie sur-le-champ.', price:30 },
+  { id:'steel',  name:'Affûtage runique',        icon:'⚔️', desc:'+6 dégâts permanents, chaque arme en profite.', price:60 },
+  { id:'heart',  name:'Cœur de granit',          icon:'🪨', desc:'+25 PV maximum, et vous soigne complètement.', price:80 },
+  { id:'boots',  name:'Bottes du messager',      icon:'🥾', desc:'+0.6 de vitesse de déplacement, à jamais.', price:50 }
+];
 
 const LEVELS = [
   { name:'Niveau 1 — La Basse-Cour', sky:0x87b5d9, fogFar:160, sun:1.6, hemi:0.9,
@@ -456,71 +481,52 @@ function buildKeep() {
 }
 
 const CASTLE_RECTS = [
-  [-2.5,-25.5,6,3],
-  [-5.5,-24,3,3],
-  [3.5,-24,3,4.5],
-  [-8.5,-22.5,3,3],
-  [-2.5,-22.5,1.5,1.5],
-  [2,-22.5,1.5,1.5],
-  [6.5,-22.5,1.5,13.5],
-  [-5.5,-21,1.5,1.5],
-  [8,-21,1.5,4.5],
-  [-13,-19.5,6,3],
-  [9.5,-19.5,4.5,3],
-  [-16,-18,3,3],
-  [14,-18,1.5,22.5],
-  [24.5,-18,1.5,7.5],
-  [-17.5,-16.5,1.5,1.5],
-  [-13,-16.5,1.5,1.5],
-  [-8.5,-16.5,3,4.5],
-  [12.5,-16.5,1.5,1.5],
-  [15.5,-16.5,1.5,21],
-  [23,-16.5,1.5,4.5],
-  [26,-16.5,3,4.5],
-  [-16,-15,1.5,19.5],
-  [5,-15,1.5,4.5],
-  [-10,-13.5,1.5,1.5],
-  [-7,-12,4.5,1.5],
-  [2,-12,3,1.5],
-  [26,-12,1.5,1.5],
-  [-17.5,-10.5,1.5,1.5],
-  [-14.5,-10.5,1.5,3],
-  [-10,-10.5,4.5,1.5],
-  [-4,-10.5,7.5,1.5],
-  [8,-10.5,1.5,3],
-  [-13,-9,4.5,1.5],
-  [-1,-9,3,1.5],
-  [9.5,-9,4.5,1.5],
-  [-8.5,-7.5,1.5,16.5],
-  [6.5,-7.5,1.5,16.5],
-  [-13,-6,3,1.5],
-  [-4,-6,1.5,1.5],
-  [2,-6,1.5,1.5],
-  [9.5,-6,4.5,1.5],
-  [-14.5,-4.5,1.5,1.5],
-  [-10,-4.5,1.5,1.5],
-  [8,-4.5,3,1.5],
-  [12.5,-4.5,1.5,1.5],
-  [-17.5,-3,1.5,1.5],
-  [-7,-3,1.5,7.5],
-  [12.5,-1.5,1.5,9],
-  [-17.5,0,1.5,1.5],
-  [-13,0,3,6],
-  [11,0,1.5,6],
-  [-14.5,1.5,1.5,4.5],
-  [-17.5,3,1.5,1.5],
-  [-10,3,1.5,4.5],
-  [8,3,1.5,6],
-  [9.5,4.5,1.5,4.5],
-  [-7,6,1.5,4.5],
-  [5,7.5,1.5,3],
-  [-5.5,9,3,1.5],
-  [2,9,3,1.5],
-  [-26.5,28.5,1.5,7.5],
-  [-29.5,30,3,3],
-  [-25,30,1.5,4.5],
-  [-23.5,31.5,1.5,1.5],
-  [-28,33,1.5,3]
+  [-1,-25.5,2.25,0.75],[-2.5,-24.75,5.25,0.75],[-4,-24,7.5,0.75],[-4.75,-23.25,3.75,0.75],
+  [1.25,-23.25,3.75,0.75],[-6.25,-22.5,3.75,0.75],[2,-22.5,4.5,0.75],[-7.75,-21.75,3.75,0.75],
+  [3.5,-21.75,3.75,0.75],[-7.75,-21,3,0.75],[5,-21,2.25,0.75],[-8.5,-20.25,2.25,0.75],
+  [6.5,-20.25,2.25,0.75],[-10,-19.5,3,0.75],[7.25,-19.5,2.25,0.75],[-13,-18.75,0.75,0.75],
+  [-11.5,-18.75,3,0.75],[-7.75,-18.75,0.75,0.75],[8.75,-18.75,3.75,0.75],[-14.5,-18,1.5,0.75],
+  [-12.25,-18,3,0.75],[-7.75,-18,0.75,0.75],[8.75,-18,3.75,0.75],[13.25,-18,0.75,0.75],
+  [-15.25,-17.25,0.75,0.75],[-13.75,-17.25,2.25,0.75],[-8.5,-17.25,1.5,0.75],[7.25,-17.25,1.5,0.75],
+  [11.75,-17.25,3.75,0.75],[-16.75,-16.5,0.75,0.75],[-15.25,-16.5,2.25,0.75],[-7.75,-16.5,0.75,0.75],
+  [6.5,-16.5,0.75,0.75],[12.5,-16.5,2.25,0.75],[-16.75,-15.75,3,0.75],[-7.75,-15.75,1.5,0.75],
+  [6.5,-15.75,0.75,0.75],[14,-15.75,1.5,0.75],[16.25,-15.75,0.75,0.75],[-16.75,-15,2.25,0.75],
+  [-7.75,-15,1.5,0.75],[6.5,-15,0.75,0.75],[14.75,-15,0.75,0.75],[16.25,-15,0.75,0.75],
+  [-16.75,-14.25,2.25,0.75],[-7.75,-14.25,1.5,0.75],[6.5,-14.25,0.75,0.75],[14.75,-14.25,0.75,0.75],
+  [16.25,-14.25,0.75,0.75],[-16.75,-13.5,2.25,0.75],[-7.75,-13.5,1.5,0.75],[6.5,-13.5,0.75,0.75],
+  [14.75,-13.5,0.75,0.75],[16.25,-13.5,0.75,0.75],[-16.75,-12.75,2.25,0.75],[-7,-12.75,0.75,0.75],
+  [6.5,-12.75,0.75,0.75],[14.75,-12.75,0.75,0.75],[16.25,-12.75,0.75,0.75],[-16.75,-12,2.25,0.75],
+  [-7,-12,0.75,0.75],[-5.5,-12,0.75,0.75],[6.5,-12,0.75,0.75],[14.75,-12,0.75,0.75],
+  [16.25,-12,0.75,0.75],[-16.75,-11.25,2.25,0.75],[-7,-11.25,0.75,0.75],[6.5,-11.25,0.75,0.75],
+  [14.75,-11.25,0.75,0.75],[16.25,-11.25,0.75,0.75],[-16.75,-10.5,2.25,0.75],[-7.75,-10.5,0.75,0.75],
+  [6.5,-10.5,1.5,0.75],[14.75,-10.5,1.5,0.75],[-16,-9.75,1.5,0.75],[-9.25,-9.75,0.75,0.75],
+  [8,-9.75,0.75,0.75],[14,-9.75,1.5,0.75],[-16,-9,1.5,0.75],[-13.75,-9,0.75,0.75],
+  [-10,-9,0.75,0.75],[9.5,-9,0.75,0.75],[13.25,-9,0.75,0.75],[14.75,-9,0.75,0.75],
+  [-16,-8.25,1.5,0.75],[-11.5,-8.25,0.75,0.75],[11.75,-8.25,0.75,0.75],[14.75,-8.25,0.75,0.75],
+  [-16,-7.5,1.5,0.75],[14.75,-7.5,0.75,0.75],[-16,-6.75,1.5,0.75],[14.75,-6.75,0.75,0.75],
+  [-16,-6,1.5,0.75],[-7.75,-6,0.75,0.75],[14.75,-6,0.75,0.75],[-16,-5.25,1.5,0.75],
+  [-13,-5.25,0.75,0.75],[-10.75,-5.25,0.75,0.75],[-7.75,-5.25,0.75,0.75],[10.25,-5.25,0.75,0.75],
+  [12.5,-5.25,0.75,0.75],[14.75,-5.25,0.75,0.75],[-16,-4.5,1.5,0.75],[-10,-4.5,0.75,0.75],
+  [-7.75,-4.5,0.75,0.75],[8.75,-4.5,0.75,0.75],[14.75,-4.5,0.75,0.75],[-16,-3.75,1.5,0.75],
+  [-8.5,-3.75,1.5,0.75],[7.25,-3.75,0.75,0.75],[14.75,-3.75,0.75,0.75],[-16.75,-3,2.25,0.75],
+  [-7.75,-3,1.5,0.75],[6.5,-3,0.75,0.75],[14.75,-3,2.25,0.75],[-16.75,-2.25,2.25,0.75],
+  [-7.75,-2.25,1.5,0.75],[6.5,-2.25,0.75,0.75],[14.75,-2.25,0.75,0.75],[16.25,-2.25,0.75,0.75],
+  [-16.75,-1.5,2.25,0.75],[-7.75,-1.5,1.5,0.75],[6.5,-1.5,0.75,0.75],[14.75,-1.5,0.75,0.75],
+  [16.25,-1.5,0.75,0.75],[-16.75,-0.75,2.25,0.75],[-7.75,-0.75,1.5,0.75],[6.5,-0.75,0.75,0.75],
+  [14.75,-0.75,0.75,0.75],[16.25,-0.75,0.75,0.75],[-16.75,0,2.25,0.75],[-7.75,0,1.5,0.75],
+  [6.5,0,0.75,0.75],[14.75,0,0.75,0.75],[16.25,0,0.75,0.75],[-16.75,0.75,2.25,0.75],
+  [-7.75,0.75,1.5,0.75],[6.5,0.75,0.75,0.75],[14.75,0.75,0.75,0.75],[16.25,0.75,0.75,0.75],
+  [-16.75,1.5,2.25,0.75],[-7.75,1.5,1.5,0.75],[6.5,1.5,0.75,0.75],[14.75,1.5,0.75,0.75],
+  [16.25,1.5,0.75,0.75],[-16.75,2.25,3,0.75],[-7.75,2.25,1.5,0.75],[6.5,2.25,0.75,0.75],
+  [13.25,2.25,2.25,0.75],[16.25,2.25,0.75,0.75],[-16,3,0.75,0.75],[-14.5,3,2.25,0.75],
+  [-7.75,3,0.75,0.75],[6.5,3,1.5,0.75],[12.5,3,2.25,0.75],[15.5,3,0.75,0.75],
+  [-14.5,3.75,0.75,0.75],[-13,3.75,2.25,0.75],[-9.25,3.75,0.75,0.75],[-7.75,3.75,0.75,0.75],
+  [8,3.75,0.75,0.75],[11,3.75,2.25,0.75],[14,3.75,0.75,0.75],[-13.75,4.5,0.75,0.75],
+  [-12.25,4.5,3,0.75],[-7.75,4.5,0.75,0.75],[9.5,4.5,2.25,0.75],[13.25,4.5,0.75,0.75],
+  [-12.25,5.25,3.75,0.75],[-7.75,5.25,0.75,0.75],[8.75,5.25,3.75,0.75],[-9.25,6,2.25,0.75],
+  [7.25,6,2.25,0.75],[-7.75,6.75,0.75,0.75],[6.5,6.75,1.5,0.75],[-7.75,7.5,0.75,0.75],
+  [6.5,7.5,0.75,0.75],[-7,8.25,0.75,0.75],[5.75,8.25,1.5,0.75],[-6.25,9,1.5,0.75],
+  [4.25,9,1.5,0.75],[-4.75,9.75,1.5,0.75],[3.5,9.75,1.5,0.75]
 ];
 
 function buildEnterableCastle() {
@@ -532,6 +538,8 @@ function buildEnterableCastle() {
   const pos = geo.attributes.position;
   const idx = geo.index;
   const triCount = (idx ? idx.count : pos.count) / 3;
+  const b = new THREE.Box3().setFromObject(src);
+  const s = 70 / Math.max(0.001, b.max.y - b.min.y);
   const cutX = 0.18, cutY = 0.78, cutZ = 0.45;
   const dropTriangle = t => {
     let sx = 0, sy = 0, sz = 0;
@@ -539,7 +547,13 @@ function buildEnterableCastle() {
       const vi = idx ? idx.getX(t * 3 + v) : t * 3 + v;
       sx += pos.getX(vi); sy += pos.getY(vi); sz += pos.getZ(vi);
     }
-    return Math.abs(sx / 3) < cutX && sy / 3 < cutY && sz / 3 > cutZ;
+    if (Math.abs(sx / 3) < cutX && sy / 3 < cutY && sz / 3 > cutZ) return true;
+    for (let v = 0; v < 3; v++) {
+      const vi2 = idx ? idx.getX(t * 3 + v) : t * 3 + v;
+      const wx = pos.getX(vi2) * s, wy = pos.getY(vi2) * s - b.min.y * s, wz = pos.getZ(vi2) * s - 6.5;
+      if (Math.abs(wx) < 1.7 && wz > -10.4 && wz < -7.8 && wy < 3.4) return true;
+    }
+    return false;
   };
   let newGeo;
   if (idx) {
@@ -570,8 +584,6 @@ function buildEnterableCastle() {
   if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(m => { const c = m.clone(); c.side = THREE.DoubleSide; return c; });
   else { mesh.material = mesh.material.clone(); mesh.material.side = THREE.DoubleSide; }
   mesh.castShadow = true; mesh.receiveShadow = true;
-  const b = new THREE.Box3().setFromObject(src);
-  const s = 70 / Math.max(0.001, b.max.y - b.min.y);
   src.scale.setScalar(s);
   src.position.y -= b.min.y * s;
   const g = new THREE.Group();
@@ -847,7 +859,7 @@ function buildProps() {
   throne.add(box(1.6, 2.6, 0.3, MAT.red, 0, 1.6, -0.6));
   throne.add(box(0.3, 1.2, 1.6, MAT.gold, -0.8, 1, 0));
   throne.add(box(0.3, 1.2, 1.6, MAT.gold, 0.8, 1, 0));
-  throne.position.set(0, 0, -10.2); scene.add(reg(throne)); addCollider(0, -10.2, 1.8, 1.8);
+  throne.position.set(0, 0, -21.5); scene.add(reg(throne)); addCollider(0, -21.5, 1.8, 1.8);
   for (const [x, z] of [[-12, -1.4], [-12, 1.4], [12, -1.4], [12, 1.4], [-11.4, -3.5], [12, -3.4]]) {
     const sh = propInstance('p_shelf', 3.8);
     if (sh) {
@@ -1516,6 +1528,53 @@ function fitGLB(obj, targetH, faceCorrection) {
   if (faceCorrection) obj.rotation.y = faceCorrection;
 }
 
+const _skinCache = {};
+function makeMonsterSkin(baseHex, spotHex, streakHex) {
+  const ck = baseHex + '_' + spotHex + '_' + (streakHex || 0);
+  if (_skinCache[ck]) return _skinCache[ck];
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const hx = v => '#' + v.toString(16).padStart(6, '0');
+  g.fillStyle = hx(baseHex);
+  g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 240; i++) {
+    g.globalAlpha = 0.06 + Math.random() * 0.2;
+    g.fillStyle = hx(spotHex);
+    g.beginPath();
+    g.arc(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 9, 0, Math.PI * 2);
+    g.fill();
+  }
+  for (let i = 0; i < 70; i++) {
+    g.globalAlpha = 0.05 + Math.random() * 0.14;
+    g.strokeStyle = hx(streakHex || spotHex);
+    g.lineWidth = 1 + Math.random() * 2.5;
+    const x = Math.random() * 256, y = Math.random() * 256;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + (Math.random() - 0.5) * 40, y + (Math.random() - 0.5) * 40, x + (Math.random() - 0.5) * 70, y + (Math.random() - 0.5) * 70);
+    g.stroke();
+  }
+  g.globalAlpha = 0.16;
+  g.fillStyle = '#000';
+  for (let i = 0; i < 40; i++) {
+    g.beginPath();
+    g.arc(Math.random() * 256, Math.random() * 256, 3 + Math.random() * 6, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+  const tx = new THREE.CanvasTexture(c);
+  tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+  tx.colorSpace = THREE.SRGBColorSpace;
+  _skinCache[ck] = tx;
+  return tx;
+}
+const MODEL_SKINS = {
+  cyclops: () => makeMonsterSkin(0x7d9648, 0x557034, 0x8fa85e),
+  cactus:  () => makeMonsterSkin(0x55913c, 0x3a6b28, 0x6fae4e),
+  crab:    () => makeMonsterSkin(0xb3502e, 0x7e3220, 0xd0703e)
+};
+
 function makeGLBCharacter(key, targetH, faceCorrection, tint) {
   const gltf = MODELS[key];
   if (!gltf) return null;
@@ -1525,10 +1584,17 @@ function makeGLBCharacter(key, targetH, faceCorrection, tint) {
   });
   fitGLB(inner, targetH, faceCorrection);
   const mats = [];
+  const skin = MODEL_SKINS[key] ? MODEL_SKINS[key]() : null;
   inner.traverse(o => {
     if (o.isMesh && o.material) {
       if (Array.isArray(o.material)) { o.material = o.material.map(m => m.clone()); mats.push(...o.material); }
       else { o.material = o.material.clone(); mats.push(o.material); }
+      if (skin) for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+        m.map = skin;
+        m.roughness = 0.85;
+        m.metalness = 0.05;
+        m.needsUpdate = true;
+      }
       if (tint !== undefined && o.material.color) o.material.color.lerp(new THREE.Color(tint), 0.55);
       o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
     }
@@ -1830,12 +1896,12 @@ function spawnKeyGuards() {
 /* ---------------- Animaux ambiants (GLB animes) ---------------- */
 function spawnAmbientAnimals() {
   const animals = [
-    ['a_horseW', 1.7, 6, 58], ['a_horse', 1.7, 10, 61], ['a_horse', 1.55, -12, 60],
+    ['a_horseW', 1.7, -6, 30], ['a_horse', 1.7, 6, 31], ['a_horse', 1.55, -13, 44],
     ['a_deer', 1.5, -45, -20], ['a_deer', 1.35, -49, -12], ['a_stag', 1.7, -52, -18],
     ['a_deer', 1.4, 47, -34], ['a_stag', 1.6, 51, -40],
-    ['a_cow', 1.5, 17, 55], ['a_cow', 1.45, 21, 58], ['a_bull', 1.6, 25, 53],
-    ['a_donkey', 1.4, -56, 54], ['a_alpaca', 1.3, -9, 64], ['a_alpaca', 1.2, -14, 66],
-    ['a_husky', 0.9, 68, 50]
+    ['a_cow', 1.5, -5, 48], ['a_cow', 1.45, 5, 49], ['a_bull', 1.6, 25, 53],
+    ['a_donkey', 1.4, -56, 54], ['a_alpaca', 1.3, -9, 40], ['a_alpaca', 1.2, 12, 36],
+    ['a_husky', 0.9, 0, 44]
   ];
   for (const [k, h, x, z] of animals) {
     const built = makeGLBCharacter(k, h, 0);
@@ -1845,6 +1911,33 @@ function spawnAmbientAnimals() {
     world.ambient.push({ kind: 'graze', group: built.group, mixer: built.mixer, acts: built.acts,
       x, z, angle: Math.random() * Math.PI * 2, t: Math.random() * 10, homeX: x, homeZ: z,
       actT: 1 + Math.random() * 3, act: 'idle', wander: null, currentAct: null });
+  }
+}
+
+function spawnBirds() {
+  const bodyG = new THREE.ConeGeometry(0.12, 0.55, 5);
+  const wingG = new THREE.PlaneGeometry(0.6, 0.24);
+  const bodyM = new THREE.MeshBasicMaterial({ color: 0x35353f });
+  const wingM = new THREE.MeshBasicMaterial({ color: 0x26262e, side: THREE.DoubleSide });
+  const spots = [[0, 14], [-28, -28], [28, 26], [-42, 22], [42, -22], [10, 45]];
+  for (const [cx, cz] of spots) {
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(bodyG, bodyM);
+      body.rotation.x = Math.PI / 2;
+      g.add(body);
+      const wl = new THREE.Mesh(wingG, wingM);
+      wl.position.x = -0.3;
+      g.add(wl);
+      const wr = new THREE.Mesh(wingG, wingM);
+      wr.position.x = 0.3;
+      g.add(wr);
+      scene.add(reg(g));
+      world.ambient.push({ kind: 'bird', group: g, mixer: null, wings: [wl, wr],
+        cx, cz, radius: 7 + Math.random() * 9, height: 8 + Math.random() * 6,
+        speed: (0.22 + Math.random() * 0.22) * (Math.random() < 0.5 ? 1 : -1),
+        angle: Math.random() * Math.PI * 2, t: 0, x: 0, z: 0, homeX: 0, homeZ: 0 });
+    }
   }
 }
 
@@ -1858,6 +1951,11 @@ function updateAmbient(dt) {
       const z = a.cz + Math.sin(a.angle) * a.radius;
       a.group.position.set(x, a.height + Math.sin(t * 2 + a.angle) * 0.6, z);
       a.group.rotation.y = -a.angle;
+      if (a.wings) {
+        const f = Math.sin(t * 9 + a.angle * 4) * 0.65;
+        a.wings[0].rotation.z = f;
+        a.wings[1].rotation.z = -f;
+      }
     } else if (a.kind === 'graze') {
       a.t += dt;
       a.actT -= dt;
@@ -2009,6 +2107,61 @@ function sfx(freq, dur = 0.12, type = 'square', vol = 0.12, slide = 0) {
   } catch (e) {}
 }
 
+const KENNEY_SFX = 'https://cdn.jsdelivr.net/gh/zuujis-cc0/opengameart-kenney-sound-effect@main/';
+const KRPG = KENNEY_SFX + '50-rpg-sound-effects/RPGsounds_Kenney/OGG/';
+const KJIN = KENNEY_SFX + '85-short-music-jingles/jingleSounds_Kenney/OGG/';
+const SFX_URLS = {
+  step:   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => KRPG + 'footstep0' + i + '.ogg'),
+  attack: [KRPG + 'knifeSlice.ogg'],
+  hit:    [KRPG + 'chop.ogg', KRPG + 'knifeSlice2.ogg'],
+  hurt:   [KRPG + 'cloth1.ogg', KRPG + 'cloth2.ogg'],
+  coins:  [KRPG + 'handleCoins.ogg', KRPG + 'handleCoins2.ogg'],
+  chest:  [KRPG + 'creak1.ogg', KRPG + 'creak2.ogg', KRPG + 'creak3.ogg'],
+  door:   [KRPG + 'doorOpen_1.ogg'],
+  latch:  [KRPG + 'metalLatch.ogg', KRPG + 'metalClick.ogg'],
+  ui:     [KRPG + 'metalClick.ogg'],
+  pickup: [KRPG + 'handleSmallLeather.ogg', KRPG + 'handleSmallLeather2.ogg'],
+  book:   [KRPG + 'bookOpen.ogg'],
+  flip:   [KRPG + 'bookFlip1.ogg', KRPG + 'bookFlip2.ogg'],
+  bookClose: [KRPG + 'bookClose.ogg'],
+  windup: [KRPG + 'drawKnife1.ogg'],
+  kill:   [KRPG + 'dropLeather.ogg', KRPG + 'cloth2.ogg'],
+  level:  [KJIN + 'jingles_STEEL/jingles_STEEL00.ogg'],
+  victory:[KJIN + 'jingles_NES/jingles_NES00.ogg'],
+  boss:   [KJIN + 'jingles_HIT/jingles_HIT00.ogg']
+};
+const SFX_VOL = { step: 0.16, attack: 0.5, hit: 0.55, hurt: 0.5, coins: 0.55, chest: 0.55, door: 0.8, latch: 0.55, ui: 0.4, pickup: 0.5, book: 0.45, flip: 0.4, bookClose: 0.4, windup: 0.35, kill: 0.45, level: 0.55, victory: 0.7, boss: 0.6 };
+const SFX_BUFS = {};
+async function loadSFX() {
+  if (!audioCtx) return;
+  await Promise.all(Object.entries(SFX_URLS).map(async ([name, urls]) => {
+    const bufs = [];
+    for (const u of urls) {
+      try {
+        const r = await fetch(u);
+        if (!r.ok) continue;
+        const ab = await r.arrayBuffer();
+        bufs.push(await audioCtx.decodeAudioData(ab));
+      } catch (e) {}
+    }
+    if (bufs.length) SFX_BUFS[name] = bufs;
+  }));
+}
+function sfx2(name, volMul = 1) {
+  const arr = SFX_BUFS[name];
+  if (!arr || !arr.length || !audioCtx) return false;
+  try {
+    const src = audioCtx.createBufferSource();
+    src.buffer = arr[Math.floor(Math.random() * arr.length)];
+    src.playbackRate.value = 0.94 + Math.random() * 0.12;
+    const g = audioCtx.createGain();
+    g.gain.value = (SFX_VOL[name] || 0.5) * volMul;
+    src.connect(g).connect(audioCtx.destination);
+    src.start();
+    return true;
+  } catch (e) { return false; }
+}
+
 const MELODY = [
   [523, 2], [587, 2], [659, 2], [784, 3], [659, 1], [587, 2], [523, 4],
   [440, 2], [523, 2], [587, 3], [523, 1], [440, 2], [392, 4],
@@ -2067,7 +2220,7 @@ function updateHUD() {
   document.getElementById('hpNum').textContent = Math.max(0, Math.ceil(state.hp)) + '/' + state.maxHp;
   document.getElementById('stNum').textContent = Math.round(state.stamina);
   document.getElementById('coins').textContent = state.coins;
-  document.getElementById('keys').textContent = state.keysFound;
+  for (let i = 0; i < 3; i++) document.getElementById('kp' + i).className = 'kpip' + (i < state.keysFound ? ' on' : '');
   document.getElementById('kills').textContent = state.kills;
   const lvl = LEVELS[state.level];
   document.getElementById('levelName').textContent = lvl.name;
@@ -2078,9 +2231,11 @@ function showLevelBanner(title, sub) {
   b.innerHTML = title + '<small>' + sub + '</small>';
   b.style.opacity = '1';
   setTimeout(() => b.style.opacity = '0', 2600);
-  sfx(392, 0.12, 'triangle', 0.09, 0);
-  setTimeout(() => sfx(523, 0.12, 'triangle', 0.09, 0), 130);
-  setTimeout(() => sfx(659, 0.2, 'triangle', 0.1, 0), 260);
+  if (!sfx2('level')) {
+    sfx(392, 0.12, 'triangle', 0.09, 0);
+    setTimeout(() => sfx(523, 0.12, 'triangle', 0.09, 0), 130);
+    setTimeout(() => sfx(659, 0.2, 'triangle', 0.1, 0), 260);
+  }
 }
 function applyLevelAmbiance() {
   const lvl = LEVELS[state.level];
@@ -2092,7 +2247,7 @@ function applyLevelAmbiance() {
 }
 function gainKill() {
   state.kills++;
-  sfx(880, 0.09, 'sine', 0.05, 220);
+  if (!sfx2('kill')) sfx(880, 0.09, 'sine', 0.05, 220);
   updateHUD();
 }
 function flashVignette() {
@@ -2111,6 +2266,7 @@ function setupInput() {
     keys[e.code] = true;
     if (e.code === 'KeyJ') input.wantAtk = true;
     if (e.code === 'KeyE') input.wantUse = true;
+    if (e.code === 'KeyB') { if (world.shopOpen) closeShop(); else if (nearestShopNear()) openShop(); }
     if (e.code === 'Space') { input.wantJump = true; e.preventDefault(); }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.wantDodge = true;
   });
@@ -2237,8 +2393,7 @@ function playerAttack() {
   state.stamina -= 12;
   state.attacking = true; state.attackT = 0; state.hitSet = new Set();
   if (player.acts.attack) setPlayerAction('attack');
-  sfx(280, 0.08, 'triangle', 0.08, 140);
-  sfx(600, 0.1, 'sine', 0.05, -420);
+  if (!sfx2('attack')) { sfx(280, 0.08, 'triangle', 0.08, 140); sfx(600, 0.1, 'sine', 0.05, -420); }
   const w = WEAPONS[state.weapon];
   const rr = Math.max(1.6, w.range * 0.72);
   const slash = new THREE.Mesh(
@@ -2283,7 +2438,7 @@ function applyHitToMob(mob, dmg) {
   }
   dmgNum(mob.x, (mob.def.height || 1.5) + 1, mob.z, '-' + Math.round(dmg));
   mob.flash = 0.18;
-  sfx(160, 0.1, 'square', 0.12, -60);
+  if (!sfx2('hit')) sfx(160, 0.1, 'square', 0.12, -60);
   const dx = mob.x - player.x, dz = mob.z - player.z;
   const d = Math.hypot(dx, dz) || 1;
   mob.vx += dx / d * 7; mob.vz += dz / d * 7;
@@ -2298,6 +2453,7 @@ function applyHitToMob(mob, dmg) {
     if (Math.random() < 0.3) makePickup('heart', mob.x, mob.z);
     else if (Math.random() < 0.5) makePickup('coins', mob.x, mob.z, Math.floor(mob.def.coins / 2));
     if (mob.def.boss) {
+      sfx2('boss');
       sfx(523, 0.5, 'triangle', 0.15, 260);
       toast('👑 Le Gardien est vaincu !');
       makePickup('crown', mob.x + 1, mob.z);
@@ -2327,7 +2483,7 @@ function updatePlayerAttack(dt) {
       const diff = Math.abs(((ang - state.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
       if (diff > 1.3) continue;
       state.hitSet.add(mob);
-      applyHitToMob(mob, Math.round(w.dmg * (1 + 0.35 * state.level)));
+      applyHitToMob(mob, Math.round((w.dmg + state.bonusDmg) * (1 + 0.35 * state.level)));
     }
   }
 }
@@ -2337,7 +2493,7 @@ function damagePlayer(dmg, fromX, fromZ) {
   state.hp -= dmg;
   state.invuln = 0.7;
   flashVignette();
-  sfx(140, 0.2, 'sawtooth', 0.15, -70);
+  if (!sfx2('hurt')) sfx(140, 0.2, 'sawtooth', 0.15, -70);
   const dx = player.x - fromX, dz = player.z - fromZ;
   const d = Math.hypot(dx, dz) || 1;
   player.x += dx / d * 0.8; player.z += dz / d * 0.8;
@@ -2390,7 +2546,7 @@ function updateMonsters(dt) {
         mob.state = 'chase';
       } else {
         mob.state = 'attack';
-        if (mob.atkCd <= 0 && mob.windup <= 0) { mob.windup = 0.5; sfx(210, 0.14, 'square', 0.05, -90); }
+        if (mob.atkCd <= 0 && mob.windup <= 0) { mob.windup = 0.5; if (!sfx2('windup')) sfx(210, 0.14, 'square', 0.05, -90); }
       }
     } else {
       mob.state = 'idle';
@@ -2488,11 +2644,17 @@ const NPC_DEFS = [
       'Il faut réunir les 3 clés dorées : chaque coin de la cour abrite un camp gardé par des monstres. Suis les colonnes de lumière !',
       'Une fois la porte ouverte, le Gardien de Golem t\'attendra à l\'intérieur. Sois prêt !'
     ] },
-  { key: 'npcRogue', name: 'Maera la Marchande', x: -11, z: 24, face: 0.84,
+  { key: 'npcRogue', name: 'Maera la Marchande', x: -11, z: 24, face: 0.84, shop: true,
     lines: [
-      'Des pièces d\'or traînent partout dans le château, paraît-il… Ramasse-les, ça rapporte gros !',
-      'La nuit, suis les torches : elles éclairent le chemin vers les clés et les coffres.',
-      'Reviens me voir quand tu auras la couronne, je te ferai un prix d\'ami !'
+      'Approche, ami ! Maera la Marchande, la mieux achalandée de tout Eldoria !',
+      'Mes potions, enchantements et bottes ont un prix… mais l\'or que tu ramasses sur les monstres fera l\'affaire.',
+      'Marche jusqu\'à mon étal et appuie sur B — ou touche-le — pour ouvrir ma boutique !'
+    ] },
+  { key: 'npcBarb', name: 'Perrin le Paysan', x: 16, z: 36, face: -2.2, tint: 0x8a6d3b,
+    lines: [
+      'Brrr… Ces champs de blé nourrissaient le château, avant que ces satanées créatures s\'y installent.',
+      'Va donc saluer Orim à la forge : ses armes trempées valent de l\'or, crois-en ma longue barbe !',
+      'Et si tu croises Maera, sa boutique est ouverte même la nuit. Avec assez de pièces d\'or, elle soigne, affine et chausse les braves.'
     ] }
 ];
 
@@ -2522,6 +2684,7 @@ function spawnNPCs() {
     const npc = { name: d.name, lines: d.lines, group: built.group, mixer: built.mixer, acts: built.acts, x: d.x, z: d.z };
     world.npcs.push(npc);
     world.interactives.push({ type: 'npc', npc, x: d.x, z: d.z, label: 'Parler à ' + d.name });
+    if (d.shop) world.interactives.push({ type: 'shop', x: d.x + 1.4, z: d.z + 0.6, label: '🛒 Boutique de Maera (B)' });
     const label = makeLabel(d.name);
     label.position.set(d.x, 2.15, d.z);
     scene.add(reg(label));
@@ -2533,7 +2696,7 @@ function openDialogue(npc) {
   world.dialogue = { npc, idx: 0 };
   document.getElementById('dialogue').style.display = 'block';
   showLine();
-  sfx(520, 0.08, 'sine', 0.06);
+  if (!sfx2('book')) sfx(520, 0.08, 'sine', 0.06);
 }
 
 function showLine() {
@@ -2545,6 +2708,46 @@ function showLine() {
     ? 'E / UTILISER pour fermer ✕' : 'E / UTILISER pour continuer ▼';
 }
 
+function openShop() {
+  world.shopOpen = true;
+  const box = document.getElementById('shopItems');
+  box.innerHTML = '';
+  for (const it of SHOP_ITEMS) {
+    const row = document.createElement('div');
+    row.className = 'shopRow';
+    const can = state.coins >= it.price;
+    row.innerHTML = '<div class="ic">' + it.icon + '</div><div class="grow"><div class="nm">' + it.name
+      + '</div><div class="ds">' + it.desc + '</div></div>';
+    const btn = document.createElement('button');
+    btn.className = 'shopBuy';
+    btn.textContent = it.price + ' 🪙';
+    btn.disabled = !can;
+    btn.onclick = () => buyItem(it);
+    row.appendChild(btn);
+    box.appendChild(row);
+  }
+  document.getElementById('shopGold').textContent = 'Votre or : ' + state.coins + ' 🪙';
+  document.getElementById('shop').style.display = 'block';
+  if (!sfx2('book')) sfx(520, 0.08, 'sine', 0.06);
+}
+function closeShop() {
+  if (!world.shopOpen) return;
+  world.shopOpen = false;
+  document.getElementById('shop').style.display = 'none';
+  if (!sfx2('bookClose')) sfx(330, 0.09, 'sine', 0.05, -90);
+}
+function buyItem(it) {
+  if (state.coins < it.price) { sfx(160, 0.12, 'square', 0.05); return; }
+  state.coins -= it.price;
+  if (it.id === 'potion') { state.hp = state.maxHp; toast('🧪 Vie restaurée !'); }
+  else if (it.id === 'steel') { state.bonusDmg += 6; toast('⚔️ Dégâts +6 !'); }
+  else if (it.id === 'heart') { state.maxHp += 25; state.hp = state.maxHp; toast('🪨 PV max +25 !'); }
+  else if (it.id === 'boots') { state.bonusSpeed += 0.6; toast('🥾 Vitesse +0.6 !'); }
+  if (!sfx2('coins')) sfx(760, 0.1, 'triangle', 0.08, 200);
+  burst(player.x, 1.2, player.z, 0xffd873, 8, { speed: 2, up: 2.5 });
+  updateHUD();
+  openShop();
+}
 function advanceDialogue() {
   const d = world.dialogue;
   if (!d) return;
@@ -2552,8 +2755,8 @@ function advanceDialogue() {
   if (d.idx >= d.npc.lines.length) {
     world.dialogue = null;
     document.getElementById('dialogue').style.display = 'none';
-    sfx(330, 0.09, 'sine', 0.05, -90);
-  } else { showLine(); sfx(500, 0.04, 'sine', 0.04, 60); }
+    if (!sfx2('bookClose')) sfx(330, 0.09, 'sine', 0.05, -90);
+  } else { showLine(); if (!sfx2('flip')) sfx(500, 0.04, 'sine', 0.04, 60); }
 }
 
 function updateNPCs(dt) {
@@ -2566,6 +2769,10 @@ function updateNPCs(dt) {
 }
 
 /* ---------------- Interactions ---------------- */
+function nearestShopNear() {
+  for (const it of world.interactives) if (it.type === 'shop' && Math.hypot(player.x - it.x, player.z - it.z) < 3) return it;
+  return null;
+}
 function nearestInteractive() {
   let best = null, bd = 2.4;
   for (const it of world.interactives) {
@@ -2577,10 +2784,12 @@ function nearestInteractive() {
 }
 
 function doInteract() {
+  if (world.shopOpen) { closeShop(); return; }
   if (world.dialogue) { advanceDialogue(); return; }
   const it = nearestInteractive();
   if (!it) return;
   if (it.type === 'npc') { openDialogue(it.npc); return; }
+  if (it.type === 'shop') { openShop(); return; }
   if (it.type === 'treasureDoor') { openTreasureDoor(); return; }
   it.opened = true;
   if (it.openG) {
@@ -2588,7 +2797,7 @@ function doInteract() {
     it.group.add(it.openG);
   }
   burst(it.x, 0.9, it.z, 0xffd873, 10, { speed: 2.5, up: 3.5 });
-  sfx(220, 0.25, 'triangle', 0.1, 80);
+  if (!sfx2('chest')) sfx(220, 0.25, 'triangle', 0.1, 80);
   if (it.loot === 'key') makePickup('key', it.x, it.z + 0.5);
   else if (it.loot === 'heart') makePickup('heart', it.x, it.z + 0.5);
   else if (it.loot === 'coins') makePickup('coins', it.x, it.z + 0.5, 40);
@@ -2604,6 +2813,7 @@ function startCinematic() {
   world.treasureDoor.userData.opening = true;
   const ci = world.colliders.indexOf(world.treasureDoorCol);
   if (ci >= 0) world.colliders.splice(ci, 1);
+  sfx2('door'); sfx2('latch');
   sfx(46, 2.6, 'sawtooth', 0.18, 26);
   sfx(34, 3.2, 'sine', 0.22, 12);
   document.body.classList.add('cine');
@@ -2673,9 +2883,11 @@ function updatePickups(dt) {
       else if (p.kind === 'crown') {
         state.won = true;
         document.getElementById('victory').style.display = 'flex';
+        sfx2('victory');
         sfx(523, 0.15, 'triangle', 0.15, 200);
       }
-      sfx(600, 0.12, 'triangle', 0.1, 300);
+      if (p.kind === 'coins') { if (!sfx2('coins')) sfx(600, 0.12, 'triangle', 0.1, 300); }
+      else if (!sfx2('pickup')) sfx(600, 0.12, 'triangle', 0.1, 300);
       updateHUD();
     }
   }
@@ -2686,7 +2898,7 @@ function updatePlayer(dt) {
   if (state.dead) return;
   keyboardMove();
 
-  const speed = state.dodging > 0 ? 11.5 : 7.0;
+  const speed = state.dodging > 0 ? 11.5 : 7.0 + state.bonusSpeed;
   const analog = input.joyId !== null ? Math.max(0.22, Math.min(1, input.mag)) : 1;
   const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
   let vx = (input.fwd * sin - input.strafe * cos) * speed * analog;
@@ -2717,7 +2929,7 @@ function updatePlayer(dt) {
   else state.walkT += dt * 2;
   if (moving && state.onGround && state.dodging <= 0) {
     state.stepT = (state.stepT || 0) - dt * Math.hypot(vx, vz);
-    if (state.stepT <= 0) { state.stepT = 2.1; sfx(72, 0.05, 'triangle', 0.03, -18); }
+    if (state.stepT <= 0) { state.stepT = 2.1; if (!sfx2('step', 0.9)) sfx(72, 0.05, 'triangle', 0.03, -18); }
   }
 
   if (player.mixer) {
@@ -2866,6 +3078,9 @@ async function init() {
   const loadBar = document.getElementById('loadBar');
   const loadTxt = document.getElementById('loadTxt');
 
+  if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  loadSFX();
+
   buildTextures();
   buildMaterials();
   buildGround();
@@ -2889,6 +3104,7 @@ async function init() {
   spawnWave(0);
   spawnKeyGuards();
   spawnAmbientAnimals();
+  spawnBirds();
   makePickup('key', -34, -34);
   makePickup('key', 34, -34);
   makePickup('key', -34, 34);
@@ -2904,7 +3120,7 @@ async function init() {
     document.getElementById('intro').style.display = 'none';
     if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
     if (audioCtx) { try { audioCtx.resume().catch(() => {}); } catch (e) {} }
-    sfx(520, 0.06, 'sine', 0.07, 140);
+    if (!sfx2('ui')) sfx(520, 0.06, 'sine', 0.07, 140);
     startMusic();
     try {
       const el = document.documentElement;
