@@ -12,7 +12,7 @@ import { DroneManager } from './enemies.js';
 import { HUD } from './hud.js';
 import { createComposer } from './postfx.js';
 import { CinematicRunner, buildMidCinematic, buildVictory } from './cinematic.js';
-import { Ship, createPieces, SHIP_POS } from './mission.js';
+import { Ship, createPieces, createBonuses, SHIP_POS } from './mission.js';
 import { ASSET } from './assets.js';
 
 const dom = document.getElementById('app');
@@ -123,6 +123,7 @@ world.colliders.push(ship.collider);
 
 const gearProto = makeGear(8, 0.5, 0.12, new THREE.MeshStandardMaterial({ color: 0xb98a2e, roughness: 0.4, metalness: 0.9 }));
 const pieces = createPieces(scene, null, sfx, fx, manager);
+const bonuses = createBonuses(scene, sfx, fx);
 
 const state = {
   mode: 'loading',
@@ -184,7 +185,7 @@ drones.onPlayerHit = (dmg) => {
 };
 
 drones.onKill = () => {
-  hud.setStats(state.score, Math.max(1, state.wave), state.kills);
+  refreshStats();
 };
 
 function nearestThreat() {
@@ -198,25 +199,14 @@ function nearestThreat() {
   return best ? best.group.position : null;
 }
 
-function startWave() {
-  state.wave++;
-  hud.setStats(state.score, state.wave, state.kills);
-  const count = 2 + state.wave;
-  drones.spawnWave(count);
-  robot.speak(`Salve ${state.wave} : ${count} automates entrants. Je décompte, c'est mon hobby.`, 3.5);
-  sfx.clank(0.7);
+function refreshStats() {
+  hud.setStats(state.score, `${bonuses.got()}/${bonuses.total()}`, state.kills);
 }
 
-function onWaveCleared() {
-  if (state.wave === 2 && !state.upgraded) {
-    state.upgraded = true;
-    playMidCinematic();
-    return;
-  }
-  if (state.mission === 'repair' || state.mission === 'survival') {
-    state.waveBreak = 8;
-    robot.speak("Place nettoyée ! Je note : « le capitaine a survécu ». C'est flatteur pour un mardi.", 3.6);
-  }
+function objectiveText() {
+  if (state.mission === 'collect') return `Pièces : <b>${state.piecesGot}/3</b> · Boustrophéons : <b>${bonuses.got()}/${bonuses.total()}</b> — suivez les faisceaux`;
+  if (state.mission === 'repair') return `RÉPAREZ L'AÉROSTAT · Boustrophéons : <b>${bonuses.got()}/${bonuses.total()}</b>`;
+  return null;
 }
 
 function playMidCinematic() {
@@ -279,10 +269,11 @@ function freePlayer() {
   fx.puffSteam(player.pos.clone().add(new THREE.Vector3(0, -1, 0)), 1);
   sfx.clank(0.9);
   pieces.reveal();
+  refreshStats();
   robot.show(new THREE.Vector3(player.pos.x + 2.2, 0, player.pos.z + 1.2));
+  robot.followMode();
   robot.doEmote('hop');
-  robot.speak("Et de trois ! Le capitaine est opérationnel. Enfin… debout. Les 3 pièces de l'aérostat sont marquées par des faisceaux. Suivez la lumière, c'est même conseillé.", 5.5);
-  setTimeout(startWave, 4000);
+  robot.speak("Et de trois ! Le capitaine est opérationnel. Enfin… debout. Les 3 pièces de l'aérostat sont marquées par des faisceaux. Et si vous croisez des boustrophéons par là, ma patte de rechange dit merci.", 5.5);
 }
 
 function startRepair() {
@@ -305,13 +296,17 @@ function completeRepair() {
   robot.followMode();
 
   cine.play(buildVictory({ robot, ship, camera, player }), () => {
-    state.mission = 'survival';
-    robot.group.position.y = 0;
-    robot.group.rotation.set(0, 0, 0);
-    hud.setObjective('<b>Protocole survie</b> — les vagues continuent, tenez bon');
+    state.mission = 'done';
+    state.mode = 'gameover';
+    player.enabled = false;
+    hud.hide();
+    document.querySelector('#gameoverMenu h1').textContent = 'LA VAPEUR VOUS SALUE';
+    document.getElementById('gameoverStats').innerHTML =
+      `<b>${state.score}</b> boustrophéons · <b>${bonuses.got()}/${bonuses.total()}</b> trouvailles · <b>${state.piecesGot}/3</b> pièces · mission accomplie`;
+    document.getElementById('gameoverQuote').textContent = '« Un décollage sans incident majeur. Je suis ému. Presque. » — Cliquot';
+    document.getElementById('retryBtn').textContent = 'Rejouer';
+    gameoverMenu.classList.remove('hidden');
     sfx.upgrade();
-    resumeGameplay();
-    setTimeout(startWave, 2500);
   });
 }
 
@@ -336,6 +331,9 @@ function gameOver() {
 function startGame() {
   enterFullscreen();
   sfx.ensure();
+  sfx.loadSamples(Object.fromEntries(
+    ['steam', 'shot', 'clank', 'step', 'boom', 'wind', 'gear', 'reload', 'pickup'].map((k) => [k, ASSET(`assets/snd_${k}.mp3`)])
+  ));
   startMenu.classList.add('hidden');
   state.mode = 'trapped';
   state.mission = 'trapped';
@@ -547,17 +545,25 @@ function animate() {
         if (weapon.state === 'reloading') hud.setAmmo(weapon.ammo, weapon.magSize, true);
         else hud.setAmmo(weapon.ammo, weapon.magSize, false);
 
+        const b = bonuses.nearest(player.pos, 2.4);
+        if (b && (state.mission === 'collect' || state.mission === 'repair')) {
+          bonuses.collect(b);
+          state.score += 150;
+          refreshStats();
+          hud.setObjective(objectiveText());
+          robot.speak(b.line, 3.2);
+        }
+
         if (state.mission === 'collect') {
           const p = pieces.nearest(player.pos, 2.6);
           if (p) {
             pieces.collect(p);
             state.piecesGot++;
             state.score += 250;
-            hud.setStats(state.score, Math.max(1, state.wave), state.kills);
+            refreshStats();
             if (state.piecesGot < 3) {
-              hud.setObjective(`Pièces récupérées : <b>${state.piecesGot}/3</b> — suivez les faisceaux`);
+              hud.setObjective(objectiveText());
               robot.speak(p.line, 3.8);
-              setTimeout(startWave, 1500);
             } else {
               startRepair();
             }
@@ -592,17 +598,6 @@ function animate() {
         if (state.jokeCooldown > 0) state.jokeCooldown -= dt;
 
         drones.update(dt, t);
-        if (drones.aliveCount === 0 && state.waveBreak === 0 && state.wave > 0) {
-          state.waveBreak = 1;
-          onWaveCleared();
-        }
-        if (state.waveBreak > 0) {
-          state.waveBreak -= dt;
-          if (state.waveBreak <= 0) {
-            state.waveBreak = 0;
-            startWave();
-          }
-        }
         if (robot.ready) robot.update(dt, t, player.pos, nearestThreat());
       }
     }

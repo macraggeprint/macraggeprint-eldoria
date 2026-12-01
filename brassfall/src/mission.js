@@ -256,3 +256,68 @@ export function createPieces(scene, gearMaterial, sfx, fx, manager) {
     },
   };
 }
+
+const BONUS_DEFS = [
+  { name: 'boustrophéon', pos: [30, 0, -6], line: 'Un boustrophéon ! Posé là comme un bouton de gilet.' },
+  { name: 'boustrophéon', pos: [-16, 0, -24], line: 'Celui-ci ronronne. Les engrenages, ça ronronne. Parfois.' },
+  { name: 'boustrophéon', pos: [4, 0, 33], line: 'Trouvé ! La Reine collectionne moins bien que vous.' },
+  { name: 'boustrophéon', pos: [-31, 0, 15], line: 'Il était caché sous la poussière. De la poussière de qualité.' },
+  { name: 'boustrophéon', pos: [22, 0, 26], line: 'Ça fait un de plus. Le compteur, il chauffe.' },
+  { name: 'boustrophéon', pos: [-24, 0, -38], line: 'Le dernier du quartier ? Non, j\’exagère. Il en reste.' },
+];
+
+export function createBonuses(scene, sfx, fx) {
+  const bonuses = [];
+  const glowMat = new THREE.MeshStandardMaterial({
+    color: 0xd9a441, emissive: 0xffa030, emissiveIntensity: 1.3, roughness: 0.35, metalness: 0.9,
+  });
+  for (const def of BONUS_DEFS) {
+    const g = new THREE.Group();
+    g.position.set(def.pos[0], 0, def.pos[2]);
+    const core = makeGear(8, 0.32, 0.1, glowMat);
+    core.position.y = 0.75;
+    core.raycast = () => {};
+    g.add(core);
+    const halo = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.72, 22), new THREE.MeshBasicMaterial({
+      color: 0xffc060, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false,
+    }));
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = 0.05;
+    halo.raycast = () => {};
+    g.add(halo);
+    const light = new THREE.PointLight(0xffb050, 5, 10, 2);
+    light.position.y = 1;
+    g.add(light);
+    scene.add(g);
+    bonuses.push({ ...def, group: g, core, halo, light, taken: false });
+  }
+  return {
+    bonuses,
+    got() { return bonuses.filter((b) => b.taken).length; },
+    total() { return bonuses.length; },
+    collect(b) {
+      b.taken = true;
+      b.group.visible = false;
+      fx.burstSparks(b.group.position.clone().add(new THREE.Vector3(0, 0.8, 0)), 12, 2.4);
+      sfx.upgrade();
+    },
+    update(dt, t) {
+      for (const b of bonuses) {
+        if (b.taken || !b.group.visible) continue;
+        b.core.rotation.z += 1.1 * dt;
+        b.core.position.y = 0.75 + Math.sin(t * 2.4 + b.pos[0]) * 0.09;
+        b.halo.rotation.z += 0.5 * dt;
+        b.light.intensity = 4 + Math.sin(t * 3.6 + b.pos[2]) * 1.6;
+      }
+    },
+    nearest(pos, maxDist) {
+      let best = null, bestD = maxDist;
+      for (const b of bonuses) {
+        if (b.taken) continue;
+        const d = Math.hypot(b.group.position.x - pos.x, b.group.position.z - pos.z);
+        if (d < bestD) { bestD = d; best = b; }
+      }
+      return best;
+    },
+  };
+}

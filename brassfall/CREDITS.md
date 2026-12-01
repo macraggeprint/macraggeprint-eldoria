@@ -15,6 +15,26 @@ Les fichiers ont été optimisés (textures re-encodées en WebP, 1024 px) — c
 Licence Pixabay : https://pixabay.com/service/license-summary/
 Utilisation libre, pas d'attribution requise (elle est offerte volontairement ici).
 
+## Sons — Freesound (CC0)
+
+Échantillons réels utilisés pour les effets du jeu (vapeur, tir, chocs, pas, explosion,
+ambiance de vent, engrenages, rechargement, ramassage). Fichiers raccourcis/re-encodés
+pour l'intégration — contenu sonore inchangé.
+
+| Son | Auteur | Source |
+|---|---|---|
+| Vapeur (steam hiss) | craigsmith | https://freesound.org/people/craigsmith/sounds/479297/ |
+| Tir de pistolet | jjcunning | https://freesound.org/people/jjcunning/sounds/578197/ |
+| Choc métallique | Mish7913 | https://freesound.org/people/Mish7913/sounds/741357/ |
+| Pas sur gravier | Yuval | https://freesound.org/people/Yuval/sounds/205994/ |
+| Explosion lointaine | danlucaz | https://freesound.org/people/danlucaz/sounds/517747/ |
+| Vent (ambiance) | Qvantor | https://freesound.org/people/Qvantor/sounds/877971/ |
+| Engrenages | kyles | https://freesound.org/people/kyles/sounds/452239/ |
+| Rechargement | WasabiWielder | https://freesound.org/people/WasabiWielder/sounds/323373/ |
+| Ramassage (chimes) | loganzsound | https://freesound.org/people/loganzsound/sounds/874687/ |
+
+CC0 1.0 Universal : https://creativecommons.org/publicdomain/zero/1.0/
+
 ## Ciel & textures PBR — Poly Haven (CC0)
 
 | Asset | Usage | Source |

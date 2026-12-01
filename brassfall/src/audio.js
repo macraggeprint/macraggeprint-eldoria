@@ -1,4 +1,4 @@
-// Sons générés en temps réel via WebAudio — aucun fichier audio requis.
+// Sons : échantillons réels (Freesound, CC0) + repli synthèse WebAudio.
 export class SFX {
   constructor() {
     this.ctx = null;
@@ -6,6 +6,47 @@ export class SFX {
     this.muted = false;
     this.noise = null;
     this.ambient = null;
+    this.samples = {};
+  }
+
+  async loadSamples(map) {
+    if (!this.ensure()) return;
+    for (const [key, url] of Object.entries(map)) {
+      if (this.samples[key]) continue;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const buf = await res.arrayBuffer();
+        this.samples[key] = await this.ctx.decodeAudioData(buf);
+      } catch (e) { /* repli synthèse */ }
+    }
+    if (this.samples.wind && this.ambient && !this.ambient.wind) {
+      try { this.ambient.src.stop(); } catch (e) {}
+      this.startAmbient();
+    }
+  }
+
+  playSample(key, { gain = 1, rate = 1, offset = 0, dur = null, delay = 0, loop = false } = {}) {
+    const s = this.samples[key];
+    if (!s || !this.ensure()) return false;
+    const t0 = this.ctx.currentTime + delay;
+    const src = this.ctx.createBufferSource();
+    src.buffer = s;
+    src.playbackRate.value = rate;
+    src.loop = loop;
+    const g = this.ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(this.master);
+    const off = Math.min(offset, Math.max(0, s.duration - 0.05));
+    if (dur) {
+      const end = t0 + dur;
+      g.gain.setValueAtTime(gain, Math.max(t0, end - 0.08));
+      g.gain.linearRampToValueAtTime(0.0001, end);
+      src.start(t0, off, dur);
+    } else {
+      src.start(t0, off);
+    }
+    return true;
   }
 
   ensure() {
@@ -68,6 +109,7 @@ export class SFX {
   }
 
   shot() {
+    if (this.playSample('shot', { gain: 0.85, rate: 0.94 + Math.random() * 0.12 })) return;
     this.playNoise({ dur: 0.22, type: 'lowpass', freq: 4200, sweepTo: 300, peak: 0.65 });
     this.playNoise({ dur: 0.5, type: 'bandpass', freq: 900, q: 2.5, peak: 0.18, delay: 0.02 });
     this.playTone({ freq: 130, endFreq: 40, dur: 0.18, type: 'triangle', peak: 0.5 });
@@ -80,6 +122,7 @@ export class SFX {
   }
 
   reloadSeq() {
+    if (this.playSample('reload', { gain: 0.8 })) return;
     const clicks = [[0, 2100], [0.28, 1500], [0.62, 2600], [0.95, 1800]];
     for (const [d, f] of clicks) {
       this.playTone({ freq: f, endFreq: f * 0.6, dur: 0.05, type: 'square', peak: 0.1, delay: d });
@@ -89,25 +132,32 @@ export class SFX {
   }
 
   steamPuff() {
+    const s = this.samples.steam;
+    if (s && this.playSample('steam', { gain: 0.42, rate: 0.9 + Math.random() * 0.3, dur: Math.min(1.6, s.duration) })) return;
     this.playNoise({ dur: 0.55, type: 'bandpass', freq: 5200, q: 0.7, peak: 0.22, sweepTo: 1400 });
   }
 
   explosion() {
+    if (this.playSample('boom', { gain: 1.05, rate: 0.9 + Math.random() * 0.2 })) return;
     this.playNoise({ dur: 0.7, type: 'lowpass', freq: 3200, sweepTo: 90, peak: 0.7 });
     this.playTone({ freq: 170, endFreq: 32, dur: 0.55, type: 'triangle', peak: 0.5 });
     this.playNoise({ dur: 1.1, type: 'bandpass', freq: 500, q: 1.4, peak: 0.2, delay: 0.08 });
   }
 
   clank(pitch = 1) {
+    if (this.playSample('clank', { gain: 0.75, rate: pitch * (0.9 + Math.random() * 0.2) })) return;
     this.playTone({ freq: 720 * pitch, endFreq: 240 * pitch, dur: 0.14, type: 'square', peak: 0.1 });
     this.playNoise({ dur: 0.12, freq: 2600, peak: 0.12, type: 'bandpass', q: 3 });
   }
 
   gearTick() {
+    const s = this.samples.gear;
+    if (s && this.playSample('gear', { gain: 0.2, rate: 0.9 + Math.random() * 0.4, offset: Math.random() * Math.max(0, s.duration - 0.4), dur: 0.14 })) return;
     this.playTone({ freq: 1100 + Math.random() * 500, endFreq: 500, dur: 0.05, type: 'square', peak: 0.045 });
   }
 
   hit() {
+    if (this.playSample('clank', { gain: 0.4, rate: 1.3 + Math.random() * 0.4, dur: 0.22 })) return;
     this.playTone({ freq: 2600, endFreq: 1200, dur: 0.06, type: 'square', peak: 0.12 });
   }
 
@@ -121,6 +171,8 @@ export class SFX {
   }
 
   step() {
+    const s = this.samples.step;
+    if (s && this.playSample('step', { gain: 0.5, rate: 0.92 + Math.random() * 0.18, offset: Math.random() * Math.max(0, s.duration - 0.5), dur: 0.26 })) return;
     this.playNoise({ dur: 0.07, freq: 320 + Math.random() * 160, peak: 0.11, type: 'lowpass' });
   }
 
@@ -136,6 +188,7 @@ export class SFX {
   }
 
   upgrade() {
+    if (this.playSample('pickup', { gain: 0.5, dur: 2.4 })) return;
     const notes = [392, 523, 659, 784];
     notes.forEach((f, i) => this.playTone({ freq: f, dur: 0.16, type: 'square', peak: 0.09, delay: i * 0.11 }));
     this.playNoise({ dur: 0.8, freq: 4000, sweepTo: 900, peak: 0.12, type: 'bandpass', delay: 0.45 });
@@ -143,6 +196,20 @@ export class SFX {
 
   startAmbient() {
     const t0 = this.ctx.currentTime;
+    const wind = this.samples ? this.samples.wind : null;
+    if (wind) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = wind;
+      src.loop = true;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = 900;
+      const g = this.ctx.createGain();
+      g.gain.value = 0.14;
+      src.connect(f).connect(g).connect(this.master);
+      src.start(t0);
+      this.ambient = { src, g, wind: true };
+      return;
+    }
     const src = this.ctx.createBufferSource();
     src.buffer = this.noise;
     src.loop = true;
