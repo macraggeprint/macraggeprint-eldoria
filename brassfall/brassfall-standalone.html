@@ -13,9 +13,9 @@
     --parchment: #e8d9b0;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0806; }
-  body { font-family: Georgia, 'Times New Roman', serif; color: var(--parchment); }
-  canvas { display: block; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0806; overscroll-behavior: none; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: var(--parchment); touch-action: none; }
+  canvas { display: block; touch-action: none; }
 
   #app { position: fixed; inset: 0; }
 
@@ -157,6 +157,36 @@
   }
   #healFlash.hit { opacity: 1; transition: opacity .08s; }
 
+  /* ---------- Commandes tactiles ---------- */
+  #touchUI { position: fixed; inset: 0; z-index: 30; pointer-events: none; display: none; }
+  #touchUI.on { display: block; }
+  #touchUI > * { pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #stickZone {
+    position: absolute; left: 18px; bottom: 18px; width: 132px; height: 132px;
+    border: 2px solid rgba(217,164,65,.45); border-radius: 50%;
+    background: rgba(20,14,8,.35);
+  }
+  #stickKnob {
+    position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle at 35% 30%, rgba(255,210,122,.85), rgba(150,95,25,.7));
+    box-shadow: 0 2px 10px rgba(0,0,0,.6);
+  }
+  #lookZone { position: absolute; right: 0; top: 0; width: 55%; height: 100%; }
+  .tbtn {
+    position: absolute; border-radius: 50%;
+    border: 2px solid rgba(217,164,65,.55); background: rgba(20,14,8,.5);
+    color: var(--parchment); font-family: Georgia, serif;
+    letter-spacing: 2px; display: flex; align-items: center; justify-content: center;
+  }
+  .tbtn:active, .tbtn.held { background: rgba(176,103,47,.75); }
+  #btnFire { right: 22px; bottom: 34px; width: 92px; height: 92px; font-size: 15px; border-width: 3px; }
+  #btnJump { right: 128px; bottom: 22px; width: 64px; height: 64px; font-size: 12px; }
+  #btnAct  { right: 132px; bottom: 100px; width: 60px; height: 60px; font-size: 13px; }
+  #btnRel  { right: 40px; bottom: 140px; width: 54px; height: 54px; font-size: 13px; }
+  #btnAds  { right: 106px; bottom: 172px; width: 50px; height: 50px; font-size: 11px; }
+  #btnBot  { right: 190px; bottom: 30px; width: 54px; height: 54px; font-size: 13px; }
+
   /* ---------- Menus ---------- */
   .menu {
     position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column;
@@ -266,6 +296,17 @@
     <h1 style="font-size:clamp(30px,5vw,54px)">PAUSE</h1>
     <p class="flavor">Cliquot en profite pour faire une micro-sieste debout. Il ronfle en morse.</p>
     <button class="btn" id="resumeBtn">Reprendre le service</button>
+  </div>
+
+  <div id="touchUI">
+    <div id="lookZone"></div>
+    <div id="stickZone"><div id="stickKnob"></div></div>
+    <div class="tbtn" id="btnFire">TIR</div>
+    <div class="tbtn" id="btnJump">SAUT</div>
+    <div class="tbtn" id="btnAct">E</div>
+    <div class="tbtn" id="btnRel">R</div>
+    <div class="tbtn" id="btnAds">VISER</div>
+    <div class="tbtn" id="btnBot">F</div>
   </div>
 
   <div class="menu hidden" id="gameoverMenu">
@@ -38314,7 +38355,7 @@ function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
         buildWallGears();
       }
     );
-    gltfLoader2.load(
+    new GLTFLoader().load(
       ASSET("assets/lantern_opt.glb"),
       (gltf) => {
         lanternModel = gltf.scene;
@@ -38381,6 +38422,7 @@ var Player = class {
     this.canMove = true;
     this.keys = /* @__PURE__ */ new Set();
     this.mouse = { dx: 0, dy: 0 };
+    this.touch = { mx: 0, mz: 0, jump: false, sprint: false };
     this.sensitivity = 21e-4;
     this.lastStepSign = 1;
     this.onFootstep = null;
@@ -38395,6 +38437,10 @@ var Player = class {
       this.mouse.dx += e.movementX;
       this.mouse.dy += e.movementY;
     });
+  }
+  look(dx, dy) {
+    this.mouse.dx += dx;
+    this.mouse.dy += dy;
   }
   forward() {
     return new Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
@@ -38433,7 +38479,13 @@ var Player = class {
     if (k.has("KeyS") || k.has("ArrowDown")) mz += 1;
     if (k.has("KeyA") || k.has("ArrowLeft")) mx -= 1;
     if (k.has("KeyD") || k.has("ArrowRight")) mx += 1;
-    const sprint = k.has("ShiftLeft") || k.has("ShiftRight");
+    if (this.canMove) {
+      mx += this.touch.mx;
+      mz += this.touch.mz;
+      mx = Math.max(-1, Math.min(1, mx));
+      mz = Math.max(-1, Math.min(1, mz));
+    }
+    const sprint = k.has("ShiftLeft") || k.has("ShiftRight") || this.touch.sprint;
     const speed = sprint ? 7.2 : 4.4;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const wishX = mx * cos + mz * sin;
@@ -38444,7 +38496,7 @@ var Player = class {
     this.vel.x += (wish.x - this.vel.x) * Math.min(1, smooth * dt);
     this.vel.z += (wish.z - this.vel.z) * Math.min(1, smooth * dt);
     this.vel.y -= 22 * dt;
-    if (this.onGround && k.has("Space")) {
+    if (this.onGround && (k.has("Space") || this.touch.jump)) {
       this.vel.y = 7.6;
       this.onGround = false;
       this.sfx.jump();
@@ -40822,8 +40874,9 @@ function createPieces(scene2, gearMaterial, sfx2, fx2, manager2) {
 
 // src/main.js
 var dom = document.getElementById("app");
-var renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+var IS_TOUCH = (window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0) && !window.matchMedia("(pointer: fine)").matches;
+var renderer = new WebGLRenderer({ antialias: !IS_TOUCH, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_TOUCH ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFSoftShadowMap;
@@ -40893,7 +40946,7 @@ var world = createWorld(scene, textureLoader, renderer.capabilities.getMaxAnisot
 var sun = new DirectionalLight(16756848, 2.6);
 sun.position.set(45, 32, -28);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
 sun.shadow.camera.left = -55;
 sun.shadow.camera.right = 55;
 sun.shadow.camera.top = 55;
@@ -41024,14 +41077,18 @@ function playMidCinematic() {
     resumeGameplay();
   });
 }
+function lockPointer() {
+  if (IS_TOUCH) return;
+  const p = renderer.domElement.requestPointerLock();
+  if (p && p.catch) p.catch(() => {
+  });
+}
 function resumeGameplay() {
   state.mode = "playing";
   weapon.root.visible = true;
   hud.show();
   player.enabled = true;
-  const p = renderer.domElement.requestPointerLock();
-  if (p && p.catch) p.catch(() => {
-  });
+  lockPointer();
 }
 function freePlayer() {
   state.mode = "playing";
@@ -41043,9 +41100,7 @@ function freePlayer() {
   hud.setAmmo(weapon.ammo, weapon.magSize, false);
   hud.setStats(0, 1, 0);
   hud.setObjective("Retrouvez les <b>3 pi\xE8ces</b> de l\u2019a\xE9rostat \u2014 suivez les faisceaux");
-  const p = renderer.domElement.requestPointerLock();
-  if (p && p.catch) p.catch(() => {
-  });
+  lockPointer();
   fx.puffSmoke(player.pos.clone().add(new Vector3(0, -1.2, 0)), 1.4);
   fx.puffSteam(player.pos.clone().add(new Vector3(0, -1, 0)), 1);
   sfx.clank(0.9);
@@ -41113,9 +41168,7 @@ function startGame() {
     player.enabled = true;
     player.canMove = false;
     robot.group.visible = false;
-    const p = renderer.domElement.requestPointerLock();
-    if (p && p.catch) p.catch(() => {
-    });
+    lockPointer();
   });
 }
 document.getElementById("startBtn").addEventListener("click", startGame);
@@ -41126,7 +41179,7 @@ document.getElementById("resumeBtn").addEventListener("click", () => {
 document.getElementById("retryBtn").addEventListener("click", () => location.reload());
 document.addEventListener("pointerlockchange", () => {
   const locked = document.pointerLockElement === renderer.domElement;
-  if (!locked && state.mode === "playing") {
+  if (!IS_TOUCH && !locked && state.mode === "playing") {
     state.mode = "paused";
     player.enabled = false;
     pauseMenu.classList.remove("hidden");
@@ -41148,10 +41201,8 @@ document.addEventListener("mouseup", (e) => {
 });
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("mousedown", () => {
-  if ((state.mode === "playing" || state.mode === "trapped") && document.pointerLockElement !== renderer.domElement) {
-    const p = renderer.domElement.requestPointerLock();
-    if (p && p.catch) p.catch(() => {
-    });
+  if (!IS_TOUCH && (state.mode === "playing" || state.mode === "trapped") && document.pointerLockElement !== renderer.domElement) {
+    lockPointer();
   }
 });
 document.addEventListener("keydown", (e) => {
@@ -41167,20 +41218,136 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "KeyR") {
     if (weapon.startReload()) hud.setAmmo(weapon.ammo, weapon.magSize, true);
   }
-  if (e.code === "KeyF") {
-    const dist = robot.group.position.distanceTo(player.pos);
-    if (dist < 4.5 && state.jokeCooldown <= 0 && robot.ready) {
-      state.jokeCooldown = 10;
-      robot.joke();
-      if (player.hp < player.maxHp) {
-        player.heal(15);
-        hud.setHp(player.hp, player.maxHp);
-        hud.flashHeal();
-        hud.subtitle("CLIQUOT \u2014 unit\xE9 d'assistance", "Petite ressoudures gratuites. \xC7a vous fera \xE7a de moins sur l'addition.", 3);
-      }
+  if (e.code === "KeyF") tryBuddy();
+});
+function tryBuddy() {
+  if (state.mode !== "playing") return;
+  const dist = robot.group.position.distanceTo(player.pos);
+  if (dist < 4.5 && state.jokeCooldown <= 0 && robot.ready) {
+    state.jokeCooldown = 10;
+    robot.joke();
+    if (player.hp < player.maxHp) {
+      player.heal(15);
+      hud.setHp(player.hp, player.maxHp);
+      hud.flashHeal();
+      hud.subtitle("CLIQUOT \u2014 unit\xE9 d'assistance", "Petite ressoudures gratuites. \xC7a vous fera \xE7a de moins sur l'addition.", 3);
     }
   }
-});
+}
+if (IS_TOUCH) {
+  const touchUI = document.getElementById("touchUI");
+  touchUI.classList.add("on");
+  const ctrl = document.querySelector("#startMenu .controls");
+  if (ctrl) ctrl.innerHTML = "<div><b>Stick gauche</b> se d\xE9placer</div><div><b>Glisser \xE0 droite</b> viser</div><div><b>TIR / SAUT / E / R / VISER</b> actions</div><div><b>F</b> parler \xE0 Cliquot</div>";
+  const stick = document.getElementById("stickZone");
+  const knob = document.getElementById("stickKnob");
+  let stickId = null;
+  const setStick = (t) => {
+    const r = stick.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let dx = t.clientX - cx, dy = t.clientY - cy;
+    const max = r.width / 2 - 12;
+    const d = Math.hypot(dx, dy);
+    if (d > max) {
+      dx *= max / d;
+      dy *= max / d;
+    }
+    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    player.touch.mx = dx / max;
+    player.touch.mz = dy / max;
+  };
+  const resetStick = () => {
+    stickId = null;
+    knob.style.transform = "translate(-50%, -50%)";
+    player.touch.mx = 0;
+    player.touch.mz = 0;
+  };
+  stick.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    stickId = t.identifier;
+    setStick(t);
+  }, { passive: false });
+  stick.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) if (t.identifier === stickId) setStick(t);
+  }, { passive: false });
+  stick.addEventListener("touchend", (e) => {
+    for (const t of e.changedTouches) if (t.identifier === stickId) resetStick();
+  });
+  stick.addEventListener("touchcancel", resetStick);
+  const lookZone = document.getElementById("lookZone");
+  let lookId = null, lookX = 0, lookY = 0;
+  lookZone.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    lookId = t.identifier;
+    lookX = t.clientX;
+    lookY = t.clientY;
+  }, { passive: false });
+  lookZone.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier !== lookId) continue;
+      player.look((t.clientX - lookX) * 1.7, (t.clientY - lookY) * 1.7);
+      lookX = t.clientX;
+      lookY = t.clientY;
+    }
+  }, { passive: false });
+  lookZone.addEventListener("touchend", (e) => {
+    for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null;
+  });
+  lookZone.addEventListener("touchcancel", () => {
+    lookId = null;
+  });
+  const hold = (id, down, up) => {
+    const el = document.getElementById(id);
+    el.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      el.classList.add("held");
+      down();
+    }, { passive: false });
+    const end = (e) => {
+      e.preventDefault();
+      el.classList.remove("held");
+      if (up) up();
+    };
+    el.addEventListener("touchend", end);
+    el.addEventListener("touchcancel", end);
+  };
+  hold("btnFire", () => {
+    mouseDown = true;
+  }, () => {
+    mouseDown = false;
+  });
+  hold("btnJump", () => {
+    player.touch.jump = true;
+  }, () => {
+    player.touch.jump = false;
+  });
+  hold("btnAct", () => {
+    if (state.mode === "trapped") {
+      freePlayer();
+      return;
+    }
+    player.keys.add("KeyE");
+  }, () => {
+    player.keys.delete("KeyE");
+  });
+  hold("btnRel", () => {
+    if (state.mode === "playing" && weapon.startReload()) hud.setAmmo(weapon.ammo, weapon.magSize, true);
+  });
+  const btnAds = document.getElementById("btnAds");
+  btnAds.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    weapon.wantAds = !weapon.wantAds;
+    btnAds.classList.toggle("held", weapon.wantAds);
+  }, { passive: false });
+  hold("btnBot", () => tryBuddy());
+  document.body.addEventListener("touchmove", (e) => {
+    if (e.target.closest && !e.target.closest(".menu")) e.preventDefault();
+  }, { passive: false });
+}
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -41216,7 +41383,7 @@ function animate() {
         hud.hint("<b>E</b> \u2014 vous d\xE9gager des d\xE9combres");
       } else {
         weapon.update(dt, t, player.speed2D, mdx, mdy);
-        if (document.pointerLockElement !== renderer.domElement) {
+        if (!IS_TOUCH && document.pointerLockElement !== renderer.domElement) {
           hud.hint("<b>Clic</b> \u2014 prendre le contr\xF4le");
         } else {
           hud.hint(null);

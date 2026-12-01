@@ -21,6 +21,7 @@ export class Player {
     this.canMove = true;
     this.keys = new Set();
     this.mouse = { dx: 0, dy: 0 };
+    this.touch = { mx: 0, mz: 0, jump: false, sprint: false };
     this.sensitivity = 0.0021;
     this.lastStepSign = 1;
     this.onFootstep = null;
@@ -36,6 +37,11 @@ export class Player {
       this.mouse.dx += e.movementX;
       this.mouse.dy += e.movementY;
     });
+  }
+
+  look(dx, dy) {
+    this.mouse.dx += dx;
+    this.mouse.dy += dy;
   }
 
   forward() {
@@ -81,8 +87,14 @@ export class Player {
     if (k.has('KeyS') || k.has('ArrowDown')) mz += 1;
     if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1;
     if (k.has('KeyD') || k.has('ArrowRight')) mx += 1;
+    if (this.canMove) {
+      mx += this.touch.mx;
+      mz += this.touch.mz;
+      mx = Math.max(-1, Math.min(1, mx));
+      mz = Math.max(-1, Math.min(1, mz));
+    }
 
-    const sprint = k.has('ShiftLeft') || k.has('ShiftRight');
+    const sprint = k.has('ShiftLeft') || k.has('ShiftRight') || this.touch.sprint;
     const speed = sprint ? 7.2 : 4.4;
 
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
@@ -96,7 +108,7 @@ export class Player {
     this.vel.z += (wish.z - this.vel.z) * Math.min(1, smooth * dt);
     this.vel.y -= 22 * dt;
 
-    if (this.onGround && (k.has('Space'))) {
+    if (this.onGround && (k.has('Space') || this.touch.jump)) {
       this.vel.y = 7.6;
       this.onGround = false;
       this.sfx.jump();

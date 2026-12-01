@@ -13,9 +13,9 @@
     --parchment: #e8d9b0;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0806; }
-  body { font-family: Georgia, 'Times New Roman', serif; color: var(--parchment); }
-  canvas { display: block; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0806; overscroll-behavior: none; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: var(--parchment); touch-action: none; }
+  canvas { display: block; touch-action: none; }
 
   #app { position: fixed; inset: 0; }
 
@@ -157,6 +157,36 @@
   }
   #healFlash.hit { opacity: 1; transition: opacity .08s; }
 
+  /* ---------- Commandes tactiles ---------- */
+  #touchUI { position: fixed; inset: 0; z-index: 30; pointer-events: none; display: none; }
+  #touchUI.on { display: block; }
+  #touchUI > * { pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #stickZone {
+    position: absolute; left: 18px; bottom: 18px; width: 132px; height: 132px;
+    border: 2px solid rgba(217,164,65,.45); border-radius: 50%;
+    background: rgba(20,14,8,.35);
+  }
+  #stickKnob {
+    position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle at 35% 30%, rgba(255,210,122,.85), rgba(150,95,25,.7));
+    box-shadow: 0 2px 10px rgba(0,0,0,.6);
+  }
+  #lookZone { position: absolute; right: 0; top: 0; width: 55%; height: 100%; }
+  .tbtn {
+    position: absolute; border-radius: 50%;
+    border: 2px solid rgba(217,164,65,.55); background: rgba(20,14,8,.5);
+    color: var(--parchment); font-family: Georgia, serif;
+    letter-spacing: 2px; display: flex; align-items: center; justify-content: center;
+  }
+  .tbtn:active, .tbtn.held { background: rgba(176,103,47,.75); }
+  #btnFire { right: 22px; bottom: 34px; width: 92px; height: 92px; font-size: 15px; border-width: 3px; }
+  #btnJump { right: 128px; bottom: 22px; width: 64px; height: 64px; font-size: 12px; }
+  #btnAct  { right: 132px; bottom: 100px; width: 60px; height: 60px; font-size: 13px; }
+  #btnRel  { right: 40px; bottom: 140px; width: 54px; height: 54px; font-size: 13px; }
+  #btnAds  { right: 106px; bottom: 172px; width: 50px; height: 50px; font-size: 11px; }
+  #btnBot  { right: 190px; bottom: 30px; width: 54px; height: 54px; font-size: 13px; }
+
   /* ---------- Menus ---------- */
   .menu {
     position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column;
@@ -266,6 +296,17 @@
     <h1 style="font-size:clamp(30px,5vw,54px)">PAUSE</h1>
     <p class="flavor">Cliquot en profite pour faire une micro-sieste debout. Il ronfle en morse.</p>
     <button class="btn" id="resumeBtn">Reprendre le service</button>
+  </div>
+
+  <div id="touchUI">
+    <div id="lookZone"></div>
+    <div id="stickZone"><div id="stickKnob"></div></div>
+    <div class="tbtn" id="btnFire">TIR</div>
+    <div class="tbtn" id="btnJump">SAUT</div>
+    <div class="tbtn" id="btnAct">E</div>
+    <div class="tbtn" id="btnRel">R</div>
+    <div class="tbtn" id="btnAds">VISER</div>
+    <div class="tbtn" id="btnBot">F</div>
   </div>
 
   <div class="menu hidden" id="gameoverMenu">

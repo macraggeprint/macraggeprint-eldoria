@@ -17,8 +17,10 @@ import { ASSET } from './assets.js';
 
 const dom = document.getElementById('app');
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const IS_TOUCH = (window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0) && !window.matchMedia('(pointer: fine)').matches;
+
+const renderer = new THREE.WebGLRenderer({ antialias: !IS_TOUCH, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_TOUCH ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -95,7 +97,7 @@ const world = createWorld(scene, textureLoader, renderer.capabilities.getMaxAnis
 const sun = new THREE.DirectionalLight(0xffb070, 2.6);
 sun.position.set(45, 32, -28);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
 sun.shadow.camera.left = -55;
 sun.shadow.camera.right = 55;
 sun.shadow.camera.top = 55;
@@ -235,13 +237,18 @@ function playMidCinematic() {
   });
 }
 
+function lockPointer() {
+  if (IS_TOUCH) return;
+  const p = renderer.domElement.requestPointerLock();
+  if (p && p.catch) p.catch(() => {});
+}
+
 function resumeGameplay() {
   state.mode = 'playing';
   weapon.root.visible = true;
   hud.show();
   player.enabled = true;
-  const p = renderer.domElement.requestPointerLock();
-  if (p && p.catch) p.catch(() => {});
+  lockPointer();
 }
 
 function freePlayer() {
@@ -254,8 +261,7 @@ function freePlayer() {
   hud.setAmmo(weapon.ammo, weapon.magSize, false);
   hud.setStats(0, 1, 0);
   hud.setObjective('Retrouvez les <b>3 pièces</b> de l\u2019aérostat — suivez les faisceaux');
-  const p = renderer.domElement.requestPointerLock();
-  if (p && p.catch) p.catch(() => {});
+  lockPointer();
   fx.puffSmoke(player.pos.clone().add(new THREE.Vector3(0, -1.2, 0)), 1.4);
   fx.puffSteam(player.pos.clone().add(new THREE.Vector3(0, -1, 0)), 1);
   sfx.clank(0.9);
@@ -330,8 +336,7 @@ function startGame() {
     player.enabled = true;
     player.canMove = false;
     robot.group.visible = false;
-    const p = renderer.domElement.requestPointerLock();
-    if (p && p.catch) p.catch(() => {});
+    lockPointer();
   });
 }
 
@@ -344,7 +349,7 @@ document.getElementById('retryBtn').addEventListener('click', () => location.rel
 
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
-  if (!locked && state.mode === 'playing') {
+  if (!IS_TOUCH && !locked && state.mode === 'playing') {
     state.mode = 'paused';
     player.enabled = false;
     pauseMenu.classList.remove('hidden');
@@ -368,9 +373,8 @@ document.addEventListener('mouseup', (e) => {
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 document.addEventListener('mousedown', () => {
-  if ((state.mode === 'playing' || state.mode === 'trapped') && document.pointerLockElement !== renderer.domElement) {
-    const p = renderer.domElement.requestPointerLock();
-    if (p && p.catch) p.catch(() => {});
+  if (!IS_TOUCH && (state.mode === 'playing' || state.mode === 'trapped') && document.pointerLockElement !== renderer.domElement) {
+    lockPointer();
   }
 });
 
@@ -387,20 +391,96 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') {
     if (weapon.startReload()) hud.setAmmo(weapon.ammo, weapon.magSize, true);
   }
-  if (e.code === 'KeyF') {
-    const dist = robot.group.position.distanceTo(player.pos);
-    if (dist < 4.5 && state.jokeCooldown <= 0 && robot.ready) {
-      state.jokeCooldown = 10;
-      robot.joke();
-      if (player.hp < player.maxHp) {
-        player.heal(15);
-        hud.setHp(player.hp, player.maxHp);
-        hud.flashHeal();
-        hud.subtitle('CLIQUOT — unité d\'assistance', 'Petite ressoudures gratuites. Ça vous fera ça de moins sur l\'addition.', 3);
-      }
+  if (e.code === 'KeyF') tryBuddy();
+});
+
+function tryBuddy() {
+  if (state.mode !== 'playing') return;
+  const dist = robot.group.position.distanceTo(player.pos);
+  if (dist < 4.5 && state.jokeCooldown <= 0 && robot.ready) {
+    state.jokeCooldown = 10;
+    robot.joke();
+    if (player.hp < player.maxHp) {
+      player.heal(15);
+      hud.setHp(player.hp, player.maxHp);
+      hud.flashHeal();
+      hud.subtitle('CLIQUOT — unité d\'assistance', 'Petite ressoudures gratuites. Ça vous fera ça de moins sur l\'addition.', 3);
     }
   }
-});
+}
+
+if (IS_TOUCH) {
+  const touchUI = document.getElementById('touchUI');
+  touchUI.classList.add('on');
+  const ctrl = document.querySelector('#startMenu .controls');
+  if (ctrl) ctrl.innerHTML = '<div><b>Stick gauche</b> se déplacer</div><div><b>Glisser à droite</b> viser</div><div><b>TIR / SAUT / E / R / VISER</b> actions</div><div><b>F</b> parler à Cliquot</div>';
+
+  const stick = document.getElementById('stickZone');
+  const knob = document.getElementById('stickKnob');
+  let stickId = null;
+  const setStick = (t) => {
+    const r = stick.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let dx = t.clientX - cx, dy = t.clientY - cy;
+    const max = r.width / 2 - 12;
+    const d = Math.hypot(dx, dy);
+    if (d > max) { dx *= max / d; dy *= max / d; }
+    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    player.touch.mx = dx / max;
+    player.touch.mz = dy / max;
+  };
+  const resetStick = () => {
+    stickId = null;
+    knob.style.transform = 'translate(-50%, -50%)';
+    player.touch.mx = 0;
+    player.touch.mz = 0;
+  };
+  stick.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.changedTouches[0]; stickId = t.identifier; setStick(t); }, { passive: false });
+  stick.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === stickId) setStick(t); }, { passive: false });
+  stick.addEventListener('touchend', (e) => { for (const t of e.changedTouches) if (t.identifier === stickId) resetStick(); });
+  stick.addEventListener('touchcancel', resetStick);
+
+  const lookZone = document.getElementById('lookZone');
+  let lookId = null, lookX = 0, lookY = 0;
+  lookZone.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.changedTouches[0]; lookId = t.identifier; lookX = t.clientX; lookY = t.clientY; }, { passive: false });
+  lookZone.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier !== lookId) continue;
+      player.look((t.clientX - lookX) * 1.7, (t.clientY - lookY) * 1.7);
+      lookX = t.clientX; lookY = t.clientY;
+    }
+  }, { passive: false });
+  lookZone.addEventListener('touchend', (e) => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; });
+  lookZone.addEventListener('touchcancel', () => { lookId = null; });
+
+  const hold = (id, down, up) => {
+    const el = document.getElementById(id);
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); el.classList.add('held'); down(); }, { passive: false });
+    const end = (e) => { e.preventDefault(); el.classList.remove('held'); if (up) up(); };
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+  };
+
+  hold('btnFire', () => { mouseDown = true; }, () => { mouseDown = false; });
+  hold('btnJump', () => { player.touch.jump = true; }, () => { player.touch.jump = false; });
+  hold('btnAct', () => {
+    if (state.mode === 'trapped') { freePlayer(); return; }
+    player.keys.add('KeyE');
+  }, () => { player.keys.delete('KeyE'); });
+  hold('btnRel', () => {
+    if (state.mode === 'playing' && weapon.startReload()) hud.setAmmo(weapon.ammo, weapon.magSize, true);
+  });
+  const btnAds = document.getElementById('btnAds');
+  btnAds.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    weapon.wantAds = !weapon.wantAds;
+    btnAds.classList.toggle('held', weapon.wantAds);
+  }, { passive: false });
+  hold('btnBot', () => tryBuddy());
+
+  document.body.addEventListener('touchmove', (e) => { if (e.target.closest && !e.target.closest('.menu')) e.preventDefault(); }, { passive: false });
+}
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -444,7 +524,7 @@ function animate() {
       } else {
         weapon.update(dt, t, player.speed2D, mdx, mdy);
 
-        if (document.pointerLockElement !== renderer.domElement) {
+        if (!IS_TOUCH && document.pointerLockElement !== renderer.domElement) {
           hud.hint('<b>Clic</b> — prendre le contrôle');
         } else {
           hud.hint(null);

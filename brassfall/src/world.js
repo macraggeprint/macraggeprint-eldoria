@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ASSET } from './assets.js';
 
 function gearShape(teeth = 12, rOuter = 1, toothDepth = 0.16, rInner = 0.32) {
@@ -359,7 +360,7 @@ export function createWorld(scene, textureLoader, maxAniso, gltfLoader) {
       undefined,
       () => { gearModel = null; buildGroundGears(); buildWallGears(); }
     );
-    gltfLoader.load(
+    new GLTFLoader().load(
       ASSET('assets/lantern_opt.glb'),
       (gltf) => { lanternModel = gltf.scene; buildLanterns(); },
       undefined,
