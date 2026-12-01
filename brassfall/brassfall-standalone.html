@@ -132,10 +132,16 @@
     text-shadow: 0 1px 2px #000; font-style: italic;
   }
 
-  /* ---------- Letterbox ---------- */
-  .bar { position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 30; transition: height .9s cubic-bezier(.6,0,.3,1); }
-  #barTop { top: 0; } #barBottom { bottom: 0; }
-  body.cinematic #barTop, body.cinematic #barBottom { height: 11vh; }
+  /* ---------- Objective ---------- */
+  #objective {
+    position: absolute; top: 92px; left: 50%; transform: translateX(-50%);
+    font-size: 15px; letter-spacing: 1px; color: var(--parchment);
+    background: rgba(12,8,5,.68); border: 1px solid rgba(217,164,65,.45);
+    padding: 7px 18px; border-radius: 8px; text-shadow: 0 1px 2px #000;
+    opacity: 0; transition: opacity .4s; white-space: nowrap;
+  }
+  #objective.visible { opacity: 1; }
+  #objective b { color: var(--brass-bright); }
 
   /* ---------- Damage flash ---------- */
   #damageFlash {
@@ -217,12 +223,11 @@
       <div class="stat"><div class="v" id="waveVal">1</div><div class="k">Salve</div></div>
       <div class="stat"><div class="v" id="killVal">0</div><div class="k">Automates démontés</div></div>
     </div>
+    <div id="objective"></div>
     <div id="interactHint"></div>
     <div id="subtitleWrap"><span id="subtitleName"></span><div id="subtitleText"></div></div>
   </div>
 
-  <div class="bar" id="barTop"></div>
-  <div class="bar" id="barBottom"></div>
   <div id="damageFlash"></div>
   <div id="healFlash"></div>
 
@@ -238,18 +243,20 @@
     <div class="menuTag">Une aventure steampunk à la première personne</div>
     <h1>BRASSFALL</h1>
     <h2>Protocole Aether</h2>
-    <p class="flavor">An 1887. La Reine a nationalisé la gravité. Les automates de la Compagnie Aether ont désobéi,
-      et la seule chose qui se dresse encore entre le chaos et la Couronne, c'est vous — et Cliquot,
-      un robot jaune d'occasion qui parle beaucoup trop.</p>
+    <p class="flavor">An 1887. En route pour la capitale, votre aérostat « Le Pamplemousse d'Or » vient de subir
+      une rentrée d'air non planifiée — le mot technique est « crash ». Épave fumante, pièces éparpillées
+      dans le quartier, automates de la Compagnie en maraude… et Cliquot, un robot jaune d'occasion
+      qui commente tout. Retrouvez vos pièces, réparez, et remontez voir le soleil.</p>
     <button class="btn" id="startBtn">Remonter le ressort</button>
     <div class="controls">
       <div><b>Z Q S D / W A S D</b> se déplacer</div><div><b>Souris</b> viser &amp; tirer</div>
       <div><b>Maj</b> sprint</div><div><b>Clic droit</b> viser (lunette)</div>
       <div><b>Espace</b> sauter</div><div><b>R</b> recharger</div>
-      <div><b>F</b> parler à Cliquot</div><div><b>M</b> couper le son</div>
+      <div><b>E</b> interagir / réparer</div><div><b>M</b> couper le son</div>
     </div>
     <div class="credits">
-      Modèles 3D « Steampunk Pistol » et « Robot jaune à antennes » par PixelLabs — Pixabay (Licence Pixabay, libre d'utilisation).<br>
+      Modèles 3D — Pixabay (Licence Pixabay, libre d'utilisation) : « Steampunk Pistol » et « Robot jaune à antennes »
+      par PixelLabs, aérostat, maisons et engrenage du quartier.<br>
       Ciel &amp; textures PBR — Poly Haven (CC0). Moteur : three.js. Sons générés en temps réel (WebAudio).
     </div>
   </div>
@@ -18384,6 +18391,84 @@ var PlaneGeometry = class _PlaneGeometry extends BufferGeometry {
    */
   static fromJSON(data) {
     return new _PlaneGeometry(data.width, data.height, data.widthSegments, data.heightSegments);
+  }
+};
+var RingGeometry = class _RingGeometry extends BufferGeometry {
+  /**
+   * Constructs a new ring geometry.
+   *
+   * @param {number} [innerRadius=0.5] - The inner radius of the ring.
+   * @param {number} [outerRadius=1] - The outer radius of the ring.
+   * @param {number} [thetaSegments=32] - Number of segments. A higher number means the ring will be more round. Minimum is `3`.
+   * @param {number} [phiSegments=1] - Number of segments per ring segment. Minimum is `1`.
+   * @param {number} [thetaStart=0] - Starting angle in radians.
+   * @param {number} [thetaLength=Math.PI*2] - Central angle in radians.
+   */
+  constructor(innerRadius = 0.5, outerRadius = 1, thetaSegments = 32, phiSegments = 1, thetaStart = 0, thetaLength = Math.PI * 2) {
+    super();
+    this.type = "RingGeometry";
+    this.parameters = {
+      innerRadius,
+      outerRadius,
+      thetaSegments,
+      phiSegments,
+      thetaStart,
+      thetaLength
+    };
+    thetaSegments = Math.max(3, thetaSegments);
+    phiSegments = Math.max(1, phiSegments);
+    const indices = [];
+    const vertices = [];
+    const normals = [];
+    const uvs = [];
+    let radius = innerRadius;
+    const radiusStep = (outerRadius - innerRadius) / phiSegments;
+    const vertex2 = new Vector3();
+    const uv = new Vector2();
+    for (let j = 0; j <= phiSegments; j++) {
+      for (let i = 0; i <= thetaSegments; i++) {
+        const segment = thetaStart + i / thetaSegments * thetaLength;
+        vertex2.x = radius * Math.cos(segment);
+        vertex2.y = radius * Math.sin(segment);
+        vertices.push(vertex2.x, vertex2.y, vertex2.z);
+        normals.push(0, 0, 1);
+        uv.x = (vertex2.x / outerRadius + 1) / 2;
+        uv.y = (vertex2.y / outerRadius + 1) / 2;
+        uvs.push(uv.x, uv.y);
+      }
+      radius += radiusStep;
+    }
+    for (let j = 0; j < phiSegments; j++) {
+      const thetaSegmentLevel = j * (thetaSegments + 1);
+      for (let i = 0; i < thetaSegments; i++) {
+        const segment = i + thetaSegmentLevel;
+        const a = segment;
+        const b = segment + thetaSegments + 1;
+        const c = segment + thetaSegments + 2;
+        const d = segment + 1;
+        indices.push(a, b, d);
+        indices.push(b, c, d);
+      }
+    }
+    this.setIndex(indices);
+    this.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+    this.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+    this.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+  }
+  copy(source) {
+    super.copy(source);
+    this.parameters = Object.assign({}, source.parameters);
+    return this;
+  }
+  /**
+   * Factory method for creating an instance of this class from the given
+   * JSON object.
+   *
+   * @param {Object} data - A JSON object representing the serialized geometry.
+   * @return {RingGeometry} A new instance.
+   */
+  static fromJSON(data) {
+    return new _RingGeometry(data.innerRadius, data.outerRadius, data.thetaSegments, data.phiSegments, data.thetaStart, data.thetaLength);
   }
 };
 var SphereGeometry = class _SphereGeometry extends BufferGeometry {
@@ -37880,26 +37965,10 @@ function makeGear(teeth, r, thickness, material) {
   mesh.receiveShadow = true;
   return mesh;
 }
-function pipeRun(points, radius, material, colliders = null) {
-  const group = new Group();
-  for (let i = 0; i < points.length - 1; i++) {
-    const a = new Vector3(...points[i]);
-    const b = new Vector3(...points[i + 1]);
-    const dir = b.clone().sub(a);
-    const len = dir.length();
-    const geo = new CylinderGeometry(radius, radius, len, 10);
-    const mesh = new Mesh(geo, material);
-    mesh.position.copy(a).addScaledVector(dir, 0.5);
-    mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir.normalize());
-    mesh.castShadow = true;
-    group.add(mesh);
-    const flange = new Mesh(new TorusGeometry(radius * 1.25, radius * 0.22, 8, 14), material);
-    flange.position.copy(a);
-    flange.quaternion.copy(mesh.quaternion);
-    flange.rotateX(Math.PI / 2);
-    group.add(flange);
-  }
-  return group;
+function thinAxis(size) {
+  if (size.x <= size.y && size.x <= size.z) return "x";
+  if (size.y <= size.x && size.y <= size.z) return "y";
+  return "z";
 }
 function makeLamp(x, z, mat, brass) {
   const g = new Group();
@@ -37923,7 +37992,7 @@ function makeLamp(x, z, mat, brass) {
   g.position.set(x, 0, z);
   return { group: g, light };
 }
-function makeBuilding(x, z, w, d, h, rotY, tex, metalMat, roofMat, rng) {
+function makeBuilding(x, z, w, d, h, rotY, tex, rng) {
   const g = new Group();
   const wallMat = new MeshStandardMaterial({
     map: tex.map,
@@ -37941,7 +38010,7 @@ function makeBuilding(x, z, w, d, h, rotY, tex, metalMat, roofMat, rng) {
   body.castShadow = true;
   body.receiveShadow = true;
   g.add(body);
-  const roof = new Mesh(new ConeGeometry(Math.max(w, d) * 0.72, h * 0.35, 4), roofMat);
+  const roof = new Mesh(new ConeGeometry(Math.max(w, d) * 0.72, h * 0.35, 4), wallMat);
   roof.position.y = h + h * 0.17;
   roof.rotation.y = Math.PI / 4;
   roof.castShadow = true;
@@ -37970,17 +38039,11 @@ function makeBuilding(x, z, w, d, h, rotY, tex, metalMat, roofMat, rng) {
       g.add(win2);
     }
   }
-  const pipes = pipeRun(
-    [[-w / 2 - 0.12, 0.4, d / 2 + 0.12], [-w / 2 - 0.12, h * 0.85, d / 2 + 0.12], [w / 2 + 0.12, h * 0.85, d / 2 + 0.12]],
-    0.09,
-    metalMat
-  );
-  g.add(pipes);
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
   return { group: g, collider: { x, z, r: Math.max(w, d) * 0.72 } };
 }
-function createWorld(scene2, textureLoader2, maxAniso) {
+function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
   const rng = /* @__PURE__ */ (() => {
     let s = 20251102;
     return () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -37997,21 +38060,13 @@ function createWorld(scene2, textureLoader2, maxAniso) {
     normalMap: load("cobblestone_floor_03_nor_gl.jpg"),
     roughnessMap: load("cobblestone_floor_03_rough.jpg")
   };
-  const brickTex = {
-    map: load("brick_wall_02_diff.jpg", true),
-    normalMap: load("brick_wall_02_nor_gl.jpg"),
-    roughnessMap: load("brick_wall_02_rough.jpg")
-  };
-  const groundTex = cobbTex;
-  groundTex.map.repeat.set(26, 26);
-  groundTex.normalMap.repeat.set(26, 26);
-  groundTex.roughnessMap.repeat.set(26, 26);
+  groundTexRep(cobbTex);
   const ground = new Mesh(
     new PlaneGeometry(150, 150),
     new MeshStandardMaterial({
-      map: groundTex.map,
-      normalMap: groundTex.normalMap,
-      roughnessMap: groundTex.roughnessMap,
+      map: cobbTex.map,
+      normalMap: cobbTex.normalMap,
+      roughnessMap: cobbTex.roughnessMap,
       roughness: 0.92,
       metalness: 0.04,
       color: 9405560
@@ -38041,31 +38096,152 @@ function createWorld(scene2, textureLoader2, maxAniso) {
   const steamSources = [];
   const group = new Group();
   scene2.add(group);
-  for (let i = 0; i < 14; i++) {
-    const a = i / 14 * Math.PI * 2 + 0.22;
-    const dist = 30 + rng() * 12;
-    const w = 7 + rng() * 7, d = 7 + rng() * 6, h = 9 + rng() * 12;
-    const b = makeBuilding(Math.cos(a) * dist, Math.sin(a) * dist, w, d, h, a + Math.PI / 2 + (rng() - 0.5) * 0.4, brickTex, rustMat, darkIronMat, rng);
-    group.add(b.group);
-    colliders.push(b.collider);
-    if (rng() < 0.55) {
-      const gear = makeGear(10 + Math.floor(rng() * 8), 1.1 + rng() * 1.5, 0.24, i % 2 ? brassMat : copperMat);
-      gear.position.set(Math.cos(a) * (dist - Math.max(w, d) / 2 - 0.3), 3.5 + rng() * (h - 4), Math.sin(a) * (dist - Math.max(w, d) / 2 - 0.3));
-      gear.rotation.y = -a + Math.PI / 2;
+  let houseModel = null;
+  let gearModel = null;
+  let lanternModel = null;
+  function groundTexRep(tex) {
+    tex.map.repeat.set(26, 26);
+    tex.normalMap.repeat.set(26, 26);
+    tex.roughnessMap.repeat.set(26, 26);
+  }
+  function buildHouses() {
+    if (built.houses) return;
+    built.houses = true;
+    for (let i = 0; i < 13; i++) {
+      const a = i / 13 * Math.PI * 2 + 0.24;
+      const dist = 27 + rng() * 13;
+      const x = Math.cos(a) * dist;
+      const z = Math.sin(a) * dist;
+      if (houseModel) {
+        const house = houseModel.clone(true);
+        const box0 = new Box3().setFromObject(house);
+        const size0 = box0.getSize(new Vector3());
+        const scale = (8.5 + rng() * 5.5) / Math.max(1e-3, size0.y);
+        house.scale.setScalar(scale);
+        house.rotation.y = -a + Math.PI / 2 + (rng() - 0.5) * 0.5;
+        house.position.set(0, -box0.min.y * scale, 0);
+        const wrap = new Group();
+        wrap.add(house);
+        wrap.position.set(x, 0, z);
+        wrap.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+            if (o.material) {
+              o.material = o.material.clone();
+              const tint = 0.72 + rng() * 0.38;
+              o.material.color.setRGB(
+                o.material.color.r * tint,
+                o.material.color.g * tint * 0.96,
+                o.material.color.b * tint * 0.88
+              );
+            }
+          }
+        });
+        const box = new Box3().setFromObject(wrap);
+        const size = box.getSize(new Vector3());
+        group.add(wrap);
+        colliders.push({ x, z, r: Math.max(size.x, size.z) * 0.42 });
+      } else {
+        const b = makeBuilding(x, z, 7 + rng() * 6, 7 + rng() * 5, 8 + rng() * 9, -a + Math.PI / 2, cobbTex, rng);
+        group.add(b.group);
+        colliders.push(b.collider);
+      }
+    }
+    buildWallGears();
+  }
+  function buildWallGears() {
+    if (!gearsReady) return;
+    built.wallGears = true;
+    for (let i = 0; i < 7; i++) {
+      const a = i / 7 * Math.PI * 2 + 0.5;
+      const dist = 26 + rng() * 12;
+      let gear;
+      if (gearModel) {
+        gear = gearModel.clone(true);
+        const gs = gearModel.userData.size;
+        const gscale = (1.6 + rng() * 1.6) / Math.max(gs.x, gs.y, gs.z);
+        gear.scale.setScalar(gscale);
+        gear.userData.spinAxis = gearModel.userData.thin;
+      } else {
+        gear = makeGear(10 + Math.floor(rng() * 8), 1.1 + rng() * 1.5, 0.24, i % 2 ? brassMat : copperMat);
+        gear.userData.spinAxis = "z";
+      }
+      gear.position.set(Math.cos(a) * dist, 3.2 + rng() * 2.8, Math.sin(a) * dist);
+      gear.lookAt(0, gear.position.y, 0);
       gear.userData.spinSpeed = (rng() < 0.5 ? -1 : 1) * (0.25 + rng() * 0.5);
       group.add(gear);
       gears.push(gear);
     }
-    if (rng() < 0.5) {
-      const pipe = pipeRun(
-        [[Math.cos(a) * (dist - 1), 0.5, Math.sin(a) * (dist - 1)], [Math.cos(a) * (dist - 1), 6 + rng() * 4, Math.sin(a) * (dist - 1)]],
-        0.14,
-        rustMat
-      );
-      group.add(pipe);
-      steamSources.push(new Vector3(Math.cos(a) * (dist - 1), 6.5 + rng() * 3, Math.sin(a) * (dist - 1)));
+  }
+  function buildGroundGears() {
+    if (built.groundGears) return;
+    built.groundGears = true;
+    for (let i = 0; i < 4; i++) {
+      const a = i / 4 * Math.PI * 2 + 0.7;
+      const d = 15 + rng() * 10;
+      let gear;
+      if (gearModel) {
+        gear = gearModel.clone(true);
+        const gs = gearModel.userData.size;
+        const gscale = (2.2 + rng() * 1.4) / Math.max(gs.x, gs.y, gs.z);
+        gear.scale.setScalar(gscale);
+        gear.rotation.set(-Math.PI / 2, 0, rng() * Math.PI);
+        gear.position.set(Math.cos(a) * d, 0.25, Math.sin(a) * d);
+        gear.userData.spinAxis = null;
+      } else {
+        gear = makeGear(12, 1.6 + rng() * 1.2, 0.3, i % 2 ? brassMat : rustMat);
+        gear.rotation.x = -Math.PI / 2;
+        gear.position.set(Math.cos(a) * d, 0.3, Math.sin(a) * d);
+        gear.userData.spinAxis = null;
+      }
+      gear.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
+      group.add(gear);
+      gears.push(gear);
     }
   }
+  function buildLanterns() {
+    if (built.lanterns) return;
+    built.lanterns = true;
+    for (let i = 0; i < 7; i++) {
+      const a = rng() * Math.PI * 2;
+      const d = 9 + rng() * 15;
+      const x = Math.cos(a) * d;
+      const z = Math.sin(a) * d;
+      if (lanternModel) {
+        const g = new Group();
+        const pole = new Mesh(new CylinderGeometry(0.06, 0.09, 3.6, 8), darkIronMat);
+        pole.position.y = 1.8;
+        pole.castShadow = true;
+        g.add(pole);
+        const lantern = lanternModel.clone(true);
+        const box0 = new Box3().setFromObject(lantern);
+        const size0 = box0.getSize(new Vector3());
+        const scale = 0.85 / Math.max(1e-3, size0.y);
+        lantern.scale.setScalar(scale);
+        lantern.position.y = 3.35 - box0.min.y * scale;
+        lantern.traverse((o) => {
+          if (o.isMesh) o.castShadow = true;
+        });
+        g.add(lantern);
+        const light = new PointLight(16751674, 14, 20, 2);
+        light.position.y = 3.7;
+        g.add(light);
+        g.position.set(x, 0, z);
+        group.add(g);
+      } else {
+        const lamp = makeLamp(x, z, darkIronMat, brassMat);
+        group.add(lamp.group);
+      }
+    }
+  }
+  const built = { houses: false, wallGears: false, groundGears: false, lanterns: false };
+  let gearsReady = true;
   const conduit = new Group();
   const base = new Mesh(new CylinderGeometry(2.3, 2.7, 0.7, 24), rustMat);
   base.position.y = 0.35;
@@ -38082,12 +38258,6 @@ function createWorld(scene2, textureLoader2, maxAniso) {
     ring.position.y = 2.2 + i * 1.15;
     ring.rotation.x = Math.PI / 2;
     conduit.add(ring);
-    const gr = makeGear(9, 1.45 - i * 0.22, 0.16, i % 2 ? brassMat : rustMat);
-    gr.position.set(1.55, 2.1 + i * 1.35, 0);
-    gr.rotation.y = Math.PI / 2;
-    gr.userData.spinSpeed = (i % 2 ? -1 : 1) * 0.7;
-    conduit.add(gr);
-    gears.push(gr);
   }
   const orb = new Mesh(new IcosahedronGeometry(0.42, 1), new MeshStandardMaterial({
     color: 16764040,
@@ -38101,43 +38271,64 @@ function createWorld(scene2, textureLoader2, maxAniso) {
   const conduitLight = new PointLight(16749632, 26, 34, 2);
   conduitLight.position.y = 5.5;
   conduit.add(conduitLight);
-  conduit.position.set(0, 0, 0);
   group.add(conduit);
   colliders.push({ x: 0, z: 0, r: 3.4 });
-  gears.push(orb);
-  for (let i = 0; i < 6; i++) {
-    const a = rng() * Math.PI * 2;
-    const d = 9 + rng() * 14;
-    const lamp = makeLamp(Math.cos(a) * d, Math.sin(a) * d, darkIronMat, brassMat);
-    group.add(lamp.group);
+  if (gltfLoader2) {
+    gltfLoader2.load(
+      ASSET("assets/house_opt.glb"),
+      (gltf) => {
+        houseModel = gltf.scene;
+        buildHouses();
+      },
+      void 0,
+      () => {
+        houseModel = null;
+        buildHouses();
+      }
+    );
+    gltfLoader2.load(
+      ASSET("assets/gear_opt.glb"),
+      (gltf) => {
+        gearModel = gltf.scene;
+        const box = new Box3().setFromObject(gearModel);
+        const size = box.getSize(new Vector3());
+        gearModel.userData.size = size;
+        gearModel.userData.thin = thinAxis(size);
+        buildGroundGears();
+        buildWallGears();
+      },
+      void 0,
+      () => {
+        gearModel = null;
+        buildGroundGears();
+        buildWallGears();
+      }
+    );
+    gltfLoader2.load(
+      ASSET("assets/lantern_opt.glb"),
+      (gltf) => {
+        lanternModel = gltf.scene;
+        buildLanterns();
+      },
+      void 0,
+      () => {
+        lanternModel = null;
+        buildLanterns();
+      }
+    );
+  } else {
+    buildHouses();
+    buildGroundGears();
+    buildLanterns();
   }
-  const crateMat = new MeshStandardMaterial({
-    map: metalTex.map,
-    normalMap: metalTex.normalMap,
-    roughnessMap: metalTex.roughnessMap,
-    roughness: 0.85,
-    metalness: 0.45,
-    color: 9071178
-  });
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 3; i++) {
     const a = rng() * Math.PI * 2;
-    const d = 6 + rng() * 20;
-    const s = 0.6 + rng() * 0.9;
-    const crate = new Mesh(new BoxGeometry(s, s, s), crateMat);
-    crate.position.set(Math.cos(a) * d, s / 2, Math.sin(a) * d);
-    crate.rotation.y = rng() * Math.PI;
-    crate.castShadow = true;
-    crate.receiveShadow = true;
-    group.add(crate);
-    if (rng() < 0.5) {
-      const barrel = new Mesh(new CylinderGeometry(0.42, 0.42, 1.05, 14), rustMat);
-      barrel.position.set(crate.position.x + 0.9 * (rng() - 0.5), 0.53, crate.position.z + 0.9 * (rng() - 0.5));
-      barrel.castShadow = true;
-      barrel.receiveShadow = true;
-      group.add(barrel);
-      colliders.push({ x: barrel.position.x, z: barrel.position.z, r: 0.6 });
-    }
-    colliders.push({ x: crate.position.x, z: crate.position.z, r: s * 0.8 });
+    const d = 12 + rng() * 10;
+    const vent = new Mesh(new CylinderGeometry(0.22, 0.3, 2.2 + rng(), 10), rustMat);
+    vent.position.set(Math.cos(a) * d, 1.1, Math.sin(a) * d);
+    vent.castShadow = true;
+    group.add(vent);
+    steamSources.push(new Vector3(vent.position.x, 2.4 + rng(), vent.position.z));
   }
   return {
     group,
@@ -38148,7 +38339,7 @@ function createWorld(scene2, textureLoader2, maxAniso) {
     orb,
     update(dt, t) {
       for (const g of gears) {
-        const axis = g.userData.spinSpeed !== void 0 ? "z" : "z";
+        const axis = g.userData.spinAxis || "z";
         g.rotation[axis] += (g.userData.spinSpeed || 0.4) * dt;
       }
       orb.rotation.y += 0.5 * dt;
@@ -38160,6 +38351,7 @@ function createWorld(scene2, textureLoader2, maxAniso) {
 }
 
 // src/player.js
+var EMPTY_KEYS = /* @__PURE__ */ new Set();
 var Player = class {
   constructor(camera2, dom2, sfx2) {
     this.camera = camera2;
@@ -38176,6 +38368,7 @@ var Player = class {
     this.bobAmp = 0;
     this.stepAcc = 0;
     this.enabled = false;
+    this.canMove = true;
     this.keys = /* @__PURE__ */ new Set();
     this.mouse = { dx: 0, dy: 0 };
     this.sensitivity = 21e-4;
@@ -38224,7 +38417,7 @@ var Player = class {
       this.mouse.dx = 0;
       this.mouse.dy = 0;
     }
-    const k = this.keys;
+    const k = this.canMove ? this.keys : EMPTY_KEYS;
     let mx = 0, mz = 0;
     if (k.has("KeyW") || k.has("ArrowUp")) mz -= 1;
     if (k.has("KeyS") || k.has("ArrowDown")) mz += 1;
@@ -38846,6 +39039,7 @@ var HUD = class {
     this.subtitleWrap = document.getElementById("subtitleWrap");
     this.subtitleName = document.getElementById("subtitleName");
     this.subtitleText = document.getElementById("subtitleText");
+    this.objective = document.getElementById("objective");
     this.damageFlash = document.getElementById("damageFlash");
     this.healFlash = document.getElementById("healFlash");
     this.interactHint = document.getElementById("interactHint");
@@ -38921,8 +39115,16 @@ var HUD = class {
       this.interactHint.classList.remove("visible");
     }
   }
-  cinematic(on) {
-    document.body.classList.toggle("cinematic", on);
+  setObjective(html) {
+    if (html) {
+      this.objective.innerHTML = html;
+      this.objective.classList.add("visible");
+    } else {
+      this.objective.classList.remove("visible");
+    }
+  }
+  cinematic() {
+    document.body.classList.remove("cinematic");
   }
 };
 
@@ -40119,7 +40321,6 @@ var CinematicRunner = class {
     this.stepIndex = -1;
     this.active = true;
     this.skipRequested = false;
-    this.hud.cinematic(true);
     this._advance();
   }
   _advance() {
@@ -40139,7 +40340,7 @@ var CinematicRunner = class {
   }
   _finish() {
     this.active = false;
-    this.hud.cinematic(false);
+    this.hud.cinematic();
     this.hud.subtitle("", "", 0.01);
     const cb = this.onDone;
     this.onDone = null;
@@ -40183,68 +40384,124 @@ var CinematicRunner = class {
     }
   }
 };
-function buildIntro(robot2, weapon2, player2) {
-  const robotPos = robot2.group.position;
-  const head = () => [robotPos.x, robotPos.y + 1.15, robotPos.z];
+function buildCrashIntro(ctx) {
+  const { weapon: weapon2, ship: ship2, camera: camera2, fx: fx2, sfx: sfx2 } = ctx;
+  const shipPos = () => ship2.group.position;
   return [
     {
-      dur: 4.5,
-      cam: [30, 20, 34],
-      look: [0, 5, 0],
+      dur: 5,
+      cam: [-18, 26, 30],
+      look: [0, 24, 20],
       onStart: () => {
         weapon2.root.visible = false;
+        ship2.flyIn();
+      },
+      dialog: {
+        name: "CLIQUOT \u2014 panier arri\xE8re",
+        text: "Approche finale du quartier des Tanneurs. Le capitaine pilote. Je r\xE9p\xE8te : LE capitaine pilote. Moi, je n'ai que deux mains et beaucoup d'opinions."
+      },
+      onUpdate: () => {
+        camera2.lookAt(shipPos());
       }
     },
     {
-      dur: 4.5,
-      cam: [9.5, 2.4, 11],
-      look: head(),
+      dur: 4.2,
+      cam: [-6, 27, 26],
+      look: [8, 25, 6],
+      shake: 0.1,
+      onStart: () => {
+        ship2.beginFall();
+        sfx2.clank(0.5);
+      },
       dialog: {
-        text: "Ah, vous voil\xE0 r\xE9veill\xE9 ! Vous vous \xEAtes endormi pendant votre garde. Encore. La Reine va nous retanner le cuivre.",
-        voice: () => robot2.speak("Ah, vous voil\xE0 r\xE9veill\xE9 ! Vous vous \xEAtes endormi pendant votre garde. Encore.", 4.4)
+        name: "CLIQUOT \u2014 panier arri\xE8re",
+        text: "Ce cliquetis n'est pas cens\xE9 exister. Les cliquetis qui n'existent pas sont les pires. Deuxi\xE8me constat : nous perdons de l'altitude. Beaucoup."
+      },
+      onUpdate: () => {
+        camera2.lookAt(shipPos());
+        fx2.puffSmoke(shipPos().clone().add(new Vector3((Math.random() - 0.5) * 2, 0.5, 0)), 0.8);
       }
     },
     {
-      dur: 6,
-      cam: [6.4, 1.5, 8.2],
-      look: head(),
+      dur: 2.6,
+      cam: [2, 22, 8],
+      look: [10, 12, -6],
+      shake: 0.18,
       dialog: {
-        text: "Moi, c'est Cliquot, robot de compagnie, mod\xE8le 7-B \xAB Jaune Occasion \xBB. Fonction principale : l'assistance. Fonction secondaire : commenter vos \xE9checs avec une pr\xE9cision chirurgicale.",
-        voice: () => robot2.doEmote("bow")
+        name: "CLIQUOT \u2014 panier arri\xE8re",
+        text: "Hypoth\xE8se A : on atterrit en douceur. Hypoth\xE8se B : vous connaissez d\xE9j\xE0 la suite."
+      },
+      onUpdate: () => {
+        camera2.lookAt(shipPos());
       }
     },
     {
-      dur: 6,
-      cam: [2.2, 1.7, 10.5],
-      look: head(),
-      dialog: {
-        text: "Bonne nouvelle : les automates de la Compagnie arrivent sur la place. Mauvaise nouvelle : ils ne viennent pas pour le th\xE9.",
-        voice: () => robot2.doEmote("hop")
+      dur: 1.6,
+      cam: [6, 3.2, -2],
+      look: [14, 2, -10],
+      shake: 0.6,
+      ease: (k) => k * k,
+      onStart: () => {
+        ship2.impact();
+      }
+    },
+    {
+      dur: 1.2,
+      cam: [8, 1.6, -4],
+      look: [16, 1.5, -12],
+      shake: 0.35,
+      onUpdate: (k) => {
+        if (k < 0.4) fx2.puffSmoke(shipPos().clone().add(new Vector3((Math.random() - 0.5) * 6, 1, (Math.random() - 0.5) * 6)), 1.4);
       }
     },
     {
       dur: 5,
-      cam: [7.8, 0.7, 7.2],
-      look: head(),
+      cam: [12.5, 1.7, -6],
+      look: [16.5, 1.6, -12],
+      shake: 0.08,
       dialog: {
-        text: "Votre AetherMark III est charg\xE9. Enfin\u2026 charg\xE9 de poudre et d'optimisme. Visez l'\u0153il rouge, tirez, r\xE9p\xE9tez. Vous connaissez la chanson.",
-        voice: () => robot2.doEmote("spin")
+        name: "CLIQUOT \u2014 unit\xE9 d\u2019assistance",
+        text: "\u2026Nous sommes officiellement \xAB pos\xE9s \xBB. Le terme technique est \xAB \xE9cras\xE9s \xBB. Bonne nouvelle : vous \xEAtes vivant. Vous remercierez le matelas de lessive."
+      }
+    }
+  ];
+}
+function buildVictory(ctx) {
+  const { robot: robot2, ship: ship2, camera: camera2, player: player2 } = ctx;
+  const sp = ship2.group.position;
+  return [
+    {
+      dur: 4.5,
+      cam: [sp.x + 6, 2.2, sp.z + 8],
+      look: [sp.x, 2, sp.z],
+      onStart: () => {
+        ship2.rise();
+        robot2.speak("Auto-test du ballon : concluant. D\xE9collage approuv\xE9 par moi-m\xEAme. Je suis tr\xE8s exigeant.", 4.2);
+        robot2.doEmote("hop");
       },
-      onUpdate: (k) => {
-        robot2.group.rotation.y = k * Math.PI * 2;
+      onUpdate: () => {
+        camera2.lookAt(sp.x, Math.max(2, sp.y), sp.z);
       }
     },
     {
-      dur: 3.2,
-      cam: [0, 1.75, 14],
-      look: [robotPos.x, robotPos.y + 1, robotPos.z],
-      shake: 0.12,
+      dur: 5.5,
+      cam: [sp.x - 9, 6, sp.z + 16],
+      look: [sp.x, 12, sp.z],
+      dialog: {
+        name: "CLIQUOT \u2014 unit\xE9 d\u2019assistance",
+        text: "Et n'oubliez pas de ramener le panier. Moi, je suis dedans. J'habite l\xE0. Ce n'est pas une m\xE9taphore."
+      },
+      onUpdate: () => {
+        camera2.lookAt(sp.x, Math.max(4, sp.y + 2), sp.z);
+      }
+    },
+    {
+      dur: 2.4,
+      cam: [player2.pos.x, 1.75, player2.pos.z],
+      look: [player2.pos.x - Math.sin(player2.yaw) * 4, 1.4, player2.pos.z - Math.cos(player2.yaw) * 4],
+      shake: 0.08,
       onStart: () => {
         robot2.group.rotation.set(0, 0, 0);
-      },
-      dialog: {
-        text: "Et si on remettait de la pression ? Essayez : ZQSD pour bouger, clic pour d\xE9monter, R pour recharger. F pour m'\xE9couter \u2014 c'est fortement conseill\xE9 par moi.",
-        voice: () => robot2.speak("Et si on remettait de la pression ?", 3)
       }
     }
   ];
@@ -40278,7 +40535,7 @@ function buildMidCinematic(robot2, player2) {
     },
     {
       dur: 2.6,
-      cam: [0, 1.75, 14],
+      cam: [player2.pos.x, 1.75, player2.pos.z],
       look: [rp.x, 1.1, rp.z],
       shake: 0.1,
       onStart: () => {
@@ -40286,6 +40543,271 @@ function buildMidCinematic(robot2, player2) {
       }
     }
   ];
+}
+
+// src/mission.js
+var SHIP_POS = new Vector3(17, 0, -13);
+var Ship = class {
+  constructor(scene2, sfx2, fx2) {
+    this.scene = scene2;
+    this.sfx = sfx2;
+    this.fx = fx2;
+    this.group = new Group();
+    this.group.visible = false;
+    scene2.add(this.group);
+    this.state = "hidden";
+    this.stateT = 0;
+    this.ready = false;
+    this.smokeTimer = 0;
+    this.wreckPos = SHIP_POS.clone();
+    this.wreckQuat = new Quaternion().setFromEuler(new Euler(0.14, 0.5, 0.5));
+    this.collider = { x: SHIP_POS.x, z: SHIP_POS.z, r: 4.6 };
+    this.pathFrom = new Vector3(-34, 30, 44);
+    this.pathTo = new Vector3(SHIP_POS.x, 25, SHIP_POS.z);
+    this.ember = null;
+    this._onUpdate = null;
+  }
+  buildFallback() {
+    const g = new Group();
+    const envelopeMat = new MeshStandardMaterial({ color: 13152392, roughness: 0.7, metalness: 0.1 });
+    const brassMat = new MeshStandardMaterial({ color: 13211950, roughness: 0.32, metalness: 0.95 });
+    const woodMat = new MeshStandardMaterial({ color: 7162408, roughness: 0.85, metalness: 0.05 });
+    const balloon = new Mesh(new SphereGeometry(3.1, 24, 18), envelopeMat);
+    balloon.scale.set(1, 1.28, 1);
+    balloon.castShadow = true;
+    g.add(balloon);
+    const band = new Mesh(new TorusGeometry(3.1, 0.09, 8, 30), brassMat);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = 0.4;
+    g.add(band);
+    const cage = new Mesh(new SphereGeometry(1.05, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), brassMat);
+    cage.position.y = -1.7;
+    cage.rotation.x = Math.PI;
+    g.add(cage);
+    const gondola = new Mesh(new BoxGeometry(2.2, 1.1, 1.3), woodMat);
+    gondola.position.y = -4.1;
+    gondola.castShadow = true;
+    g.add(gondola);
+    const rim = new Mesh(new BoxGeometry(2.4, 0.12, 1.5), brassMat);
+    rim.position.y = -3.55;
+    g.add(rim);
+    for (const sx of [-1, 1]) {
+      const fin = new Mesh(new ConeGeometry(0.9, 1.6, 4), envelopeMat);
+      fin.position.set(0, 1.8, sx * 2.9);
+      fin.rotation.x = sx * Math.PI / 2;
+      fin.scale.y = 0.25;
+      g.add(fin);
+      for (const rx of [-0.9, 0.9]) {
+        const rope = new Mesh(new CylinderGeometry(0.022, 0.022, 2.5, 5), brassMat);
+        rope.position.set(rx, -2.7, sx * 0.5);
+        rope.rotation.z = rx * 0.35;
+        g.add(rope);
+      }
+    }
+    const stack = new Mesh(new CylinderGeometry(0.14, 0.2, 1.4, 10), brassMat);
+    stack.position.set(0, -3.2, 0);
+    g.add(stack);
+    g.scale.setScalar(0.98);
+    return g;
+  }
+  load(manager2, onReady) {
+    const loader = new GLTFLoader(manager2);
+    const finish = (model) => {
+      model.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
+      const box = new Box3().setFromObject(model);
+      const size = box.getSize(new Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z);
+      const scale = 9.5 / maxDim;
+      model.scale.setScalar(scale);
+      model.position.set(0, -box.max.y * scale * 0.62, 0);
+      this.group.add(model);
+      this.ready = true;
+      this.ember = new PointLight(16742448, 0, 26, 2);
+      this.ember.position.set(0, 0.4, 0.6);
+      this.group.add(this.ember);
+      if (onReady) onReady();
+    };
+    loader.load(
+      ASSET("assets/airship_opt.glb"),
+      (gltf) => finish(gltf.scene),
+      void 0,
+      () => finish(this.buildFallback())
+    );
+  }
+  flyIn() {
+    this.group.visible = this.ready;
+    this.state = "flying";
+    this.stateT = 0;
+    this.group.position.copy(this.pathFrom);
+    this.group.quaternion.identity();
+  }
+  beginFall() {
+    if (this.state === "wreck" || this.state === "falling") return;
+    this.state = "falling";
+    this.stateT = 0;
+    this.fallFrom = this.group.position.clone();
+  }
+  impact() {
+    this.state = "wreck";
+    this.stateT = 0;
+    this.group.position.copy(this.wreckPos);
+    this.group.quaternion.copy(this.wreckQuat);
+    if (this.ember) this.ember.intensity = 18;
+    this.sfx.explosion();
+    this.fx.explosionFlash(this.wreckPos.clone().add(new Vector3(0, 1.5, 0)));
+    for (let i = 0; i < 7; i++) {
+      const p = this.wreckPos.clone().add(new Vector3((Math.random() - 0.5) * 7, 0.6 + Math.random() * 2, (Math.random() - 0.5) * 7));
+      this.fx.puffSmoke(p, 1.6);
+      this.fx.puffSteam(p, 1.2);
+    }
+    this.sfx.steamPuff();
+  }
+  rise() {
+    this.state = "rising";
+    this.stateT = 0;
+    this.riseFrom = this.group.position.clone();
+  }
+  update(dt, t) {
+    this.stateT += dt;
+    if (this.state === "flying") {
+      const k = Math.min(1, this.stateT / 8.5);
+      this.group.position.lerpVectors(this.pathFrom, this.pathTo, k * k * (3 - 2 * k));
+      this.group.position.y += Math.sin(t * 1.4) * 0.35;
+      this.group.rotation.z = Math.sin(t * 0.9) * 0.05;
+    } else if (this.state === "falling") {
+      const k = Math.min(1, this.stateT / 2.1);
+      const e = k * k;
+      this.group.position.lerpVectors(this.fallFrom, this.wreckPos, e);
+      this.group.position.x += Math.sin(t * 9) * 0.3 * (1 - k);
+      this.group.quaternion.slerp(this.wreckQuat, Math.min(1, 3.5 * dt));
+      this.smokeTimer -= dt;
+      if (this.smokeTimer <= 0) {
+        this.smokeTimer = 0.22;
+        this.fx.puffSmoke(this.group.position.clone().add(new Vector3((Math.random() - 0.5) * 2, 0.5, (Math.random() - 0.5) * 2)), 0.9);
+      }
+    } else if (this.state === "wreck") {
+      if (this.ember) this.ember.intensity = 12 + Math.sin(t * 7.3) * 4 + Math.sin(t * 13.7) * 2;
+      this.smokeTimer -= dt;
+      if (this.smokeTimer <= 0) {
+        this.smokeTimer = 0.85 + Math.random() * 0.5;
+        const p = this.wreckPos.clone().add(new Vector3((Math.random() - 0.5) * 3.4, 1.2 + Math.random(), (Math.random() - 0.5) * 3.4));
+        this.fx.puffSmoke(p, 0.85);
+        this.fx.puffSteam(p, 0.55);
+      }
+    } else if (this.state === "rising") {
+      const k = Math.min(1, this.stateT / 6);
+      const e = k * k * (3 - 2 * k);
+      this.group.quaternion.slerp(new Quaternion(), Math.min(1, 1.6 * dt));
+      this.group.position.lerpVectors(this.wreckPos, new Vector3(SHIP_POS.x, 36, SHIP_POS.z - 6), e);
+      if (this.ember) this.ember.intensity = Math.max(0, 12 * (1 - k));
+      this.smokeTimer -= dt;
+      if (this.smokeTimer <= 0 && k < 0.85) {
+        this.smokeTimer = 0.16;
+        this.fx.puffSteam(this.group.position.clone().add(new Vector3((Math.random() - 0.5) * 3, 0, (Math.random() - 0.5) * 3)), 1.4);
+      }
+      if (k >= 1) this.state = "away";
+    } else if (this.state === "away") {
+      this.group.position.y = 36 + Math.sin(t * 0.8) * 1.2;
+    }
+  }
+};
+var PIECE_DEFS = [
+  { name: "h\xE9lice de secours", pos: [-21, 0, 7], line: "Une h\xE9lice ! Elle tourne encore dans ma t\xEAte, elle." },
+  { name: "r\xE9servoir d\u2019aether", pos: [11, 0, 24], line: "R\xE9servoir d\u2019aether localis\xE9. \xC0 manipuler avec d\xE9licatesse. Ou pas." },
+  { name: "r\xE9gulateur de pression", pos: [-7, 0, -30], line: "Le r\xE9gulateur ! Sans lui, on d\xE9colle\u2026 horizontalement." }
+];
+function createPieces(scene2, gearMaterial, sfx2, fx2, manager2) {
+  const pieces2 = [];
+  const beaconMat = new MeshBasicMaterial({
+    color: 16760928,
+    transparent: true,
+    opacity: 0.14,
+    depthWrite: false,
+    side: DoubleSide,
+    fog: false
+  });
+  const coreMat = new MeshStandardMaterial({
+    color: 14263361,
+    emissive: 16752688,
+    emissiveIntensity: 1.6,
+    roughness: 0.35,
+    metalness: 0.9
+  });
+  for (const def of PIECE_DEFS) {
+    const g = new Group();
+    g.position.set(def.pos[0], 0, def.pos[2]);
+    g.visible = false;
+    const core = makeGear(10, 0.5, 0.14, coreMat);
+    core.position.y = 0.85;
+    core.raycast = () => {
+    };
+    g.add(core);
+    const beam = new Mesh(new CylinderGeometry(0.55, 0.85, 60, 12, 1, true), beaconMat);
+    beam.position.y = 30;
+    beam.raycast = () => {
+    };
+    g.add(beam);
+    const halo = new Mesh(new RingGeometry(0.9, 1.25, 26), new MeshBasicMaterial({
+      color: 16760928,
+      transparent: true,
+      opacity: 0.5,
+      side: DoubleSide,
+      depthWrite: false
+    }));
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = 0.06;
+    halo.raycast = () => {
+    };
+    g.add(halo);
+    const light = new PointLight(16756816, 8, 14, 2);
+    light.position.y = 1.4;
+    g.add(light);
+    scene2.add(g);
+    pieces2.push({ ...def, group: g, core, halo, light, taken: false });
+  }
+  return {
+    pieces: pieces2,
+    reveal() {
+      for (const p of pieces2) p.group.visible = !p.taken;
+    },
+    collect(p) {
+      p.taken = true;
+      p.group.visible = false;
+      fx2.burstSparks(p.group.position.clone().add(new Vector3(0, 1, 0)), 16, 3.2);
+      fx2.puffSteam(p.group.position.clone().add(new Vector3(0, 1, 0)), 1.4);
+      sfx2.upgrade();
+    },
+    update(dt, t) {
+      for (const p of pieces2) {
+        if (p.taken || !p.group.visible) continue;
+        p.core.rotation.z += 0.9 * dt;
+        p.core.position.y = 0.85 + Math.sin(t * 2 + p.pos[0]) * 0.12;
+        p.halo.rotation.z += 0.4 * dt;
+        p.halo.scale.setScalar(1 + Math.sin(t * 3 + p.pos[2]) * 0.12);
+        p.light.intensity = 7 + Math.sin(t * 4.2) * 2.5;
+      }
+    },
+    remaining() {
+      return pieces2.filter((p) => !p.taken).length;
+    },
+    nearest(pos, maxDist) {
+      let best = null, bestD = maxDist;
+      for (const p of pieces2) {
+        if (p.taken) continue;
+        const d = Math.hypot(p.group.position.x - pos.x, p.group.position.z - pos.z);
+        if (d < bestD) {
+          bestD = d;
+          best = p;
+        }
+      }
+      return best;
+    }
+  };
 }
 
 // src/main.js
@@ -40302,8 +40824,8 @@ var scene = new Scene();
 scene.fog = new FogExp2(2759184, 0.013);
 var camera = new PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 400);
 scene.add(camera);
-camera.position.set(0, 1.75, 14);
-camera.lookAt(4, 1.2, 6);
+camera.position.set(-6, 22, 8);
+camera.lookAt(8, 20, 0);
 var loadingMenu = document.getElementById("loadingMenu");
 var startMenu = document.getElementById("startMenu");
 var pauseMenu = document.getElementById("pauseMenu");
@@ -40312,8 +40834,8 @@ var loadingFill = document.getElementById("loadingFill");
 var loadingTip = document.getElementById("loadingTip");
 var tips = [
   "Pr\xE9chauffage des pistons\u2026",
-  "Polissage du laiton par des Lutins non r\xE9mun\xE9r\xE9s\u2026",
-  "Installation de la Reine dans son fauteuil volant\u2026",
+  "Inspection du ballon par des Lutins non r\xE9mun\xE9r\xE9s\u2026",
+  "V\xE9rification du panier (la lessive est s\xE8che)\u2026",
   "Calibrage de l'humour de Cliquot (trop haut, on baisse)\u2026",
   "Chargement de la poudre de perlimpinpin industrielle\u2026"
 ];
@@ -40356,7 +40878,8 @@ new RGBELoader(manager).load(ASSET("assets/sky_2k.hdr"), (tex) => {
   pmrem.dispose();
 });
 var textureLoader = new TextureLoader(manager);
-var world = createWorld(scene, textureLoader, renderer.capabilities.getMaxAnisotropy());
+var gltfLoader = new GLTFLoader(manager);
+var world = createWorld(scene, textureLoader, renderer.capabilities.getMaxAnisotropy(), gltfLoader);
 var sun = new DirectionalLight(16756848, 2.6);
 sun.position.set(45, 32, -28);
 sun.castShadow = true;
@@ -40372,23 +40895,18 @@ scene.add(new HemisphereLight(5916208, 1708556, 0.5));
 var postfx = createComposer(renderer, scene, camera);
 weapon.load(manager);
 robot.load(manager, () => {
-  robot.group.position.set(4, 0, 6);
+  robot.group.position.set(SHIP_POS.x - 4, 0, SHIP_POS.z + 5);
   robot.group.rotation.y = -0.6;
   robot.group.visible = false;
 });
-var pedestal = new Mesh(
-  new CylinderGeometry(1.1, 1.4, 0.5, 18),
-  new MeshStandardMaterial({ color: 7164979, roughness: 0.8, metalness: 0.3 })
-);
-pedestal.position.set(4, 0.25, 6);
-pedestal.castShadow = true;
-pedestal.receiveShadow = true;
-pedestal.visible = false;
-scene.add(pedestal);
-world.colliders.push({ x: 4, z: 6, r: 1.5 });
+var ship = new Ship(scene, sfx, fx);
+ship.load(manager);
+world.colliders.push(ship.collider);
 var gearProto = makeGear(8, 0.5, 0.12, new MeshStandardMaterial({ color: 12159534, roughness: 0.4, metalness: 0.9 }));
+var pieces = createPieces(scene, null, sfx, fx, manager);
 var state = {
   mode: "loading",
+  mission: "trapped",
   score: 0,
   kills: 0,
   wave: 0,
@@ -40396,7 +40914,9 @@ var state = {
   shotsHit: 0,
   waveBreak: 0,
   upgraded: false,
-  jokeCooldown: 0
+  jokeCooldown: 0,
+  piecesGot: 0,
+  repairProgress: 0
 };
 var raycaster = new Raycaster();
 raycaster.far = 80;
@@ -40472,8 +40992,10 @@ function onWaveCleared() {
     playMidCinematic();
     return;
   }
-  state.waveBreak = 5;
-  robot.speak("Place nettoy\xE9e ! Je note : \xAB le capitaine a surv\xE9cu \xBB. C'est flatteur pour un mardi.", 3.6);
+  if (state.mission === "repair" || state.mission === "survival") {
+    state.waveBreak = 8;
+    robot.speak("Place nettoy\xE9e ! Je note : \xAB le capitaine a surv\xE9cu \xBB. C'est flatteur pour un mardi.", 3.6);
+  }
 }
 function playMidCinematic() {
   state.mode = "cinematic";
@@ -40481,9 +41003,6 @@ function playMidCinematic() {
   document.exitPointerLock();
   weapon.root.visible = false;
   const steps = buildMidCinematic(robot, player);
-  const last = steps[steps.length - 1];
-  last.cam = [player.pos.x, 1.75, player.pos.z];
-  last.look = [robot.group.position.x, 1.1, robot.group.position.z];
   cine.play(steps, () => {
     player.maxHp = 125;
     player.hp = 125;
@@ -40493,7 +41012,6 @@ function playMidCinematic() {
     hud.flashHeal();
     sfx.upgrade();
     resumeGameplay();
-    setTimeout(startWave, 2500);
   });
 }
 function resumeGameplay() {
@@ -40503,6 +41021,55 @@ function resumeGameplay() {
   player.enabled = true;
   const p = renderer.domElement.requestPointerLock();
   if (p && p.catch) p.catch(() => {
+  });
+}
+function freePlayer() {
+  state.mode = "playing";
+  state.mission = "collect";
+  player.canMove = true;
+  weapon.root.visible = true;
+  hud.show();
+  hud.setHp(player.hp, player.maxHp);
+  hud.setAmmo(weapon.ammo, weapon.magSize, false);
+  hud.setStats(0, 1, 0);
+  hud.setObjective("Retrouvez les <b>3 pi\xE8ces</b> de l\u2019a\xE9rostat \u2014 suivez les faisceaux");
+  const p = renderer.domElement.requestPointerLock();
+  if (p && p.catch) p.catch(() => {
+  });
+  fx.puffSmoke(player.pos.clone().add(new Vector3(0, -1.2, 0)), 1.4);
+  fx.puffSteam(player.pos.clone().add(new Vector3(0, -1, 0)), 1);
+  sfx.clank(0.9);
+  pieces.reveal();
+  robot.show(new Vector3(player.pos.x + 2.2, 0, player.pos.z + 1.2));
+  robot.doEmote("hop");
+  robot.speak("Et de trois ! Le capitaine est op\xE9rationnel. Enfin\u2026 debout. Les 3 pi\xE8ces de l'a\xE9rostat sont marqu\xE9es par des faisceaux. Suivez la lumi\xE8re, c'est m\xEAme conseill\xE9.", 5.5);
+  setTimeout(startWave, 4e3);
+}
+function startRepair() {
+  state.mission = "repair";
+  hud.setObjective("R\xE9parez l\u2019a\xE9rostat : <b>maintenez E</b> pr\xE8s de l\u2019\xE9pave");
+  robot.speak("Trois sur trois ! Direction l'\xE9pave. Maintenez E contre la coque et priez la Reine pour que \xE7a tienne.", 4.5);
+}
+function completeRepair() {
+  state.mission = "done";
+  state.mode = "cinematic";
+  player.enabled = false;
+  player.canMove = false;
+  document.exitPointerLock();
+  weapon.root.visible = false;
+  hud.hint(null);
+  hud.setObjective(null);
+  sfx.upgrade();
+  robot.show(new Vector3(SHIP_POS.x + 3.5, 0, SHIP_POS.z + 3));
+  robot.followMode();
+  cine.play(buildVictory({ robot, ship, camera, player }), () => {
+    state.mission = "survival";
+    robot.group.position.y = 0;
+    robot.group.rotation.set(0, 0, 0);
+    hud.setObjective("<b>Protocole survie</b> \u2014 les vagues continuent, tenez bon");
+    sfx.upgrade();
+    resumeGameplay();
+    setTimeout(startWave, 2500);
   });
 }
 function gameOver() {
@@ -40525,20 +41092,20 @@ function startGame() {
   sfx.ensure();
   startMenu.classList.add("hidden");
   state.mode = "cinematic";
-  pedestal.visible = true;
-  robot.show(new Vector3(4, 0.5, 6));
-  robot.doEmote("bow");
-  const intro = buildIntro(robot, weapon, player);
-  cine.play(intro, () => {
-    pedestal.visible = false;
-    robot.group.position.y = 0;
-    robot.followMode();
-    hud.show();
-    hud.setHp(player.hp, player.maxHp);
-    hud.setAmmo(weapon.ammo, weapon.magSize, false);
-    hud.setStats(0, 1, 0);
-    resumeGameplay();
-    setTimeout(startWave, 1500);
+  cine.play(buildCrashIntro({ robot, weapon, player, ship, camera, fx, sfx }), () => {
+    state.mode = "trapped";
+    state.mission = "trapped";
+    ship.impact();
+    player.pos.set(SHIP_POS.x - 3.2, 1.7, SHIP_POS.z + 4.2);
+    player.yaw = 0.55;
+    player.pitch = 0.05;
+    player.vel.set(0, 0, 0);
+    player.enabled = true;
+    player.canMove = false;
+    robot.group.visible = false;
+    const p = renderer.domElement.requestPointerLock();
+    if (p && p.catch) p.catch(() => {
+    });
   });
 }
 document.getElementById("startBtn").addEventListener("click", startGame);
@@ -40571,7 +41138,7 @@ document.addEventListener("mouseup", (e) => {
 });
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("mousedown", () => {
-  if (state.mode === "playing" && document.pointerLockElement !== renderer.domElement) {
+  if ((state.mode === "playing" || state.mode === "trapped") && document.pointerLockElement !== renderer.domElement) {
     const p = renderer.domElement.requestPointerLock();
     if (p && p.catch) p.catch(() => {
     });
@@ -40581,6 +41148,10 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "KeyM") {
     const muted = sfx.toggleMute();
     hud.subtitle("SON", muted ? "Silence de cath\xE9drale." : "La vapeur revient.", 1.6);
+  }
+  if (state.mode === "trapped" && e.code === "KeyE") {
+    freePlayer();
+    return;
   }
   if (state.mode !== "playing") return;
   if (e.code === "KeyR") {
@@ -40608,11 +41179,14 @@ window.addEventListener("resize", () => {
 });
 var clock = new Clock();
 var tickTimer = 6;
+var repairBar = "";
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, clock.getDelta());
   const t = clock.elapsedTime;
   world.update(dt, t);
+  ship.update(dt, t);
+  pieces.update(dt, t);
   fx.update(dt);
   postfx.update(t);
   tickTimer -= dt;
@@ -40623,38 +41197,81 @@ function animate() {
   if (cine.active) {
     cine.update(dt);
     if (robot.ready && robot.mode !== "hidden") robot.update(dt, t, camera.position);
-  } else if (state.mode === "playing" || state.mode === "paused") {
-    if (state.mode === "playing") {
+  } else if (state.mode === "playing" || state.mode === "trapped" || state.mode === "paused") {
+    if (state.mode === "playing" || state.mode === "trapped") {
       const mdx = player.mouse.dx;
       const mdy = player.mouse.dy;
       player.update(dt, world.colliders);
-      weapon.update(dt, t, player.speed2D, mdx, mdy);
-      if (document.pointerLockElement !== renderer.domElement) {
-        hud.hint("<b>Clic</b> \u2014 prendre le contr\xF4le");
-      } else if (robot.ready && robot.group.position.distanceTo(player.pos) < 4.5 && state.jokeCooldown <= 0) {
-        hud.hint("<b>F</b> \u2014 demander un conseil \xE0 Cliquot");
+      if (state.mode === "trapped") {
+        hud.hint("<b>E</b> \u2014 vous d\xE9gager des d\xE9combres");
       } else {
-        hud.hint(null);
-      }
-      if (mouseDown && weapon.canFire(t)) {
-        if (weapon.fire(t)) shoot();
-      }
-      if (weapon.state === "reloading") hud.setAmmo(weapon.ammo, weapon.magSize, true);
-      else hud.setAmmo(weapon.ammo, weapon.magSize, false);
-      if (state.jokeCooldown > 0) state.jokeCooldown -= dt;
-      drones.update(dt, t);
-      if (drones.aliveCount === 0 && state.waveBreak === 0 && state.wave > 0) {
-        state.waveBreak = 1;
-        onWaveCleared();
-      }
-      if (state.waveBreak > 0) {
-        state.waveBreak -= dt;
-        if (state.waveBreak <= 0) {
-          state.waveBreak = 0;
-          startWave();
+        weapon.update(dt, t, player.speed2D, mdx, mdy);
+        if (document.pointerLockElement !== renderer.domElement) {
+          hud.hint("<b>Clic</b> \u2014 prendre le contr\xF4le");
+        } else {
+          hud.hint(null);
         }
+        if (mouseDown && weapon.canFire(t)) {
+          if (weapon.fire(t)) shoot();
+        }
+        if (weapon.state === "reloading") hud.setAmmo(weapon.ammo, weapon.magSize, true);
+        else hud.setAmmo(weapon.ammo, weapon.magSize, false);
+        if (state.mission === "collect") {
+          const p = pieces.nearest(player.pos, 2.6);
+          if (p) {
+            pieces.collect(p);
+            state.piecesGot++;
+            state.score += 250;
+            hud.setStats(state.score, Math.max(1, state.wave), state.kills);
+            if (state.piecesGot < 3) {
+              hud.setObjective(`Pi\xE8ces r\xE9cup\xE9r\xE9es : <b>${state.piecesGot}/3</b> \u2014 suivez les faisceaux`);
+              robot.speak(p.line, 3.8);
+              setTimeout(startWave, 1500);
+            } else {
+              startRepair();
+            }
+          }
+        } else if (state.mission === "repair") {
+          const dist = Math.hypot(player.pos.x - SHIP_POS.x, player.pos.z - SHIP_POS.z);
+          if (dist < 7.5) {
+            if (player.keys.has("KeyE")) {
+              state.repairProgress = Math.min(1, state.repairProgress + dt / 4);
+              const n = Math.round(state.repairProgress * 14);
+              repairBar = "\u25AE".repeat(n) + "\u25AF".repeat(14 - n);
+              hud.hint(`R\xE9paration\u2026 ${repairBar}`);
+              if (Math.random() < dt * 6) {
+                fx.puffSteam(SHIP_POS.clone().add(new Vector3((Math.random() - 0.5) * 3, 1, (Math.random() - 0.5) * 3)), 0.7);
+                sfx.steamPuff();
+              }
+              if (state.repairProgress >= 1) completeRepair();
+            } else {
+              hud.hint("<b>Maintenez E</b> pour r\xE9parer l\u2019a\xE9rostat");
+            }
+          } else {
+            hud.hint(null);
+          }
+        } else {
+          if (robot.ready && robot.group.position.distanceTo(player.pos) < 4.5 && state.jokeCooldown <= 0) {
+            hud.hint("<b>F</b> \u2014 demander un conseil \xE0 Cliquot");
+          } else {
+            hud.hint(null);
+          }
+        }
+        if (state.jokeCooldown > 0) state.jokeCooldown -= dt;
+        drones.update(dt, t);
+        if (drones.aliveCount === 0 && state.waveBreak === 0 && state.wave > 0) {
+          state.waveBreak = 1;
+          onWaveCleared();
+        }
+        if (state.waveBreak > 0) {
+          state.waveBreak -= dt;
+          if (state.waveBreak <= 0) {
+            state.waveBreak = 0;
+            startWave();
+          }
+        }
+        if (robot.ready) robot.update(dt, t, player.pos, nearestThreat());
       }
-      if (robot.ready) robot.update(dt, t, player.pos, nearestThreat());
     }
   }
   postfx.composer.render();
