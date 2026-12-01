@@ -275,52 +275,41 @@ const MAPS = [
     name: "NUIT 13",
     fog: 0.085, hemi: 0.14,
     map: [
-      "#######################",
-      "#S....#.......#....B..#",
-      "#.###.#.#####.#.#####.#",
-      "#.#.....#...#...#...#.#",
-      "#.#.###.#.#.#####.#.#.#",
-      "#...#...#.#.....#.#.#.#",
-      "###.#.###.#####.#.#.#.#",
-      "#...#.....#...#.#.#...#",
-      "#.#####.###.#.#.#.###.#",
-      "#.#...#...#.#.#.#...#.#",
-      "#.#.#.###.#.#.#.###.#.#",
-      "#...#.....#...#.....#.#",
-      "#.###.#####.###.#####.#",
-      "#.#.........#.....#...#",
-      "#.#.#######.#####.#.###",
-      "#...#.....#.#...#.#...#",
-      "#####.###.#.#.#.#.###.#",
-      "#.....#...#.#.#.#.....#",
-      "#.#####.###.#.#.#####.#",
-      "#.............#......E#",
-      "#######################",
+      "#################",
+      "#S..............#",
+      "#.###.#...###.#.#",
+      "#...#...#.....#.#",
+      "###.#.#.#...###.#",
+      "#.......#...#...#",
+      "#.#.#.#####.....#",
+      "#...#.#...#.#.#.#",
+      "#.###.#.#...#...#",
+      "#.....#.#.#.#...#",
+      "#...#.#.#.#.#.#.#",
+      "#.#...#.....#.#.#",
+      "#.###.#.#.....#.#",
+      "#.....#.#......E#",
+      "#################",
     ],
   },
   {
     name: "LES CUVES",
     fog: 0.115, hemi: 0.09,
     map: [
-      "#####################",
-      "#S....##......##....#",
-      "#.....#...........V.#",
-      "#.....##......##....#",
-      "#.....#####.####....#",
-      "#.....#####.######.##",
-      "###.#######.######.##",
-      "#......#......##....#",
-      "#...................#",
-      "#......#......##....#",
-      "#......####.####....#",
-      "###.#######.######.##",
-      "#.....##.......#....#",
-      "#.....#...........V.#",
-      "#.V...##.......#....#",
-      "#.......###.####....#",
-      "#.....#####.####....#",
-      "#..................E#",
-      "#####################",
+      "#################",
+      "#S..............#",
+      "#.#.###.###.###.#",
+      "#.#.#.#...#.#.#V#",
+      "#.#...#.#...#...#",
+      "#...#...#.......#",
+      "###.###.#.#####.#",
+      "#..V........#...#",
+      "#.#####.###.#...#",
+      "#.............V.#",
+      "#.#.##.##..##.#.#",
+      "#.#...........#.#",
+      "###############E#",
+      "#################",
     ],
   },
 ];
@@ -807,13 +796,13 @@ function buildWardrobes() {
     !valveCells.some(v => v.c === s.c && v.r === s.r) &&
     [[1,0],[-1,0],[0,1],[0,-1]].some(([dc, dr]) => isSolidCell(s.c + dc, s.r + dr)));
   const taken = [];
-  const n = 3;
+  const n = 5;
   for (let i = 0; i < n; i++) {
     let best = null, bestScore = -1;
     for (let t = 0; t < 60; t++) {
       const s = spots[Math.floor(rnd() * spots.length)];
       if (!s) break;
-      if (taken.some(o => Math.abs(o.c - s.c) + Math.abs(o.r - s.r) < 6)) continue;
+      if (taken.some(o => Math.abs(o.c - s.c) + Math.abs(o.r - s.r) < 5)) continue;
       const dSpawn = Math.abs(s.c - (spawnCell ? spawnCell.c : 0)) + Math.abs(s.r - (spawnCell ? spawnCell.r : 0));
       if (dSpawn < 4) continue;
       const score = rnd();
@@ -915,13 +904,21 @@ function buildBarricades() {
     !valveCells.some(v => v.c === s.c && v.r === s.r) &&
     ((isSolidCell(s.c - 1, s.r) && isSolidCell(s.c + 1, s.r)) ||
      (isSolidCell(s.c, s.r - 1) && isSolidCell(s.c, s.r + 1))));
-  const n = 3 + Math.floor(rnd() * 3);
+  const n = 4 + Math.floor(rnd() * 3);
   const used = [];
   for (let i = 0; i < n && cands.length; i++) {
     const s = cands[Math.floor(rnd() * cands.length)];
     if (used.some(o => Math.abs(o.c - s.c) + Math.abs(o.r - s.r) < 5)) continue;
     if (Math.abs(s.c - (spawnCell ? spawnCell.c : 0)) + Math.abs(s.r - (spawnCell ? spawnCell.r : 0)) < 7) continue;
     if (wardrobes.some(w => Math.hypot(w.x - cellCenterX(s.c), w.z - cellCenterZ(s.r)) < CELL)) continue;
+    // sécurité : la sortie (et un chemin pour le Vestige) doivent rester joignables
+    if (spawnCell && exitCell) {
+      barricades.push({ c: s.c, r: s.r, removed: false });
+      const okPlayer = !!bfsPath(spawnCell.c, spawnCell.r, exitCell.c, exitCell.r, true);
+      const okMonster = !!bfsPath(spawnCell.c, spawnCell.r, exitCell.c, exitCell.r, false);
+      barricades.pop();
+      if (!okPlayer || !okMonster) continue;
+    }
     used.push(s);
     const axisX = isSolidCell(s.c - 1, s.r) && isSolidCell(s.c + 1, s.r);
     const cx = cellCenterX(s.c), cz = cellCenterZ(s.r);
@@ -1610,7 +1607,7 @@ function shootShotgun() {
     const d = to.length();
     if (d > 18) continue;
     to.normalize();
-    if (to.dot(_v3) < Math.cos(0.2)) continue;
+    if (to.dot(_v3) < Math.cos(0.3)) continue;
     if (!lineOfSight(player.x, player.z, m.x, m.z)) continue;
     if (d < bestD) { bestD = d; best = m; }
   }
@@ -1995,7 +1992,7 @@ function instantiateModel(type, opts) {
 function buildMonsterModel(type) {
   let m = null;
   if (type === 'vestige') {
-    m = instantiateModel('vestige2', { height: 1.95, rotY: Math.PI, tint: 0xffffff, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1 })
+    m = instantiateModel('vestige2', { height: 1.95, rotY: 0, tint: 0xffffff, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1 })
       || instantiateModel('vestige', { height: 1.95, tint: 0x8f867c, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1 });
   } else {
     m = instantiateModel('crawler', { length: 1.35, tint: 0x2b2624, eyes: true, eyesColor: 'rgba(255,170,30,1)', eyeFront: 1 });
@@ -2006,13 +2003,17 @@ function buildMonsterModel(type) {
 function updateMonsterAnim(m, spd, dt) {
   const clips = Object.keys(m.model.actions);
   if (!clips.length) {
-    const amp = Math.min(1, spd / 3);
-    m.model.phase += spd * dt * 2.2 + dt * 0.6;
+    // Marche procédurale : chancellement latéral + torsion + inclinaison avant + oscillation verticale
+    const amp = Math.min(1, spd / 2.6);
+    m.model.phase += dt * (2.4 + spd * 2.6);
+    const ph = m.model.phase;
     if (m.model.obj) {
-      m.model.obj.rotation.z = Math.sin(m.model.phase) * 0.05 * (0.3 + amp);
-      m.model.obj.rotation.x = ((m.state === 'chase' ? 0.2 : 0.04)) * (0.5 + amp);
+      m.model.obj.rotation.z = Math.sin(ph) * 0.09 * (0.35 + amp);
+      m.model.obj.rotation.x = (m.state === 'chase' ? 0.22 : 0.06) * (0.5 + amp) + Math.sin(ph * 2) * 0.03 * amp;
+      m.model.obj.rotation.y = Math.sin(ph * 0.5) * 0.1 * amp;
+      m.model.obj.position.x = Math.sin(ph) * 0.055 * amp;
     }
-    m.model.group.position.y = Math.abs(Math.cos(m.model.phase)) * 0.045 * amp;
+    m.model.group.position.y = Math.abs(Math.sin(ph)) * 0.09 * amp;
     m.model.mixer.update(dt);
     return;
   }
@@ -2065,6 +2066,7 @@ function spawnMonster(type, minDistFromPlayer = 10) {
     const d = Math.abs(s.c - worldToCellX(player.x)) + Math.abs(s.r - worldToCellZ(player.z));
     if (d >= minDistFromPlayer && d > bestD) { bestD = d; best = s; }
   }
+  if (!best) { best = floorCells.find(s => s.ch === '.') || floorCells[0]; bestD = 0; }
   const m = {
     type, model, alive: true,
     x: cellCenterX(best.c), z: cellCenterZ(best.r),
