@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BRASSFALL — Protocole Aether</title>
+<style>
+  :root {
+    --brass: #d9a441;
+    --brass-bright: #ffd27a;
+    --copper: #b0672f;
+    --ink: #14100b;
+    --parchment: #e8d9b0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0806; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: var(--parchment); }
+  canvas { display: block; }
+
+  #app { position: fixed; inset: 0; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .8s; }
+  #hud.visible { opacity: 1; }
+
+  #crosshair {
+    position: absolute; left: 50%; top: 50%; width: 34px; height: 34px;
+    transform: translate(-50%, -50%);
+    transition: transform .06s ease-out;
+  }
+  #crosshair span {
+    position: absolute; background: var(--brass-bright);
+    box-shadow: 0 0 4px rgba(0,0,0,.9);
+  }
+  #crosshair .n { left: 16px; top: 0;  width: 2px; height: 9px; }
+  #crosshair .s { left: 16px; bottom: 0; width: 2px; height: 9px; }
+  #crosshair .w { left: 0;  top: 16px; width: 9px; height: 2px; }
+  #crosshair .e { right: 0; top: 16px; width: 9px; height: 2px; }
+  #crosshair .dot { left: 15px; top: 15px; width: 4px; height: 4px; border-radius: 50%; background: var(--brass-bright); }
+
+  #hitmarker {
+    position: absolute; left: 50%; top: 50%; width: 26px; height: 26px;
+    transform: translate(-50%,-50%) rotate(45deg) scale(0);
+    transition: transform .08s ease-out; opacity: .95;
+  }
+  #hitmarker.show { transform: translate(-50%,-50%) rotate(45deg) scale(1); }
+  #hitmarker span { position: absolute; background: #ffe9b0; box-shadow: 0 0 6px #000; }
+  #hitmarker .a { left: 12px; top: 0; width: 2px; height: 8px; }
+  #hitmarker .b { left: 12px; bottom: 0; width: 2px; height: 8px; }
+  #hitmarker .c { left: 0; top: 12px; width: 8px; height: 2px; }
+  #hitmarker .d { right: 0; top: 12px; width: 8px; height: 2px; }
+
+  #bottomLeft {
+    position: absolute; left: 28px; bottom: 24px; width: 320px;
+  }
+  .gaugeLabel {
+    font-size: 12px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--brass); margin-bottom: 4px; text-shadow: 0 1px 2px #000;
+  }
+  .gauge {
+    width: 100%; height: 14px; border: 2px solid #6d4d1f; border-radius: 7px;
+    background: rgba(10, 7, 4, .72); box-shadow: inset 0 0 6px #000, 0 2px 6px rgba(0,0,0,.6);
+    overflow: hidden; position: relative;
+  }
+  .gauge .fill {
+    height: 100%; width: 100%;
+    background: linear-gradient(90deg, #7a1f14, #c2401f 55%, #e07b2c);
+    transition: width .25s ease-out;
+    box-shadow: inset 0 -3px 5px rgba(0,0,0,.45), inset 0 2px 3px rgba(255,220,150,.25);
+  }
+  .gauge .ticks {
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(90deg, transparent 0 29px, rgba(0,0,0,.55) 29px 31px);
+  }
+
+  #bottomRight {
+    position: absolute; right: 28px; bottom: 24px; text-align: right;
+  }
+  #ammoPips { display: flex; gap: 7px; justify-content: flex-end; margin-top: 6px; }
+  .pip {
+    width: 13px; height: 30px; border-radius: 4px 4px 2px 2px;
+    border: 2px solid #6d4d1f; background: rgba(10,7,4,.72);
+    position: relative; transition: background .12s, transform .12s;
+  }
+  .pip.full {
+    background: linear-gradient(180deg, #ffd27a, #b0672f 70%, #6d4d1f);
+    box-shadow: inset 0 2px 3px rgba(255,255,255,.35), 0 0 8px rgba(255,190,90,.35);
+  }
+  .pip.empty { opacity: .45; }
+  .pip.spent { transform: translateY(4px); }
+  #reloadHint {
+    font-size: 13px; color: #ff9d6a; letter-spacing: 2px; height: 18px;
+    text-shadow: 0 1px 3px #000; animation: blink 1s infinite;
+  }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  #topBar {
+    position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 34px; align-items: baseline;
+    background: rgba(12, 8, 5, .55); border: 1px solid rgba(217,164,65,.35);
+    border-radius: 10px; padding: 8px 26px;
+    box-shadow: 0 4px 18px rgba(0,0,0,.5), inset 0 0 12px rgba(217,164,65,.07);
+  }
+  .stat { text-align: center; }
+  .stat .v { font-size: 22px; color: var(--brass-bright); text-shadow: 0 0 10px rgba(255,190,90,.35), 0 1px 2px #000; }
+  .stat .k { font-size: 10px; letter-spacing: 3px; color: rgba(232,217,176,.75); text-transform: uppercase; }
+
+  #interactHint {
+    position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%);
+    font-size: 15px; letter-spacing: 1px; color: var(--parchment);
+    background: rgba(12,8,5,.7); border: 1px solid rgba(217,164,65,.4);
+    padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .25s;
+    text-shadow: 0 1px 2px #000;
+  }
+  #interactHint.visible { opacity: 1; }
+  #interactHint b { color: var(--brass-bright); }
+
+  /* ---------- Subtitles ---------- */
+  #subtitleWrap {
+    position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%);
+    width: min(760px, 86vw); text-align: center; opacity: 0; transition: opacity .3s;
+  }
+  #subtitleWrap.visible { opacity: 1; }
+  #subtitleName {
+    display: inline-block; font-size: 13px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--brass-bright); background: rgba(12,8,5,.78);
+    padding: 3px 12px; border-radius: 6px 6px 0 0; border: 1px solid rgba(217,164,65,.4); border-bottom: none;
+  }
+  #subtitleText {
+    background: rgba(12, 8, 5, .78); border: 1px solid rgba(217,164,65,.4); border-radius: 8px;
+    padding: 10px 18px; font-size: 18px; line-height: 1.45; color: var(--parchment);
+    text-shadow: 0 1px 2px #000; font-style: italic;
+  }
+
+  /* ---------- Letterbox ---------- */
+  .bar { position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 30; transition: height .9s cubic-bezier(.6,0,.3,1); }
+  #barTop { top: 0; } #barBottom { bottom: 0; }
+  body.cinematic #barTop, body.cinematic #barBottom { height: 11vh; }
+
+  /* ---------- Damage flash ---------- */
+  #damageFlash {
+    position: fixed; inset: 0; pointer-events: none; z-index: 20; opacity: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(160, 20, 10, .55) 100%);
+    transition: opacity .5s;
+  }
+  #damageFlash.hit { opacity: 1; transition: opacity .06s; }
+  #healFlash {
+    position: fixed; inset: 0; pointer-events: none; z-index: 20; opacity: 0;
+    background: radial-gradient(ellipse at center, transparent 45%, rgba(90, 200, 120, .35) 100%);
+    transition: opacity .6s;
+  }
+  #healFlash.hit { opacity: 1; transition: opacity .08s; }
+
+  /* ---------- Menus ---------- */
+  .menu {
+    position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(ellipse at 50% 30%, rgba(46,30,14,.94), rgba(8,6,4,.97));
+    transition: opacity .6s; padding: 20px;
+  }
+  .menu.hidden { opacity: 0; pointer-events: none; }
+  .menu h1 {
+    font-size: clamp(44px, 8vw, 92px); letter-spacing: 10px; color: var(--brass-bright);
+    text-shadow: 0 0 30px rgba(255,180,70,.35), 0 3px 0 #4a2f10, 0 6px 18px #000;
+    margin-bottom: 6px;
+  }
+  .menu h2 { font-size: clamp(15px, 2vw, 20px); letter-spacing: 6px; color: rgba(232,217,176,.85); text-transform: uppercase; margin-bottom: 34px; font-weight: normal; }
+  .menu p.flavor { max-width: 620px; font-size: 16px; line-height: 1.6; color: rgba(232,217,176,.8); font-style: italic; margin-bottom: 34px; }
+  .btn {
+    pointer-events: auto; cursor: pointer; font-family: inherit;
+    font-size: 18px; letter-spacing: 4px; text-transform: uppercase;
+    color: var(--ink); background: linear-gradient(180deg, #ffd27a, #d9a441 60%, #a86f24);
+    border: 2px solid #6d4d1f; border-radius: 10px; padding: 14px 44px;
+    box-shadow: 0 4px 0 #4a2f10, 0 8px 22px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.5);
+    transition: transform .08s, filter .15s;
+  }
+  .btn:hover { filter: brightness(1.12); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #4a2f10, 0 4px 12px rgba(0,0,0,.6); }
+  .controls {
+    margin-top: 36px; display: grid; grid-template-columns: repeat(2, auto); gap: 8px 44px;
+    font-size: 14px; color: rgba(232,217,176,.85); text-align: left;
+  }
+  .controls b {
+    display: inline-block; min-width: 96px; color: var(--brass-bright);
+    font-family: monospace; font-size: 13px;
+  }
+  .credits { margin-top: 34px; font-size: 11.5px; color: rgba(232,217,176,.45); letter-spacing: .5px; line-height: 1.6; max-width: 640px; }
+
+  #loadingBar { width: min(420px, 70vw); height: 10px; border: 2px solid #6d4d1f; border-radius: 6px; overflow: hidden; margin: 26px 0 10px; background: rgba(0,0,0,.5); }
+  #loadingFill { height: 100%; width: 0%; background: linear-gradient(90deg, #a86f24, #ffd27a); transition: width .3s; }
+  #loadingTip { font-size: 13px; color: rgba(232,217,176,.6); font-style: italic; min-height: 20px; }
+
+  #gameoverStats { font-size: 17px; line-height: 2; color: rgba(232,217,176,.9); margin-bottom: 30px; }
+  #gameoverStats b { color: var(--brass-bright); }
+  #gameoverQuote { font-size: 15px; color: rgba(232,217,176,.6); font-style: italic; margin-bottom: 30px; max-width: 560px; }
+  #pauseMenu .btn { margin-top: 20px; }
+  .menuTag { font-size: 12px; letter-spacing: 4px; color: rgba(217,164,65,.7); text-transform: uppercase; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="hud">
+    <div id="crosshair"><span class="n"></span><span class="s"></span><span class="w"></span><span class="e"></span><span class="dot"></span></div>
+    <div id="hitmarker"><span class="a"></span><span class="b"></span><span class="c"></span><span class="d"></span></div>
+    <div id="bottomLeft">
+      <div class="gaugeLabel">Intégrité de la carcasse</div>
+      <div class="gauge"><div class="fill" id="hpFill"></div><div class="ticks"></div></div>
+    </div>
+    <div id="bottomRight">
+      <div class="gaugeLabel">Poudre &amp; rivets</div>
+      <div id="ammoPips"></div>
+      <div id="reloadHint"></div>
+    </div>
+    <div id="topBar">
+      <div class="stat"><div class="v" id="scoreVal">0</div><div class="k">Boustrophéons</div></div>
+      <div class="stat"><div class="v" id="waveVal">1</div><div class="k">Salve</div></div>
+      <div class="stat"><div class="v" id="killVal">0</div><div class="k">Automates démontés</div></div>
+    </div>
+    <div id="interactHint"></div>
+    <div id="subtitleWrap"><span id="subtitleName"></span><div id="subtitleText"></div></div>
+  </div>
+
+  <div class="bar" id="barTop"></div>
+  <div class="bar" id="barBottom"></div>
+  <div id="damageFlash"></div>
+  <div id="healFlash"></div>
+
+  <div class="menu" id="loadingMenu">
+    <div class="menuTag">Chargement de la chaudière</div>
+    <h1>BRASSFALL</h1>
+    <h2>Protocole Aether</h2>
+    <div id="loadingBar"><div id="loadingFill"></div></div>
+    <div id="loadingTip">Préchauffage des pistons…</div>
+  </div>
+
+  <div class="menu hidden" id="startMenu">
+    <div class="menuTag">Une aventure steampunk à la première personne</div>
+    <h1>BRASSFALL</h1>
+    <h2>Protocole Aether</h2>
+    <p class="flavor">An 1887. La Reine a nationalisé la gravité. Les automates de la Compagnie Aether ont désobéi,
+      et la seule chose qui se dresse encore entre le chaos et la Couronne, c'est vous — et Cliquot,
+      un robot jaune d'occasion qui parle beaucoup trop.</p>
+    <button class="btn" id="startBtn">Remonter le ressort</button>
+    <div class="controls">
+      <div><b>Z Q S D / W A S D</b> se déplacer</div><div><b>Souris</b> viser &amp; tirer</div>
+      <div><b>Maj</b> sprint</div><div><b>Clic droit</b> viser (lunette)</div>
+      <div><b>Espace</b> sauter</div><div><b>R</b> recharger</div>
+      <div><b>F</b> parler à Cliquot</div><div><b>M</b> couper le son</div>
+    </div>
+    <div class="credits">
+      Modèles 3D « Steampunk Pistol » et « Robot jaune à antennes » par PixelLabs — Pixabay (Licence Pixabay, libre d'utilisation).<br>
+      Ciel &amp; textures PBR — Poly Haven (CC0). Moteur : three.js. Sons générés en temps réel (WebAudio).
+    </div>
+  </div>
+
+  <div class="menu hidden" id="pauseMenu">
+    <div class="menuTag">Pression maintenue</div>
+    <h1 style="font-size:clamp(30px,5vw,54px)">PAUSE</h1>
+    <p class="flavor">Cliquot en profite pour faire une micro-sieste debout. Il ronfle en morse.</p>
+    <button class="btn" id="resumeBtn">Reprendre le service</button>
+  </div>
+
+  <div class="menu hidden" id="gameoverMenu">
+    <div class="menuTag">La vapeur s'est dissipée</div>
+    <h1 style="font-size:clamp(34px,6vw,64px)">FERRAILLÉ</h1>
+    <div id="gameoverStats"></div>
+    <div id="gameoverQuote"></div>
+    <button class="btn" id="retryBtn">Retremper la tôle</button>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three/addons/"
+    }
+  }
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
