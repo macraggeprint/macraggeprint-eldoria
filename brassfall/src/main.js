@@ -11,7 +11,7 @@ import { Robot } from './robot.js';
 import { DroneManager } from './enemies.js';
 import { HUD } from './hud.js';
 import { createComposer } from './postfx.js';
-import { CinematicRunner, buildCrashIntro, buildMidCinematic, buildVictory } from './cinematic.js';
+import { CinematicRunner, buildMidCinematic, buildVictory } from './cinematic.js';
 import { Ship, createPieces, SHIP_POS } from './mission.js';
 import { ASSET } from './assets.js';
 
@@ -77,7 +77,9 @@ const fx = new FX(scene);
 const player = new Player(camera, renderer.domElement, sfx);
 const weapon = new Weapon(camera, sfx, fx);
 const robot = new Robot(scene, sfx, fx, (n, t, d) => hud.subtitle(n, t, d));
-const drones = new DroneManager(scene, player, sfx, fx, null, null);
+const droneRustMat = new THREE.MeshStandardMaterial({ color: 0xa06a45, roughness: 0.82, metalness: 0.55 });
+const droneBrassMat = new THREE.MeshStandardMaterial({ color: 0xc9992e, roughness: 0.32, metalness: 0.95 });
+const drones = new DroneManager(scene, player, sfx, fx, droneRustMat, droneBrassMat);
 const cine = new CinematicRunner({ camera, hud, dom: renderer.domElement });
 
 new RGBELoader(manager).load(ASSET('assets/sky_2k.hdr'), (tex) => {
@@ -335,21 +337,19 @@ function startGame() {
   enterFullscreen();
   sfx.ensure();
   startMenu.classList.add('hidden');
-  state.mode = 'cinematic';
-
-  cine.play(buildCrashIntro({ robot, weapon, player, ship, camera, fx, sfx }), () => {
-    state.mode = 'trapped';
-    state.mission = 'trapped';
-    ship.impact();
-    player.pos.set(SHIP_POS.x - 3.2, 1.7, SHIP_POS.z + 4.2);
-    player.yaw = 0.55;
-    player.pitch = 0.05;
-    player.vel.set(0, 0, 0);
-    player.enabled = true;
-    player.canMove = false;
-    robot.group.visible = false;
-    lockPointer();
-  });
+  state.mode = 'trapped';
+  state.mission = 'trapped';
+  ship.group.visible = true;
+  ship.impact();
+  player.pos.set(SHIP_POS.x - 3.2, 1.7, SHIP_POS.z + 4.2);
+  player.yaw = 0.55;
+  player.pitch = 0.05;
+  player.vel.set(0, 0, 0);
+  player.enabled = true;
+  player.canMove = false;
+  robot.group.visible = false;
+  weapon.root.visible = false;
+  lockPointer();
 }
 
 document.getElementById('startBtn').addEventListener('click', startGame);

@@ -273,21 +273,9 @@
     <div class="menuTag">Une aventure steampunk à la première personne</div>
     <h1>BRASSFALL</h1>
     <h2>Protocole Aether</h2>
-    <p class="flavor">An 1887. En route pour la capitale, votre aérostat « Le Pamplemousse d'Or » vient de subir
-      une rentrée d'air non planifiée — le mot technique est « crash ». Épave fumante, pièces éparpillées
-      dans le quartier, automates de la Compagnie en maraude… et Cliquot, un robot jaune d'occasion
-      qui commente tout. Retrouvez vos pièces, réparez, et remontez voir le soleil.</p>
-    <button class="btn" id="startBtn">Remonter le ressort</button>
+    <button class="btn" id="startBtn">Jouer</button>
     <div class="controls">
-      <div><b>Z Q S D / W A S D</b> se déplacer</div><div><b>Souris</b> viser &amp; tirer</div>
-      <div><b>Maj</b> sprint</div><div><b>Clic droit</b> viser (lunette)</div>
-      <div><b>Espace</b> sauter</div><div><b>R</b> recharger</div>
-      <div><b>E</b> interagir / réparer</div><div><b>M</b> couper le son</div>
-    </div>
-    <div class="credits">
-      Modèles 3D — Pixabay (Licence Pixabay, libre d'utilisation) : « Steampunk Pistol » et « Robot jaune à antennes »
-      par PixelLabs, aérostat, maisons et engrenage du quartier.<br>
-      Ciel &amp; textures PBR — Poly Haven (CC0). Moteur : three.js. Sons générés en temps réel (WebAudio).
+      <div><b>Z Q S D / W A S D</b> se déplacer &middot; <b>Souris</b> viser &amp; tirer &middot; <b>E</b> interagir &middot; <b>Espace</b> sauter</div>
     </div>
   </div>
 
@@ -40449,88 +40437,6 @@ var CinematicRunner = class {
     }
   }
 };
-function buildCrashIntro(ctx) {
-  const { weapon: weapon2, ship: ship2, camera: camera2, fx: fx2, sfx: sfx2 } = ctx;
-  const shipPos = () => ship2.group.position;
-  return [
-    {
-      dur: 5,
-      cam: [-18, 26, 30],
-      look: [0, 24, 20],
-      onStart: () => {
-        weapon2.root.visible = false;
-        ship2.flyIn();
-      },
-      dialog: {
-        name: "CLIQUOT \u2014 panier arri\xE8re",
-        text: "Approche finale du quartier des Tanneurs. Le capitaine pilote. Je r\xE9p\xE8te : LE capitaine pilote. Moi, je n'ai que deux mains et beaucoup d'opinions."
-      },
-      onUpdate: () => {
-        camera2.lookAt(shipPos());
-      }
-    },
-    {
-      dur: 4.2,
-      cam: [-6, 27, 26],
-      look: [8, 25, 6],
-      shake: 0.1,
-      onStart: () => {
-        ship2.beginFall();
-        sfx2.clank(0.5);
-      },
-      dialog: {
-        name: "CLIQUOT \u2014 panier arri\xE8re",
-        text: "Ce cliquetis n'est pas cens\xE9 exister. Les cliquetis qui n'existent pas sont les pires. Deuxi\xE8me constat : nous perdons de l'altitude. Beaucoup."
-      },
-      onUpdate: () => {
-        camera2.lookAt(shipPos());
-        fx2.puffSmoke(shipPos().clone().add(new Vector3((Math.random() - 0.5) * 2, 0.5, 0)), 0.8);
-      }
-    },
-    {
-      dur: 2.6,
-      cam: [2, 22, 8],
-      look: [10, 12, -6],
-      shake: 0.18,
-      dialog: {
-        name: "CLIQUOT \u2014 panier arri\xE8re",
-        text: "Hypoth\xE8se A : on atterrit en douceur. Hypoth\xE8se B : vous connaissez d\xE9j\xE0 la suite."
-      },
-      onUpdate: () => {
-        camera2.lookAt(shipPos());
-      }
-    },
-    {
-      dur: 1.6,
-      cam: [6, 3.2, -2],
-      look: [14, 2, -10],
-      shake: 0.6,
-      ease: (k) => k * k,
-      onStart: () => {
-        ship2.impact();
-      }
-    },
-    {
-      dur: 1.2,
-      cam: [8, 1.6, -4],
-      look: [16, 1.5, -12],
-      shake: 0.35,
-      onUpdate: (k) => {
-        if (k < 0.4) fx2.puffSmoke(shipPos().clone().add(new Vector3((Math.random() - 0.5) * 6, 1, (Math.random() - 0.5) * 6)), 1.4);
-      }
-    },
-    {
-      dur: 5,
-      cam: [12.5, 1.7, -6],
-      look: [16.5, 1.6, -12],
-      shake: 0.08,
-      dialog: {
-        name: "CLIQUOT \u2014 unit\xE9 d\u2019assistance",
-        text: "\u2026Nous sommes officiellement \xAB pos\xE9s \xBB. Le terme technique est \xAB \xE9cras\xE9s \xBB. Bonne nouvelle : vous \xEAtes vivant. Vous remercierez le matelas de lessive."
-      }
-    }
-  ];
-}
 function buildVictory(ctx) {
   const { robot: robot2, ship: ship2, camera: camera2, player: player2 } = ctx;
   const sp = ship2.group.position;
@@ -40932,7 +40838,9 @@ var fx = new FX(scene);
 var player = new Player(camera, renderer.domElement, sfx);
 var weapon = new Weapon(camera, sfx, fx);
 var robot = new Robot(scene, sfx, fx, (n, t, d) => hud.subtitle(n, t, d));
-var drones = new DroneManager(scene, player, sfx, fx, null, null);
+var droneRustMat = new MeshStandardMaterial({ color: 10512965, roughness: 0.82, metalness: 0.55 });
+var droneBrassMat = new MeshStandardMaterial({ color: 13211950, roughness: 0.32, metalness: 0.95 });
+var drones = new DroneManager(scene, player, sfx, fx, droneRustMat, droneBrassMat);
 var cine = new CinematicRunner({ camera, hud, dom: renderer.domElement });
 new RGBELoader(manager).load(ASSET("assets/sky_2k.hdr"), (tex) => {
   tex.mapping = EquirectangularReflectionMapping;
@@ -41173,20 +41081,19 @@ function startGame() {
   enterFullscreen();
   sfx.ensure();
   startMenu.classList.add("hidden");
-  state.mode = "cinematic";
-  cine.play(buildCrashIntro({ robot, weapon, player, ship, camera, fx, sfx }), () => {
-    state.mode = "trapped";
-    state.mission = "trapped";
-    ship.impact();
-    player.pos.set(SHIP_POS.x - 3.2, 1.7, SHIP_POS.z + 4.2);
-    player.yaw = 0.55;
-    player.pitch = 0.05;
-    player.vel.set(0, 0, 0);
-    player.enabled = true;
-    player.canMove = false;
-    robot.group.visible = false;
-    lockPointer();
-  });
+  state.mode = "trapped";
+  state.mission = "trapped";
+  ship.group.visible = true;
+  ship.impact();
+  player.pos.set(SHIP_POS.x - 3.2, 1.7, SHIP_POS.z + 4.2);
+  player.yaw = 0.55;
+  player.pitch = 0.05;
+  player.vel.set(0, 0, 0);
+  player.enabled = true;
+  player.canMove = false;
+  robot.group.visible = false;
+  weapon.root.visible = false;
+  lockPointer();
 }
 document.getElementById("startBtn").addEventListener("click", startGame);
 document.getElementById("resumeBtn").addEventListener("click", () => {
