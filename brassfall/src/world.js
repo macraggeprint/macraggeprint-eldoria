@@ -339,6 +339,16 @@ export function createWorld(scene, textureLoader, maxAniso, gltfLoader) {
       ASSET('assets/gear_opt.glb'),
       (gltf) => {
         gearModel = gltf.scene;
+        gearModel.traverse((o) => {
+          if (o.isMesh && o.material) {
+            o.material.roughness = 0.42;
+            o.material.metalness = 0.88;
+            o.material.roughnessMap = null;
+            o.material.metalnessMap = null;
+            o.material.color.setRGB(0.93, 0.72, 0.34);
+            o.material.needsUpdate = true;
+          }
+        });
         const box = new THREE.Box3().setFromObject(gearModel);
         const size = box.getSize(new THREE.Vector3());
         gearModel.userData.size = size;
