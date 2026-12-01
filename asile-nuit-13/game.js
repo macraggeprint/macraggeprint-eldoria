@@ -100,6 +100,7 @@ const items = [];
 const valves = [];
 const wardrobes = [];
 const barricades = [];
+const crawlCells = [];
 const monsters = [];
 const notesFound = save.notes.filter(i => i >= 0 && i < 8);
 const isHard = () => save.hard;
@@ -125,8 +126,8 @@ function lineOfSight(x1, z1, x2, z2) {
   return true;
 }
 
-function bfsPath(fromC, fromR, toC, toR) {
-  if (isSolidCell(toC, toR) || isBarricadeCell(toC, toR) || isSolidCell(fromC, fromR)) return null;
+function bfsPath(fromC, fromR, toC, toR, allowCrawl = false) {
+  if (isSolidCell(toC, toR) || isBarricadeCell(toC, toR) || (!allowCrawl && isCrawlCell(toC, toR)) || isSolidCell(fromC, fromR)) return null;
   const key = (c, r) => r * COLS + c;
   const startK = key(fromC, fromR), goalK = key(toC, toR);
   if (startK === goalK) return [];
@@ -148,7 +149,7 @@ function bfsPath(fromC, fromR, toC, toR) {
     }
     for (const [dc, dr] of dirs) {
       const nc = c + dc, nr = r + dr, nk = key(nc, nr);
-      if (isSolidCell(nc, nr) || isBarricadeCell(nc, nr) || prev.has(nk)) continue;
+      if (isSolidCell(nc, nr) || isBarricadeCell(nc, nr) || (!allowCrawl && isCrawlCell(nc, nr)) || prev.has(nk)) continue;
       prev.set(nk, k);
       q.push([nc, nr]);
     }
@@ -365,6 +366,8 @@ function clearLevel() {
   valves.length = 0;
   wardrobes.length = 0;
   barricades.length = 0;
+  crawlCells.length = 0;
+  shotgunCrate = null;
   for (const m of monsters) scene.remove(m.model.group);
   monsters.length = 0;
 }
@@ -435,7 +438,9 @@ function buildLevel(idx) {
   buildProps();
   buildWardrobes();
   buildBarricades();
+  buildCrawlPasses();
   buildPuddles();
+  buildShotgunCrate();
   buildDebris();
   buildDust();
   spawnLevelItems();
@@ -718,6 +723,144 @@ function nearestBarricade() {
   return best;
 }
 
+// ---- passages bas (dalle effondrée : accroupi obligatoire, le Vestige ne passe pas) ----
+function buildCrawlPasses() {
+  const rnd = wardRng(4242 + levelIdx * 777);
+  const cands = floorCells.filter(s => s.ch === '.' &&
+    !(spawnCell && s.c === spawnCell.c && s.r === spawnCell.r) &&
+    !(exitCell && s.c === exitCell.c && s.r === exitCell.r) &&
+    !valveCells.some(v => v.c === s.c && v.r === s.r) &&
+    !barricades.some(b => b.c === s.c && b.r === s.r) &&
+    !wardrobes.some(w => Math.hypot(w.x - cellCenterX(s.c), w.z - cellCenterZ(s.r)) < CELL) &&
+    ((isSolidCell(s.c - 1, s.r) && isSolidCell(s.c + 1, s.r)) ||
+     (isSolidCell(s.c, s.r - 1) && isSolidCell(s.c, s.r + 1))));
+  const n = 2 + Math.floor(rnd() * 2);
+  const used = [];
+  const slabMat = new THREE.MeshStandardMaterial({ color: 0x6a675f, roughness: 0.95 });
+  const slabMat2 = new THREE.MeshStandardMaterial({ color: 0x55524b, roughness: 0.95 });
+  for (let i = 0; i < n && cands.length; i++) {
+    const s = cands[Math.floor(rnd() * cands.length)];
+    if (used.some(o => Math.abs(o.c - s.c) + Math.abs(o.r - s.r) < 6)) continue;
+    used.push(s);
+    const axisX = isSolidCell(s.c - 1, s.r) && isSolidCell(s.c + 1, s.r);
+    const cx = cellCenterX(s.c), cz = cellCenterZ(s.r);
+    const g = new THREE.Group();
+    const slab = new THREE.Mesh(
+      new THREE.BoxGeometry(axisX ? CELL + 0.4 : 2.3, 0.55, axisX ? 2.3 : CELL + 0.4), slabMat);
+    slab.position.set((rnd() - 0.5) * 0.2, 1.62, (rnd() - 0.5) * 0.2);
+    slab.rotation.z = (rnd() - 0.5) * 0.07;
+    slab.rotation.x = (rnd() - 0.5) * 0.07;
+    g.add(slab);
+    for (const sy of [-1, 1]) {
+      const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + rnd() * 0.28, 0), rnd() < 0.5 ? slabMat : slabMat2);
+      chunk.position.set(axisX ? (rnd() - 0.5) * 1.5 : sy * 1.05, 0.35, axisX ? sy * 1.05 : (rnd() - 0.5) * 1.5);
+      chunk.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      g.add(chunk);
+      const rubble = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16 + rnd() * 0.14, 0), slabMat2);
+      rubble.position.set(axisX ? (rnd() - 0.5) * 2 : sy * (0.5 + rnd() * 0.5), 0.1, axisX ? sy * (0.5 + rnd() * 0.5) : (rnd() - 0.5) * 2);
+      rubble.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      g.add(rubble);
+    }
+    g.traverse(o => { o.castShadow = true; o.receiveShadow = true; });
+    g.position.set(cx, 0, cz);
+    levelGroup.add(g);
+    crawlCells.push({ c: s.c, r: s.r, x: cx, z: cz });
+  }
+}
+function isCrawlCell(c, r) {
+  for (const p of crawlCells) if (p.c === c && p.r === r) return true;
+  return false;
+}
+
+// ---- caisse du fusil à pompe ----
+let shotgunCrate = null;
+function buildShotgunCrate() {
+  const rnd = wardRng(777 + levelIdx * 313);
+  const cands = floorCells.filter(s => s.ch === '.' &&
+    Math.abs(s.c - (spawnCell ? spawnCell.c : 0)) + Math.abs(s.r - (spawnCell ? spawnCell.r : 0)) > 5 &&
+    !(exitCell && s.c === exitCell.c && s.r === exitCell.r) &&
+    !valveCells.some(v => v.c === s.c && v.r === s.r) &&
+    !isBarricadeCell(s.c, s.r) && !isCrawlCell(s.c, s.r) &&
+    !wardrobes.some(w => Math.hypot(w.x - cellCenterX(s.c), w.z - cellCenterZ(s.r)) < CELL));
+  if (!cands.length) return;
+  const s = cands[Math.floor(rnd() * cands.length)];
+  const cx = cellCenterX(s.c), cz = cellCenterZ(s.r);
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x5d4526, roughness: 0.9 });
+  const wood2 = new THREE.MeshStandardMaterial({ color: 0x4a3620, roughness: 0.9 });
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 0.5), wood);
+  box.position.y = 0.21;
+  g.add(box);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 0.55), wood2);
+  lid.position.set(0, 0.45, -0.12);
+  lid.rotation.x = -0.9;
+  g.add(lid);
+  const strapMat = new THREE.MeshStandardMaterial({ color: 0x777c80, roughness: 0.4, metalness: 0.85 });
+  for (const sx of [-0.3, 0.3]) {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.46, 0.54), strapMat);
+    strap.position.set(sx, 0.22, 0);
+    g.add(strap);
+  }
+  const glint = glowSprite('rgba(255,180,80,1)', 0.7);
+  glint.position.set(cx, 0.5, cz);
+  levelGroup.add(glint);
+  const cl = new THREE.PointLight(0xffb050, 0.9, 3, 2);
+  cl.position.set(cx, 0.6, cz);
+  levelGroup.add(cl);
+  const cr = { group: g, lid, gunMesh: null, glint, light: cl, x: cx, z: cz, opened: false };
+  addCrateGun(cr, rnd);
+  g.traverse(o => { o.castShadow = true; o.receiveShadow = true; });
+  g.position.set(cx, 0, cz);
+  g.rotation.y = rnd() * Math.PI;
+  levelGroup.add(g);
+  shotgunCrate = cr;
+}
+function addCrateGun(cr, rnd) {
+  if (cr.gunMesh || !gltfCache.shotgun) return;
+  const gunMesh = gltfCache.shotgun.scene.clone(true);
+  const b = new THREE.Box3().setFromObject(gunMesh);
+  const size = b.getSize(new THREE.Vector3());
+  gunMesh.scale.setScalar(0.7 / Math.max(size.x, 0.001));
+  gunMesh.rotation.y = (rnd ? (rnd() - 0.5) * 0.5 : 0);
+  gunMesh.updateMatrixWorld(true);
+  const b2 = new THREE.Box3().setFromObject(gunMesh);
+  const c2 = b2.getCenter(new THREE.Vector3());
+  gunMesh.position.set(-c2.x, 0.34 - b2.min.y, -c2.z);
+  gunMesh.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+  cr.group.add(gunMesh);
+  cr.gunMesh = gunMesh;
+}
+function nearestCrate() {
+  if (!shotgunCrate || shotgunCrate.opened) return null;
+  const d = Math.hypot(shotgunCrate.x - player.x, shotgunCrate.z - player.z);
+  return d < 1.9 ? shotgunCrate : null;
+}
+function openCrate(cr) {
+  cr.opened = true;
+  cr.gunMesh.visible = false;
+  cr.lid.rotation.x = -2.3;
+  cr.lid.position.set(0, 0.28, -0.42);
+  cr.glint.visible = false;
+  cr.light.intensity = 0;
+  pickupSound(false);
+  playNoise(0.25, 190, 0.28);
+  emitNoise(player.x, player.z, 8);
+  if (!shotgunRig.owned) {
+    shotgunRig.owned = true;
+    shotgunRig.mag = shotgunRig.magSize;
+    shotgunRig.reserve = 6;
+    applyShotgunModel();
+    switchWeapon();
+    const wb = document.getElementById('btn-weapon');
+    if (wb) wb.style.display = '';
+    toast('FUSIL À POMPE ! Deux coups par chargeur, cartouches rares.\n[X] ou bouton POMPE pour changer d\'arme.', 5200);
+  } else {
+    shotgunRig.reserve += 4;
+    toast('+4 cartouches de calibre 12', 3000);
+  }
+  updateHUD();
+}
+
 // ---- flaques d'eau (plus denses aux douches) ----
 function buildPuddles() {
   const rnd = wardRng(5150 + levelIdx * 911);
@@ -892,12 +1035,13 @@ function spawnLevelItems() {
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xb9985a, roughness: 0.3, metalness: 0.9 });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0x8a8f94, roughness: 0.35, metalness: 0.85 });
 
-  // fusibles (niveau 1) : corps céramique + capsules métalliques, posés au sol
+  // fusibles (niveau 1) : corps BLANC lumineux + capsules métalliques, très visibles
   const fuseCount = levelIdx === 0 ? FUSES_NEEDED : 0;
   for (let i = 0; i < fuseCount; i++) {
     const s = pick(4, taken); taken.push(s);
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.16, 12), ceramicMat);
+    const fuseMat = new THREE.MeshStandardMaterial({ color: 0xf7f7f0, emissive: 0xffffff, emissiveIntensity: 0.5, roughness: 0.3 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.16, 12), fuseMat);
     body.rotation.z = Math.PI / 2;
     g.add(body);
     for (const sx of [-0.105, 0.105]) {
@@ -912,14 +1056,17 @@ function spawnLevelItems() {
     g.rotation.y = Math.random() * Math.PI;
     g.position.set(cellCenterX(s.c) + (Math.random() - 0.5), 0.07, cellCenterZ(s.r) + (Math.random() - 0.5));
     levelGroup.add(g);
-    const glint = glowSprite('rgba(255,200,110,1)', 0.55);
-    glint.position.set(g.position.x, 0.25, g.position.z);
+    const glint = glowSprite('rgba(255,255,255,1)', 0.85);
+    glint.position.set(g.position.x, 0.28, g.position.z);
     levelGroup.add(glint);
-    items.push({ mesh: g, glint, kind: 'fuse', taken: false, data: i });
+    const fl = new THREE.PointLight(0xffffff, 1.1, 3.6, 2);
+    fl.position.set(g.position.x, 0.35, g.position.z);
+    levelGroup.add(fl);
+    items.push({ mesh: g, glint, kind: 'fuse', taken: false, data: i, light: fl });
   }
 
-  // piles : corps avec étiquette, culot cuivré
-  const batCount = isHard() ? 2 : (levelIdx === 0 ? 4 : 3);
+  // piles : corps avec étiquette, culot cuivré (plus nombreuses)
+  const batCount = isHard() ? 4 : (levelIdx === 0 ? 7 : 6);
   for (let i = 0; i < batCount; i++) {
     const s = pick(3, taken); taken.push(s);
     const g = new THREE.Group();
@@ -1048,7 +1195,10 @@ function collideMove(px, pz, dx, dz, radius) {
     const minC = worldToCellX(x - radius), maxC = worldToCellX(x + radius);
     const minR = worldToCellZ(z - radius), maxR = worldToCellZ(z + radius);
     for (let c = minC; c <= maxC; c++) for (let r = minR; r <= maxR; r++) {
-      if (!isSolidCell(c, r) && !isBarricadeCell(c, r)) continue;
+      if (!isSolidCell(c, r) && !isBarricadeCell(c, r)) {
+        // passage bas : infranchissable si debout (accroupi requis)
+        if (!isCrawlCell(c, r) || player.crouch) continue;
+      }
       const nx = Math.max(cellCenterX(c) - CELL / 2, Math.min(x, cellCenterX(c) + CELL / 2));
       const nz = Math.max(cellCenterZ(r) - CELL / 2, Math.min(z, cellCenterZ(r) + CELL / 2));
       if ((x - nx) ** 2 + (z - nz) ** 2 < radius * radius) return true;
@@ -1119,9 +1269,169 @@ function buildPistol() {
 }
 buildPistol();
 
+// ---- FUSIL À POMPE (trouvé dans une caisse) ----
+let activeWeapon = 'pistol';
+const shotgunRig = { owned: false, mag: 2, magSize: 2, reserve: 6, reloading: 0, cooldown: 0, recoil: 0, flashTimer: 0, pumped: false };
+let shotgunGroup = null, shotgunFlash = null, shotgunFlashLight = null;
+function buildShotgunView() {
+  shotgunGroup = new THREE.Group();
+  shotgunGroup.position.set(0.2, -0.24, -0.4);
+  shotgunGroup.rotation.y = -0.04;
+  shotgunGroup.visible = false;
+  camera.add(shotgunGroup);
+}
+buildShotgunView();
+function applyShotgunModel() {
+  if (!shotgunGroup) return;
+  while (shotgunGroup.children.length) shotgunGroup.remove(shotgunGroup.children[0]);
+  let obj;
+  if (gltfCache.shotgun) {
+    obj = gltfCache.shotgun.scene.clone(true);
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = box.getSize(new THREE.Vector3());
+    obj.scale.setScalar(0.62 / Math.max(size.x, size.y, size.z, 0.001));
+    obj.rotation.y = Math.PI / 2; // canon +X natif → -Z (vers l'avant)
+    obj.updateMatrixWorld(true);
+    const b2 = new THREE.Box3().setFromObject(obj);
+    const c2 = b2.getCenter(new THREE.Vector3());
+    obj.position.sub(c2);
+    obj.position.y += 0.06;
+  } else {
+    obj = new THREE.Group();
+    const metal = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.4, metalness: 0.8 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x5a3d22, roughness: 0.8 });
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.56, 10), metal);
+    barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.03, -0.2);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.46, 10), metal);
+    tube.rotation.x = Math.PI / 2; tube.position.set(0, -0.01, -0.17);
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.075, 0.17), metal);
+    receiver.position.set(0, 0, 0.02);
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.095, 0.3), wood);
+    stock.position.set(0, -0.025, 0.2); stock.rotation.x = 0.14;
+    const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.15, 10), wood);
+    pump.rotation.x = Math.PI / 2; pump.position.set(0, -0.01, -0.25);
+    obj.add(barrel, tube, receiver, stock, pump);
+  }
+  obj.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
+  shotgunGroup.add(obj);
+  shotgunFlash = glowSprite('rgba(255,205,115,1)', 0.5);
+  shotgunFlash.position.set(0, 0.04, -0.44);
+  shotgunFlash.visible = false;
+  shotgunGroup.add(shotgunFlash);
+  shotgunFlashLight = new THREE.PointLight(0xffbb66, 0, 9, 2);
+  shotgunFlashLight.position.set(0, 0.06, -0.52);
+  shotgunGroup.add(shotgunFlashLight);
+  shotgunGroup.visible = activeWeapon === 'shotgun' && shotgunRig.owned;
+  // si la caisse a été construite avant le chargement du GLB, ajouter le fusil dedans maintenant
+  if (typeof shotgunCrate !== 'undefined' && shotgunCrate && !shotgunCrate.opened) addCrateGun(shotgunCrate, null);
+}
+function switchWeapon() {
+  if (!shotgunRig.owned) return;
+  activeWeapon = activeWeapon === 'pistol' ? 'shotgun' : 'pistol';
+  if (gunGroup) gunGroup.visible = activeWeapon === 'pistol';
+  if (shotgunGroup) shotgunGroup.visible = activeWeapon === 'shotgun';
+  gunRig.reloading = 0; shotgunRig.reloading = 0;
+  playNoise(0.05, 2100, 0.1, 'highpass');
+  toast(activeWeapon === 'shotgun' ? 'FUSIL À POMPE' : 'PISTOLET', 1100);
+  updateHUD();
+}
+function shootShotgun() {
+  if (!shotgunRig.owned) return;
+  if (shotgunRig.reloading > 0 || shotgunRig.cooldown > 0) return;
+  if (shotgunRig.mag <= 0) {
+    playNoise(0.05, 2200, 0.08, 'highpass');
+    tryReload();
+    return;
+  }
+  shotgunRig.mag--;
+  shotgunRig.cooldown = 0.95;
+  shotgunRig.pumped = false;
+  shotgunRig.recoil = 1.6;
+  shotgunRig.flashTimer = 0.09;
+  camShake = 1.8;
+  if (!playSample('gunshot', { vol: 0.95, rate: 0.5 })) playNoise(0.2, 500, 0.7);
+  playNoise(0.5, 110, 0.45);
+  ejectShell(true);
+  emitNoise(player.x, player.z, 27);
+  camera.getWorldDirection(_v3);
+  let best = null, bestD = Infinity;
+  for (const m of monsters) {
+    if (!m.alive) continue;
+    const chestY = m.type === 'crawler' ? 0.5 : 1.4;
+    const to = new THREE.Vector3(m.x - camera.position.x, chestY - camera.position.y, m.z - camera.position.z);
+    const d = to.length();
+    if (d > 18) continue;
+    to.normalize();
+    if (to.dot(_v3) < Math.cos(0.3)) continue;
+    if (!lineOfSight(player.x, player.z, m.x, m.z)) continue;
+    if (d < bestD) { bestD = d; best = m; }
+  }
+  if (best) hitShotgun(best);
+  updateHUD();
+}
+function hitShotgun(m) {
+  const kd = Math.hypot(m.x - player.x, m.z - player.z) || 1;
+  m.x += (m.x - player.x) / kd * 1.6;
+  m.z += (m.z - player.z) / kd * 1.6;
+  m.path = [];
+  playNoise(0.4, 140, 0.35);
+  if (m.type === 'vestige') {
+    m.stun = 3.6;
+    toast('COUP DE POMPE — il recule en hurlant !', 2500);
+  } else {
+    m.hp -= 2;
+    if (m.hp <= 0) {
+      m.alive = false;
+      m.respawn = isHard() ? 32 : 25;
+      scene.remove(m.model.group);
+      squeal();
+      toast('Le rampant est pulvérisé. Il reviendra.', 2500);
+    } else { m.stun = 1.6; squeal(); }
+  }
+}
+function updateShotgun(dt) {
+  shotgunRig.cooldown = Math.max(0, shotgunRig.cooldown - dt);
+  shotgunRig.recoil *= Math.exp(-dt * 9);
+  if (shotgunRig.flashTimer > 0) {
+    shotgunRig.flashTimer -= dt;
+    if (shotgunFlash) shotgunFlash.visible = true;
+    if (shotgunFlashLight) shotgunFlashLight.intensity = 45;
+  } else {
+    if (shotgunFlash) shotgunFlash.visible = false;
+    if (shotgunFlashLight) shotgunFlashLight.intensity = 0;
+  }
+  // action de pompage juste après le tir
+  if (!shotgunRig.pumped && shotgunRig.cooldown < 0.6 && shotgunRig.cooldown > 0.2) {
+    shotgunRig.pumped = true;
+    playNoise(0.07, 1600, 0.12);
+    setTimeout(() => playNoise(0.07, 1050, 0.12), 150);
+  }
+  if (shotgunRig.reloading <= 0 && shotgunRig.mag <= 0 && shotgunRig.reserve > 0) tryReload();
+  if (shotgunRig.reloading > 0) {
+    shotgunRig.reloading -= dt;
+    if (shotgunRig.reloading <= 0) {
+      const need = shotgunRig.magSize - shotgunRig.mag;
+      const take = Math.min(need, shotgunRig.reserve);
+      shotgunRig.mag += take; shotgunRig.reserve -= take;
+      playNoise(0.06, 950, 0.14);
+      updateHUD();
+    }
+  }
+  if (shotgunGroup) {
+    const sway = Math.sin(bobT) * 0.006;
+    shotgunGroup.position.set(
+      0.2 + sway,
+      -0.24 + Math.abs(Math.sin(bobT)) * 0.008 - (shotgunRig.reloading > 0 ? 0.2 : 0),
+      -0.4 + shotgunRig.recoil * 0.09
+    );
+    shotgunGroup.rotation.x = shotgunRig.recoil * 0.3;
+  }
+}
+
 const _v3 = new THREE.Vector3();
 function shoot() {
   if (!running || !player.alive || player.won || uiPaused() || player.hidden) return;
+  if (activeWeapon === 'shotgun') { shootShotgun(); return; }
   if (gunRig.reloading > 0) return;
   if (gunRig.mag <= 0) {
     playNoise(0.05, 2500, 0.08, 'highpass');
@@ -1175,6 +1485,13 @@ function hitMonster(m) {
   }
 }
 function tryReload() {
+  if (activeWeapon === 'shotgun') {
+    if (!shotgunRig.owned || shotgunRig.reloading > 0 || shotgunRig.mag >= shotgunRig.magSize || shotgunRig.reserve <= 0) return;
+    shotgunRig.reloading = 2.6;
+    playNoise(0.08, 1200, 0.12);
+    setTimeout(() => playNoise(0.07, 850, 0.1), 1300);
+    return;
+  }
   if (gunRig.reloading > 0 || gunRig.mag >= gunRig.magSize || gunRig.reserve <= 0) return;
   gunRig.reloading = 1.7;
   playSample('reload', { vol: 0.45 });
@@ -1226,12 +1543,13 @@ for (let i = 0; i < 5; i++) {
   smokes.push({ sp, life: 0, vy: 0 });
 }
 const _right = new THREE.Vector3();
-function ejectShell() {
+function ejectShell(isShell) {
   const s = shells.find(x => x.life <= 0) || shells[0];
   camera.getWorldDirection(_v3);
   _right.crossVectors(_v3, camera.up).normalize();
   s.mesh.position.copy(camera.position).addScaledVector(_right, 0.24).addScaledVector(_v3, 0.3);
   s.mesh.position.y -= 0.15;
+  if (isShell) s.mesh.scale.set(1.5, 1.35, 1.5); else s.mesh.scale.set(1, 1, 1);
   s.vx = _right.x * 1.7 + (Math.random() - 0.5) * 0.6;
   s.vy = 1.7 + Math.random();
   s.vz = _right.z * 1.7 + (Math.random() - 0.5) * 0.6;
@@ -1352,6 +1670,11 @@ const MODEL_FILES = {
     'https://raw.githubusercontent.com/macraggeprint/macraggeprint-eldoria/vibe/asile-horror-3d-1f3f11/asile-nuit-13/models/Pistol.glb',
     'https://raw.githubusercontent.com/devloglogan/MultiplayerFPSTutorial/main/models/Pistol.glb',
   ],
+  shotgun: [
+    'models/q-guns50-shotgun-1.glb',
+    'https://raw.githubusercontent.com/macraggeprint/macraggeprint-eldoria/vibe/asile-horror-3d-1f3f11/asile-nuit-13/models/q-guns50-shotgun-1.glb',
+    'https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/weapons/q-guns50-shotgun-1.glb',
+  ],
 };
 function loadGLBChain(urls) {
   return new Promise(resolve => {
@@ -1375,8 +1698,9 @@ function preloadModels() {
       MODEL_SKCLONE = skClone;
       const EMBED = (typeof window !== 'undefined' && window.__EMBED__) || {};
       for (const k of Object.keys(MODEL_FILES)) gltfCache[k] = await loadGLBChain([EMBED[k], ...MODEL_FILES[k]].filter(Boolean));
-    } catch (err) { gltfCache.vestige2 = gltfCache.vestige = gltfCache.crawler = gltfCache.pistol = null; }
+    } catch (err) { gltfCache.vestige2 = gltfCache.vestige = gltfCache.crawler = gltfCache.pistol = gltfCache.shotgun = null; }
     applyPistolModel();
+    applyShotgunModel();
     return gltfCache;
   })();
   return modelsPromise;
@@ -1489,7 +1813,7 @@ function spawnMonster(type, minDistFromPlayer = 10) {
   let best = null, bestD = -1;
   for (let i = 0; i < 200; i++) {
     const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-    if (s.ch !== '.' || isBarricadeCell(s.c, s.r)) continue;
+    if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r)) continue;
     const d = Math.abs(s.c - worldToCellX(player.x)) + Math.abs(s.r - worldToCellZ(player.z));
     if (d >= minDistFromPlayer && d > bestD) { bestD = d; best = s; }
   }
@@ -1539,7 +1863,7 @@ function updateMonsterAI(m, dt) {
         let best = null, bestD = -1;
         for (let i = 0; i < 200; i++) {
           const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-          if (s.ch !== '.' || isBarricadeCell(s.c, s.r)) continue;
+          if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r)) continue;
           const d = Math.abs(s.c - worldToCellX(player.x)) + Math.abs(s.r - worldToCellZ(player.z));
           if (d > bestD) { bestD = d; best = s; }
         }
@@ -1612,13 +1936,13 @@ function updateMonsterAI(m, dt) {
   } else {
     if (!m.path || m.path.length === 0) {
       const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-      if (!isBarricadeCell(s.c, s.r)) target = { c: s.c, r: s.r };
+      if (!isBarricadeCell(s.c, s.r) && (m.type === 'crawler' || !isCrawlCell(s.c, s.r))) target = { c: s.c, r: s.r };
     }
   }
 
   m.pathTimer -= dt;
   if (target && (m.pathTimer <= 0 || m.path.length === 0)) {
-    const p = bfsPath(worldToCellX(m.x), worldToCellZ(m.z), target.c, target.r);
+    const p = bfsPath(worldToCellX(m.x), worldToCellZ(m.z), target.c, target.r, m.type === 'crawler');
     if (p) m.path = p;
     m.pathTimer = m.state === 'chase' ? 0.4 : 1.5;
   }
@@ -2050,7 +2374,9 @@ function updateHUD() {
     $('fuses').textContent = `VANNES ${player.valvesOpened} / ${VALVES_NEEDED}`;
   }
   $('carnet-count').textContent = `CARNET ${notesFound.length} / ${NOTES.length}`;
-  $('ammo').textContent = `MUNITIONS ${gunRig.mag} + ${gunRig.reserve}`;
+  $('ammo').textContent = activeWeapon === 'shotgun'
+    ? `CARTOUCHES ${shotgunRig.mag} + ${shotgunRig.reserve}`
+    : `MUNITIONS ${gunRig.mag} + ${gunRig.reserve}`;
 }
 
 // ---------- Minimap ----------
@@ -2081,6 +2407,15 @@ function drawMinimap() {
   for (const w of wardrobes) {
     ctx.fillStyle = '#8a6a42';
     ctx.beginPath(); ctx.arc(X(Math.floor(w.x / CELL)), Z(Math.floor(w.z / CELL)), s * 0.34, 0, 7); ctx.fill();
+  }
+  for (const p of crawlCells) {
+    ctx.fillStyle = '#9a9a8a';
+    ctx.beginPath(); ctx.arc(X(p.c), Z(p.r), s * 0.3, 0, 7); ctx.fill();
+  }
+  if (shotgunCrate && !shotgunCrate.opened) {
+    ctx.fillStyle = '#d9a03c';
+    const bx = X(Math.floor(shotgunCrate.x / CELL)), bz = Z(Math.floor(shotgunCrate.z / CELL));
+    ctx.fillRect(bx - s * 0.32, bz - s * 0.32, s * 0.64, s * 0.64);
   }
   for (const b of barricades) {
     if (b.removed) continue;
@@ -2206,6 +2541,7 @@ document.addEventListener('keydown', e => {
   if (!running) return;
   if (e.code === 'KeyR') tryReload();
   if (e.code === 'KeyE') tryInteract();
+  if (e.code === 'KeyX') switchWeapon();
   if (e.code === 'KeyJ') {
     if (noteOpen) return;
     if (journalOpen) closeJournal();
@@ -2334,6 +2670,7 @@ tapBtn($('btn-fire'), () => shoot());
 tapBtn($('btn-use'), () => tryInteract());
 bindHold($('btn-use'), v => { input.useHeld = v; });
 tapBtn($('btn-reload'), () => tryReload());
+tapBtn($('btn-weapon'), () => switchWeapon());
 tapBtn($('btn-pause'), () => { if (running) showPause(); });
 
 // ============================================================
@@ -2431,6 +2768,15 @@ function startRun(idx) {
   gunRig.reloading = 0; gunRig.recoil = 0;
   exitDoorMoving = false;
   lastZone = -1; pullAcc = 0;
+  if (idx === 0) {
+    shotgunRig.owned = false; shotgunRig.mag = shotgunRig.magSize; shotgunRig.reserve = 6;
+    shotgunRig.reloading = 0; shotgunRig.cooldown = 0; shotgunRig.recoil = 0;
+    activeWeapon = 'pistol';
+    if (gunGroup) gunGroup.visible = true;
+    if (shotgunGroup) shotgunGroup.visible = false;
+    const wb = document.getElementById('btn-weapon');
+    if (wb) wb.style.display = 'none';
+  }
   scareTimer = 0; killer = null;
   if (idx === 0) spawnMonster('vestige', 12);
   else {
@@ -2501,6 +2847,8 @@ function tryInteract() {
   if (player.hidden) { unhidePlayer(); return; }
   const w = nearestWardrobe();
   if (w) { hidePlayer(w); return; }
+  const cr = nearestCrate();
+  if (cr) { openCrate(cr); return; }
   const v = nearestValve();
   if (v) {
     v.opened = true;
@@ -2538,6 +2886,8 @@ function animate() {
     mvF = Math.max(-1, Math.min(1, mvF));
     mvR = Math.max(-1, Math.min(1, mvR));
     player.crouch = input.crouch || !!keys['KeyC'];
+    // accroupissement forcé dans un passage bas
+    if (isCrawlCell(Math.floor(player.x / CELL), Math.floor(player.z / CELL))) player.crouch = true;
     const sprintKey = input.sprint || keys['ShiftLeft'] || keys['ShiftRight'];
     if (player.stamina <= 0.001) player.exhausted = true;
     if (player.exhausted && player.stamina >= 0.4) player.exhausted = false;
@@ -2560,6 +2910,12 @@ function animate() {
         player.stepAcc = 0;
         footstep(player.crouch ? 0.03 : sprinting ? 0.12 : 0.06, sprinting ? 300 : 420);
       }
+    }
+    // passage bas devant soi sans être accroupi
+    if ((mvF || mvR) && msgCooldown <= 0 && !player.crouch) {
+      const fc = worldToCellX(player.x - Math.sin(player.yaw) * 0.95);
+      const fr = worldToCellZ(player.z - Math.cos(player.yaw) * 0.95);
+      if (isCrawlCell(fc, fr)) { toast('Passage bas — accroupis-toi pour t\'y glisser.', 2600); msgCooldown = 2.5; }
     }
     if (sprinting) {
       player.stamina = Math.max(0, player.stamina - dt * (0.30 + (1 - player.stamina) * 0.18));
@@ -2613,6 +2969,7 @@ function animate() {
     flashTarget.position.lerp(_v3, Math.min(1, dt * 10));
 
     updateGun(dt);
+    updateShotgun(dt);
 
     // ramassables
     for (const it of items) {
@@ -2704,9 +3061,16 @@ function animate() {
       }
     }
 
-    // éclat des objets à ramasser
+    // éclat des objets à ramasser + pulsation des fusibles blancs
     for (const it of items) {
-      if (it.taken || !it.glint) continue;
+      if (it.taken) continue;
+      if (it.kind === 'fuse') {
+        const pulse = 0.45 + Math.sin(t * 3.2 + (it.data || 0) * 1.7) * 0.28;
+        const body = it.mesh.children[0];
+        if (body && body.material && body.material.emissive) body.material.emissiveIntensity = pulse;
+        if (it.light) it.light.intensity = 0.6 + pulse;
+      }
+      if (!it.glint) continue;
       if (it.ph === undefined) it.ph = Math.random() * Math.PI * 2;
       it.glint.material.opacity = 0.55 + Math.sin(t * 2.4 + it.ph) * 0.3;
     }
@@ -2716,6 +3080,7 @@ function animate() {
     const bTarget = player.hidden ? null : nearestBarricade();
     if (player.hidden) { $('interact-hint').textContent = '[ E ] — SORTIR DE L\'ARMOIRE'; showUse = true; }
     else if (nearestWardrobe()) { $('interact-hint').textContent = '[ E ] — SE CACHER'; showUse = true; }
+    else if (nearestCrate()) { $('interact-hint').textContent = shotgunRig.owned ? '[ E ] — PRENDRE LES CARTOUCHES' : '[ E ] — OUVRIR LA CAISSE'; showUse = true; }
     else if (bTarget) {
       const held = !!keys['KeyE'] || !!input.useHeld;
       if (held) {
@@ -2833,4 +3198,4 @@ window.__BOOT_OK__ = true;
 const __be = document.getElementById('boot-error');
 if (__be) __be.classList.add('hidden');
 preloadModels();
-window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2), wardrobes: () => wardrobes, barricades: () => barricades, items: () => items, valves: () => valves, snd: () => SND, hide: () => nearestWardrobe() && hidePlayer(nearestWardrobe()), unhide: () => unhidePlayer(), fire: () => shoot(), tele: (x, z) => { player.x = x; player.z = z; } };
+window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2), wardrobes: () => wardrobes, barricades: () => barricades, crawl: () => crawlCells, crate: () => shotgunCrate, items: () => items, valves: () => valves, snd: () => SND, hide: () => nearestWardrobe() && hidePlayer(nearestWardrobe()), unhide: () => unhidePlayer(), fire: () => shoot(), tele: (x, z) => { player.x = x; player.z = z; }, shotgunOwned: () => shotgunRig.owned, shotgunAmmo: () => ({ mag: shotgunRig.mag, reserve: shotgunRig.reserve, reloading: shotgunRig.reloading, weapon: activeWeapon }), swap: () => switchWeapon(), bfs: (fc, fr, tc, tr, allow) => { const p = bfsPath(fc, fr, tc, tr, !!allow); return p ? p.length : null; } };

@@ -25,7 +25,7 @@
   #toast{ position:absolute; left:50%; top:60%; transform:translateX(-50%); width:min(86vw,640px); font-size:15px; letter-spacing:1px; color:#e8e8e8; text-shadow:0 0 10px #000; opacity:0; transition:opacity .4s; text-align:center; white-space:pre-line; }
   #crosshair{ position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px; background:rgba(255,255,255,.35); border-radius:50%; }
   #minimap{ position:absolute; left:50%; top:12px; transform:translateX(-50%); z-index:5; pointer-events:none;
-    width:min(172px, 26vw); height:auto; display:none;
+    width:min(116px, 16vw); height:auto; display:none;
     border:1px solid rgba(120,120,120,.4); border-radius:4px; background:rgba(0,0,0,.55); }
   #minimap.on{ display:block; }
   #interact-hint{ position:absolute; left:50%; top:68%; transform:translateX(-50%); font-size:13px; letter-spacing:2px;
@@ -128,6 +128,7 @@
   <div id="joystick"><div id="joy-knob"></div></div>
   <div id="touch-buttons">
     <button class="tbtn" id="btn-use">UTILISER</button>
+    <button class="tbtn" id="btn-weapon" style="display:none">POMPE</button>
     <button class="tbtn" id="btn-reload">RECHARGER</button>
     <button class="tbtn" id="btn-crouch">ACCROUPI</button>
     <button class="tbtn" id="btn-run">COURIR</button>
