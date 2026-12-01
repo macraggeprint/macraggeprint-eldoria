@@ -6,7 +6,11 @@ FPS steampunk « hyper réaliste » jouable dans le navigateur, à la première 
 
 ## Lancer le jeu
 
-Les modules ES et les assets nécessitent un serveur HTTP (pas de `file://`) :
+**Option A — double-clic (aucune installation)** : ouvrir `brassfall-standalone.html`.
+C'est un fichier unique (~13 Mo) contenant le code et tous les assets (modèles 3D, HDRI,
+textures) embarqués en base64 — il fonctionne depuis `file://`, hors ligne, partout.
+
+**Option B — serveur local** (utile en développement) :
 
 ```bash
 cd brassfall   # ou le dossier du jeu
@@ -15,6 +19,17 @@ python3 -m http.server 8123
 ```
 
 ou `npx serve .`
+
+> Ouvrir directement `index.html` en double-clic ne fonctionne pas : les navigateurs bloquent
+> les modules ES et le chargement d'assets en `file://`. Le message d'erreur de l'écran de
+> chargement l'indique le cas échéant.
+
+## Régénérer le fichier autonome
+
+```bash
+npm i          # installe three.js + esbuild (développement)
+node build-standalone.mjs   # produit brassfall-standalone.html
+```
 
 ## Le pitch
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ASSET } from './assets.js';
 
 function gearShape(teeth = 12, rOuter = 1, toothDepth = 0.16, rInner = 0.32) {
   const pts = [];
@@ -131,7 +132,7 @@ export function createWorld(scene, textureLoader, maxAniso) {
   const rng = (() => { let s = 20251102; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
 
   const load = (name, srgb) => {
-    const t = textureLoader.load(`assets/tex/${name}`);
+    const t = textureLoader.load(ASSET(`assets/tex/${name}`));
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = maxAniso;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;

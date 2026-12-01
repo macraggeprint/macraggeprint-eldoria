@@ -12,6 +12,7 @@ import { DroneManager } from './enemies.js';
 import { HUD } from './hud.js';
 import { createComposer } from './postfx.js';
 import { CinematicRunner, buildIntro, buildMidCinematic } from './cinematic.js';
+import { ASSET } from './assets.js';
 
 const dom = document.getElementById('app');
 
@@ -61,6 +62,11 @@ manager.onLoad = () => {
     startMenu.classList.remove('hidden');
   }, 500);
 };
+manager.onError = (url) => {
+  clearInterval(tipTimer);
+  loadingTip.style.color = '#ff8f6a';
+  loadingTip.textContent = `Échec de chargement : ${url}. Si vous avez ouvert le fichier en double-clic, utilisez brassfall-standalone.html, ou servez le dossier (python3 -m http.server).`;
+};
 
 const sfx = new SFX();
 const hud = new HUD();
@@ -71,7 +77,7 @@ const robot = new Robot(scene, sfx, fx, (n, t, d) => hud.subtitle(n, t, d));
 const drones = new DroneManager(scene, player, sfx, fx, null, null);
 const cine = new CinematicRunner({ camera, hud, dom: renderer.domElement });
 
-new RGBELoader(manager).load('assets/sky_2k.hdr', (tex) => {
+new RGBELoader(manager).load(ASSET('assets/sky_2k.hdr'), (tex) => {
   tex.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = tex;
   scene.backgroundIntensity = 0.85;

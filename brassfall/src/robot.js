@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { ASSET } from './assets.js';
 
 const JOKES = [
   "Fait amusant : 87 % de moi est de la récupération. Les 13 % restants, c'est de l'espoir et de la graisse de phoque.",
@@ -34,7 +35,7 @@ export class Robot {
 
   load(loadingManager, onDone) {
     const loader = new GLTFLoader(loadingManager);
-    loader.load('assets/robot_opt.glb', (gltf) => {
+    loader.load(ASSET('assets/robot_opt.glb'), (gltf) => {
       const model = gltf.scene;
       model.traverse((o) => {
         if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.raycast = () => {}; }

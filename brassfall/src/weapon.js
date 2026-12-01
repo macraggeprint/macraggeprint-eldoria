@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { ASSET } from './assets.js';
 
 // Le pistolet steampunk (PixelLabs / Pixabay) : bouche du canon vers -X dans son repère d'origine.
 const GUN_YAW = -Math.PI / 2;
@@ -36,7 +37,7 @@ export class Weapon {
 
   load(loadingManager, onDone) {
     const loader = new GLTFLoader(loadingManager);
-    loader.load('assets/pistol_opt.glb', (gltf) => {
+    loader.load(ASSET('assets/pistol_opt.glb'), (gltf) => {
       const gun = gltf.scene;
       gun.traverse((o) => {
         if (o.isMesh || o.isSprite) {
