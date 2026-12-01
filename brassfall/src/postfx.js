@@ -53,12 +53,15 @@ const GradeShader = {
   `,
 };
 
-export function createComposer(renderer, scene, camera) {
+export function createComposer(renderer, scene, camera, bloomEnabled = true) {
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
 
-  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.55, 0.82);
-  composer.addPass(bloom);
+  let bloom = null;
+  if (bloomEnabled) {
+    bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.55, 0.82);
+    composer.addPass(bloom);
+  }
 
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
@@ -70,7 +73,7 @@ export function createComposer(renderer, scene, camera) {
     grade,
     setSize(w, h) {
       composer.setSize(w, h);
-      bloom.setSize(w, h);
+      if (bloom) bloom.setSize(w, h);
     },
     update(t) {
       grade.uniforms.time.value = t;

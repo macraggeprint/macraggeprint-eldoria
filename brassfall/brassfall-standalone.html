@@ -40331,11 +40331,14 @@ var GradeShader = {
   `
   )
 };
-function createComposer(renderer2, scene2, camera2) {
+function createComposer(renderer2, scene2, camera2, bloomEnabled = true) {
   const composer = new EffectComposer(renderer2);
   composer.addPass(new RenderPass(scene2, camera2));
-  const bloom = new UnrealBloomPass(new Vector2(window.innerWidth, window.innerHeight), 0.32, 0.55, 0.82);
-  composer.addPass(bloom);
+  let bloom = null;
+  if (bloomEnabled) {
+    bloom = new UnrealBloomPass(new Vector2(window.innerWidth, window.innerHeight), 0.32, 0.55, 0.82);
+    composer.addPass(bloom);
+  }
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
   composer.addPass(new OutputPass());
@@ -40344,7 +40347,7 @@ function createComposer(renderer2, scene2, camera2) {
     grade,
     setSize(w, h) {
       composer.setSize(w, h);
-      bloom.setSize(w, h);
+      if (bloom) bloom.setSize(w, h);
     },
     update(t) {
       grade.uniforms.time.value = t;
@@ -40876,9 +40879,9 @@ function createPieces(scene2, gearMaterial, sfx2, fx2, manager2) {
 var dom = document.getElementById("app");
 var IS_TOUCH = (window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0) && !window.matchMedia("(pointer: fine)").matches;
 var renderer = new WebGLRenderer({ antialias: !IS_TOUCH, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_TOUCH ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_TOUCH ? 1.25 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !IS_TOUCH;
 renderer.shadowMap.type = PCFSoftShadowMap;
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
@@ -40955,7 +40958,7 @@ sun.shadow.camera.far = 160;
 sun.shadow.bias = -6e-4;
 scene.add(sun);
 scene.add(new HemisphereLight(5916208, 1708556, 0.5));
-var postfx = createComposer(renderer, scene, camera);
+var postfx = createComposer(renderer, scene, camera, !IS_TOUCH);
 weapon.load(manager);
 robot.load(manager, () => {
   robot.group.position.set(SHIP_POS.x - 4, 0, SHIP_POS.z + 5);
@@ -41083,7 +41086,20 @@ function lockPointer() {
   if (p && p.catch) p.catch(() => {
   });
 }
+function enterFullscreen() {
+  try {
+    const el = document.documentElement;
+    if (document.fullscreenElement === el) return;
+    const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : null;
+    if (p && p.catch) p.catch(() => {
+    });
+    if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {
+    });
+  } catch (e) {
+  }
+}
 function resumeGameplay() {
+  enterFullscreen();
   state.mode = "playing";
   weapon.root.visible = true;
   hud.show();
@@ -41154,6 +41170,7 @@ function gameOver() {
   sfx.explosion();
 }
 function startGame() {
+  enterFullscreen();
   sfx.ensure();
   startMenu.classList.add("hidden");
   state.mode = "cinematic";

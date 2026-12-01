@@ -20,9 +20,9 @@ const dom = document.getElementById('app');
 const IS_TOUCH = (window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0) && !window.matchMedia('(pointer: fine)').matches;
 
 const renderer = new THREE.WebGLRenderer({ antialias: !IS_TOUCH, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_TOUCH ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_TOUCH ? 1.25 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !IS_TOUCH;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
@@ -107,7 +107,7 @@ sun.shadow.bias = -0.0006;
 scene.add(sun);
 scene.add(new THREE.HemisphereLight(0x5a4630, 0x1a120c, 0.5));
 
-const postfx = createComposer(renderer, scene, camera);
+const postfx = createComposer(renderer, scene, camera, !IS_TOUCH);
 weapon.load(manager);
 robot.load(manager, () => {
   robot.group.position.set(SHIP_POS.x - 4, 0, SHIP_POS.z + 5);
@@ -243,7 +243,18 @@ function lockPointer() {
   if (p && p.catch) p.catch(() => {});
 }
 
+function enterFullscreen() {
+  try {
+    const el = document.documentElement;
+    if (document.fullscreenElement === el) return;
+    const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : null;
+    if (p && p.catch) p.catch(() => {});
+    if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+  } catch (e) {}
+}
+
 function resumeGameplay() {
+  enterFullscreen();
   state.mode = 'playing';
   weapon.root.visible = true;
   hud.show();
@@ -321,6 +332,7 @@ function gameOver() {
 }
 
 function startGame() {
+  enterFullscreen();
   sfx.ensure();
   startMenu.classList.add('hidden');
   state.mode = 'cinematic';
