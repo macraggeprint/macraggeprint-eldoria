@@ -11,7 +11,8 @@ import { Robot } from './robot.js';
 import { DroneManager } from './enemies.js';
 import { HUD } from './hud.js';
 import { createComposer } from './postfx.js';
-import { CinematicRunner, buildIntro, buildMidCinematic } from './cinematic.js';
+import { CinematicRunner, buildCrashIntro, buildMidCinematic, buildVictory } from './cinematic.js';
+import { Ship, createPieces, SHIP_POS } from './mission.js';
 import { ASSET } from './assets.js';
 
 const dom = document.getElementById('app');
@@ -30,8 +31,8 @@ scene.fog = new THREE.FogExp2(0x2a1a10, 0.013);
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 400);
 scene.add(camera);
-camera.position.set(0, 1.75, 14);
-camera.lookAt(4, 1.2, 6);
+camera.position.set(-6, 22, 8);
+camera.lookAt(8, 20, 0);
 
 const loadingMenu = document.getElementById('loadingMenu');
 const startMenu = document.getElementById('startMenu');
@@ -42,8 +43,8 @@ const loadingTip = document.getElementById('loadingTip');
 
 const tips = [
   'Préchauffage des pistons…',
-  'Polissage du laiton par des Lutins non rémunérés…',
-  'Installation de la Reine dans son fauteuil volant…',
+  'Inspection du ballon par des Lutins non rémunérés…',
+  'Vérification du panier (la lessive est sèche)…',
   'Calibrage de l\'humour de Cliquot (trop haut, on baisse)…',
   'Chargement de la poudre de perlimpinpin industrielle…',
 ];
@@ -88,7 +89,8 @@ new RGBELoader(manager).load(ASSET('assets/sky_2k.hdr'), (tex) => {
 });
 
 const textureLoader = new THREE.TextureLoader(manager);
-const world = createWorld(scene, textureLoader, renderer.capabilities.getMaxAnisotropy());
+const gltfLoader = new GLTFLoader(manager);
+const world = createWorld(scene, textureLoader, renderer.capabilities.getMaxAnisotropy(), gltfLoader);
 
 const sun = new THREE.DirectionalLight(0xffb070, 2.6);
 sun.position.set(45, 32, -28);
@@ -106,26 +108,21 @@ scene.add(new THREE.HemisphereLight(0x5a4630, 0x1a120c, 0.5));
 const postfx = createComposer(renderer, scene, camera);
 weapon.load(manager);
 robot.load(manager, () => {
-  robot.group.position.set(4, 0, 6);
+  robot.group.position.set(SHIP_POS.x - 4, 0, SHIP_POS.z + 5);
   robot.group.rotation.y = -0.6;
   robot.group.visible = false;
 });
 
-const pedestal = new THREE.Mesh(
-  new THREE.CylinderGeometry(1.1, 1.4, 0.5, 18),
-  new THREE.MeshStandardMaterial({ color: 0x6d5433, roughness: 0.8, metalness: 0.3 })
-);
-pedestal.position.set(4, 0.25, 6);
-pedestal.castShadow = true;
-pedestal.receiveShadow = true;
-pedestal.visible = false;
-scene.add(pedestal);
-world.colliders.push({ x: 4, z: 6, r: 1.5 });
+const ship = new Ship(scene, sfx, fx);
+ship.load(manager);
+world.colliders.push(ship.collider);
 
 const gearProto = makeGear(8, 0.5, 0.12, new THREE.MeshStandardMaterial({ color: 0xb98a2e, roughness: 0.4, metalness: 0.9 }));
+const pieces = createPieces(scene, null, sfx, fx, manager);
 
 const state = {
   mode: 'loading',
+  mission: 'trapped',
   score: 0,
   kills: 0,
   wave: 0,
@@ -134,6 +131,8 @@ const state = {
   waveBreak: 0,
   upgraded: false,
   jokeCooldown: 0,
+  piecesGot: 0,
+  repairProgress: 0,
 };
 
 const raycaster = new THREE.Raycaster();
@@ -210,8 +209,10 @@ function onWaveCleared() {
     playMidCinematic();
     return;
   }
-  state.waveBreak = 5;
-  robot.speak("Place nettoyée ! Je note : « le capitaine a survécu ». C'est flatteur pour un mardi.", 3.6);
+  if (state.mission === 'repair' || state.mission === 'survival') {
+    state.waveBreak = 8;
+    robot.speak("Place nettoyée ! Je note : « le capitaine a survécu ». C'est flatteur pour un mardi.", 3.6);
+  }
 }
 
 function playMidCinematic() {
@@ -221,9 +222,6 @@ function playMidCinematic() {
   weapon.root.visible = false;
 
   const steps = buildMidCinematic(robot, player);
-  const last = steps[steps.length - 1];
-  last.cam = [player.pos.x, 1.75, player.pos.z];
-  last.look = [robot.group.position.x, 1.1, robot.group.position.z];
 
   cine.play(steps, () => {
     player.maxHp = 125;
@@ -234,7 +232,6 @@ function playMidCinematic() {
     hud.flashHeal();
     sfx.upgrade();
     resumeGameplay();
-    setTimeout(startWave, 2500);
   });
 }
 
@@ -245,6 +242,58 @@ function resumeGameplay() {
   player.enabled = true;
   const p = renderer.domElement.requestPointerLock();
   if (p && p.catch) p.catch(() => {});
+}
+
+function freePlayer() {
+  state.mode = 'playing';
+  state.mission = 'collect';
+  player.canMove = true;
+  weapon.root.visible = true;
+  hud.show();
+  hud.setHp(player.hp, player.maxHp);
+  hud.setAmmo(weapon.ammo, weapon.magSize, false);
+  hud.setStats(0, 1, 0);
+  hud.setObjective('Retrouvez les <b>3 pièces</b> de l\u2019aérostat — suivez les faisceaux');
+  const p = renderer.domElement.requestPointerLock();
+  if (p && p.catch) p.catch(() => {});
+  fx.puffSmoke(player.pos.clone().add(new THREE.Vector3(0, -1.2, 0)), 1.4);
+  fx.puffSteam(player.pos.clone().add(new THREE.Vector3(0, -1, 0)), 1);
+  sfx.clank(0.9);
+  pieces.reveal();
+  robot.show(new THREE.Vector3(player.pos.x + 2.2, 0, player.pos.z + 1.2));
+  robot.doEmote('hop');
+  robot.speak("Et de trois ! Le capitaine est opérationnel. Enfin… debout. Les 3 pièces de l'aérostat sont marquées par des faisceaux. Suivez la lumière, c'est même conseillé.", 5.5);
+  setTimeout(startWave, 4000);
+}
+
+function startRepair() {
+  state.mission = 'repair';
+  hud.setObjective('Réparez l\u2019aérostat : <b>maintenez E</b> près de l\u2019épave');
+  robot.speak("Trois sur trois ! Direction l'épave. Maintenez E contre la coque et priez la Reine pour que ça tienne.", 4.5);
+}
+
+function completeRepair() {
+  state.mission = 'done';
+  state.mode = 'cinematic';
+  player.enabled = false;
+  player.canMove = false;
+  document.exitPointerLock();
+  weapon.root.visible = false;
+  hud.hint(null);
+  hud.setObjective(null);
+  sfx.upgrade();
+  robot.show(new THREE.Vector3(SHIP_POS.x + 3.5, 0, SHIP_POS.z + 3));
+  robot.followMode();
+
+  cine.play(buildVictory({ robot, ship, camera, player }), () => {
+    state.mission = 'survival';
+    robot.group.position.y = 0;
+    robot.group.rotation.set(0, 0, 0);
+    hud.setObjective('<b>Protocole survie</b> — les vagues continuent, tenez bon');
+    sfx.upgrade();
+    resumeGameplay();
+    setTimeout(startWave, 2500);
+  });
 }
 
 function gameOver() {
@@ -269,21 +318,20 @@ function startGame() {
   sfx.ensure();
   startMenu.classList.add('hidden');
   state.mode = 'cinematic';
-  pedestal.visible = true;
-  robot.show(new THREE.Vector3(4, 0.5, 6));
-  robot.doEmote('bow');
 
-  const intro = buildIntro(robot, weapon, player);
-  cine.play(intro, () => {
-    pedestal.visible = false;
-    robot.group.position.y = 0;
-    robot.followMode();
-    hud.show();
-    hud.setHp(player.hp, player.maxHp);
-    hud.setAmmo(weapon.ammo, weapon.magSize, false);
-    hud.setStats(0, 1, 0);
-    resumeGameplay();
-    setTimeout(startWave, 1500);
+  cine.play(buildCrashIntro({ robot, weapon, player, ship, camera, fx, sfx }), () => {
+    state.mode = 'trapped';
+    state.mission = 'trapped';
+    ship.impact();
+    player.pos.set(SHIP_POS.x - 3.2, 1.7, SHIP_POS.z + 4.2);
+    player.yaw = 0.55;
+    player.pitch = 0.05;
+    player.vel.set(0, 0, 0);
+    player.enabled = true;
+    player.canMove = false;
+    robot.group.visible = false;
+    const p = renderer.domElement.requestPointerLock();
+    if (p && p.catch) p.catch(() => {});
   });
 }
 
@@ -320,7 +368,7 @@ document.addEventListener('mouseup', (e) => {
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 document.addEventListener('mousedown', () => {
-  if (state.mode === 'playing' && document.pointerLockElement !== renderer.domElement) {
+  if ((state.mode === 'playing' || state.mode === 'trapped') && document.pointerLockElement !== renderer.domElement) {
     const p = renderer.domElement.requestPointerLock();
     if (p && p.catch) p.catch(() => {});
   }
@@ -330,6 +378,10 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') {
     const muted = sfx.toggleMute();
     hud.subtitle('SON', muted ? 'Silence de cathédrale.' : 'La vapeur revient.', 1.6);
+  }
+  if (state.mode === 'trapped' && e.code === 'KeyE') {
+    freePlayer();
+    return;
   }
   if (state.mode !== 'playing') return;
   if (e.code === 'KeyR') {
@@ -359,6 +411,7 @@ window.addEventListener('resize', () => {
 
 const clock = new THREE.Clock();
 let tickTimer = 6;
+let repairBar = '';
 
 function animate() {
   requestAnimationFrame(animate);
@@ -366,6 +419,8 @@ function animate() {
   const t = clock.elapsedTime;
 
   world.update(dt, t);
+  ship.update(dt, t);
+  pieces.update(dt, t);
   fx.update(dt);
   postfx.update(t);
 
@@ -378,41 +433,86 @@ function animate() {
   if (cine.active) {
     cine.update(dt);
     if (robot.ready && robot.mode !== 'hidden') robot.update(dt, t, camera.position);
-  } else if (state.mode === 'playing' || state.mode === 'paused') {
-    if (state.mode === 'playing') {
+  } else if (state.mode === 'playing' || state.mode === 'trapped' || state.mode === 'paused') {
+    if (state.mode === 'playing' || state.mode === 'trapped') {
       const mdx = player.mouse.dx;
       const mdy = player.mouse.dy;
       player.update(dt, world.colliders);
-      weapon.update(dt, t, player.speed2D, mdx, mdy);
 
-      if (document.pointerLockElement !== renderer.domElement) {
-        hud.hint('<b>Clic</b> — prendre le contrôle');
-      } else if (robot.ready && robot.group.position.distanceTo(player.pos) < 4.5 && state.jokeCooldown <= 0) {
-        hud.hint('<b>F</b> — demander un conseil à Cliquot');
+      if (state.mode === 'trapped') {
+        hud.hint('<b>E</b> — vous dégager des décombres');
       } else {
-        hud.hint(null);
-      }
-      if (mouseDown && weapon.canFire(t)) {
-        if (weapon.fire(t)) shoot();
-      }
-      if (weapon.state === 'reloading') hud.setAmmo(weapon.ammo, weapon.magSize, true);
-      else hud.setAmmo(weapon.ammo, weapon.magSize, false);
+        weapon.update(dt, t, player.speed2D, mdx, mdy);
 
-      if (state.jokeCooldown > 0) state.jokeCooldown -= dt;
-
-      drones.update(dt, t);
-      if (drones.aliveCount === 0 && state.waveBreak === 0 && state.wave > 0) {
-        state.waveBreak = 1;
-        onWaveCleared();
-      }
-      if (state.waveBreak > 0) {
-        state.waveBreak -= dt;
-        if (state.waveBreak <= 0) {
-          state.waveBreak = 0;
-          startWave();
+        if (document.pointerLockElement !== renderer.domElement) {
+          hud.hint('<b>Clic</b> — prendre le contrôle');
+        } else {
+          hud.hint(null);
         }
+        if (mouseDown && weapon.canFire(t)) {
+          if (weapon.fire(t)) shoot();
+        }
+        if (weapon.state === 'reloading') hud.setAmmo(weapon.ammo, weapon.magSize, true);
+        else hud.setAmmo(weapon.ammo, weapon.magSize, false);
+
+        if (state.mission === 'collect') {
+          const p = pieces.nearest(player.pos, 2.6);
+          if (p) {
+            pieces.collect(p);
+            state.piecesGot++;
+            state.score += 250;
+            hud.setStats(state.score, Math.max(1, state.wave), state.kills);
+            if (state.piecesGot < 3) {
+              hud.setObjective(`Pièces récupérées : <b>${state.piecesGot}/3</b> — suivez les faisceaux`);
+              robot.speak(p.line, 3.8);
+              setTimeout(startWave, 1500);
+            } else {
+              startRepair();
+            }
+          }
+        } else if (state.mission === 'repair') {
+          const dist = Math.hypot(player.pos.x - SHIP_POS.x, player.pos.z - SHIP_POS.z);
+          if (dist < 7.5) {
+            if (player.keys.has('KeyE')) {
+              state.repairProgress = Math.min(1, state.repairProgress + dt / 4);
+              const n = Math.round(state.repairProgress * 14);
+              repairBar = '▮'.repeat(n) + '▯'.repeat(14 - n);
+              hud.hint(`Réparation… ${repairBar}`);
+              if (Math.random() < dt * 6) {
+                fx.puffSteam(SHIP_POS.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, 1, (Math.random() - 0.5) * 3)), 0.7);
+                sfx.steamPuff();
+              }
+              if (state.repairProgress >= 1) completeRepair();
+            } else {
+              hud.hint('<b>Maintenez E</b> pour réparer l\u2019aérostat');
+            }
+          } else {
+            hud.hint(null);
+          }
+        } else {
+          if (robot.ready && robot.group.position.distanceTo(player.pos) < 4.5 && state.jokeCooldown <= 0) {
+            hud.hint('<b>F</b> — demander un conseil à Cliquot');
+          } else {
+            hud.hint(null);
+          }
+        }
+
+        if (state.jokeCooldown > 0) state.jokeCooldown -= dt;
+
+        drones.update(dt, t);
+        if (drones.aliveCount === 0 && state.waveBreak === 0 && state.wave > 0) {
+          state.waveBreak = 1;
+          onWaveCleared();
+        }
+        if (state.waveBreak > 0) {
+          state.waveBreak -= dt;
+          if (state.waveBreak <= 0) {
+            state.waveBreak = 0;
+            startWave();
+          }
+        }
+        if (robot.ready) robot.update(dt, t, player.pos, nearestThreat());
       }
-      if (robot.ready) robot.update(dt, t, player.pos, nearestThreat());
     }
   }
 

@@ -30,7 +30,6 @@ export class CinematicRunner {
     this.stepIndex = -1;
     this.active = true;
     this.skipRequested = false;
-    this.hud.cinematic(true);
     this._advance();
   }
 
@@ -52,7 +51,7 @@ export class CinematicRunner {
 
   _finish() {
     this.active = false;
-    this.hud.cinematic(false);
+    this.hud.cinematic();
     this.hud.subtitle('', '', 0.01);
     const cb = this.onDone;
     this.onDone = null;
@@ -101,64 +100,111 @@ export class CinematicRunner {
   }
 }
 
-export function buildIntro(robot, weapon, player) {
-  const robotPos = robot.group.position;
-  const head = () => [robotPos.x, robotPos.y + 1.15, robotPos.z];
+export function buildCrashIntro(ctx) {
+  const { weapon, ship, camera, fx, sfx } = ctx;
+  const shipPos = () => ship.group.position;
+
+  return [
+    {
+      dur: 5,
+      cam: [-18, 26, 30],
+      look: [0, 24, 20],
+      onStart: () => {
+        weapon.root.visible = false;
+        ship.flyIn();
+      },
+      dialog: {
+        name: 'CLIQUOT — panier arrière',
+        text: "Approche finale du quartier des Tanneurs. Le capitaine pilote. Je répète : LE capitaine pilote. Moi, je n'ai que deux mains et beaucoup d'opinions.",
+      },
+      onUpdate: () => { camera.lookAt(shipPos()); },
+    },
+    {
+      dur: 4.2,
+      cam: [-6, 27, 26],
+      look: [8, 25, 6],
+      shake: 0.1,
+      onStart: () => { ship.beginFall(); sfx.clank(0.5); },
+      dialog: {
+        name: 'CLIQUOT — panier arrière',
+        text: "Ce cliquetis n'est pas censé exister. Les cliquetis qui n'existent pas sont les pires. Deuxième constat : nous perdons de l'altitude. Beaucoup.",
+      },
+      onUpdate: () => {
+        camera.lookAt(shipPos());
+        fx.puffSmoke(shipPos().clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 0.5, 0)), 0.8);
+      },
+    },
+    {
+      dur: 2.6,
+      cam: [2, 22, 8],
+      look: [10, 12, -6],
+      shake: 0.18,
+      dialog: {
+        name: 'CLIQUOT — panier arrière',
+        text: "Hypothèse A : on atterrit en douceur. Hypothèse B : vous connaissez déjà la suite.",
+      },
+      onUpdate: () => { camera.lookAt(shipPos()); },
+    },
+    {
+      dur: 1.6,
+      cam: [6, 3.2, -2],
+      look: [14, 2, -10],
+      shake: 0.6,
+      ease: (k) => k * k,
+      onStart: () => { ship.impact(); },
+    },
+    {
+      dur: 1.2,
+      cam: [8, 1.6, -4],
+      look: [16, 1.5, -12],
+      shake: 0.35,
+      onUpdate: (k) => { if (k < 0.4) fx.puffSmoke(shipPos().clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 1, (Math.random() - 0.5) * 6)), 1.4); },
+    },
+    {
+      dur: 5,
+      cam: [12.5, 1.7, -6],
+      look: [16.5, 1.6, -12],
+      shake: 0.08,
+      dialog: {
+        name: 'CLIQUOT — unité d\u2019assistance',
+        text: "…Nous sommes officiellement « posés ». Le terme technique est « écrasés ». Bonne nouvelle : vous êtes vivant. Vous remercierez le matelas de lessive.",
+      },
+    },
+  ];
+}
+
+export function buildVictory(ctx) {
+  const { robot, ship, camera, player } = ctx;
+  const sp = ship.group.position;
 
   return [
     {
       dur: 4.5,
-      cam: [30, 20, 34],
-      look: [0, 5, 0],
-      onStart: () => { weapon.root.visible = false; },
-    },
-    {
-      dur: 4.5,
-      cam: [9.5, 2.4, 11],
-      look: head(),
-      dialog: {
-        text: "Ah, vous voilà réveillé ! Vous vous êtes endormi pendant votre garde. Encore. La Reine va nous retanner le cuivre.",
-        voice: () => robot.speak("Ah, vous voilà réveillé ! Vous vous êtes endormi pendant votre garde. Encore.", 4.4),
+      cam: [sp.x + 6, 2.2, sp.z + 8],
+      look: [sp.x, 2, sp.z],
+      onStart: () => {
+        ship.rise();
+        robot.speak("Auto-test du ballon : concluant. Décollage approuvé par moi-même. Je suis très exigeant.", 4.2);
+        robot.doEmote('hop');
       },
+      onUpdate: () => { camera.lookAt(sp.x, Math.max(2, sp.y), sp.z); },
     },
     {
-      dur: 6,
-      cam: [6.4, 1.5, 8.2],
-      look: head(),
+      dur: 5.5,
+      cam: [sp.x - 9, 6, sp.z + 16],
+      look: [sp.x, 12, sp.z],
       dialog: {
-        text: "Moi, c'est Cliquot, robot de compagnie, modèle 7-B « Jaune Occasion ». Fonction principale : l'assistance. Fonction secondaire : commenter vos échecs avec une précision chirurgicale.",
-        voice: () => robot.doEmote('bow'),
+        name: 'CLIQUOT — unité d\u2019assistance',
+        text: "Et n'oubliez pas de ramener le panier. Moi, je suis dedans. J'habite là. Ce n'est pas une métaphore.",
       },
+      onUpdate: () => { camera.lookAt(sp.x, Math.max(4, sp.y + 2), sp.z); },
     },
     {
-      dur: 6,
-      cam: [2.2, 1.7, 10.5],
-      look: head(),
-      dialog: {
-        text: "Bonne nouvelle : les automates de la Compagnie arrivent sur la place. Mauvaise nouvelle : ils ne viennent pas pour le thé.",
-        voice: () => robot.doEmote('hop'),
-      },
-    },
-    {
-      dur: 5,
-      cam: [7.8, 0.7, 7.2],
-      look: head(),
-      dialog: {
-        text: "Votre AetherMark III est chargé. Enfin… chargé de poudre et d'optimisme. Visez l'œil rouge, tirez, répétez. Vous connaissez la chanson.",
-        voice: () => robot.doEmote('spin'),
-      },
-      onUpdate: (k) => { robot.group.rotation.y = k * Math.PI * 2; },
-    },
-    {
-      dur: 3.2,
-      cam: [0, 1.75, 14],
-      look: [robotPos.x, robotPos.y + 1.0, robotPos.z],
-      shake: 0.12,
+      dur: 2.4,
+      cam: [player.pos.x, 1.75, player.pos.z],
+      look: [player.pos.x - Math.sin(player.yaw) * 4, 1.4, player.pos.z - Math.cos(player.yaw) * 4],
+      shake: 0.08,
       onStart: () => { robot.group.rotation.set(0, 0, 0); },
-      dialog: {
-        text: "Et si on remettait de la pression ? Essayez : ZQSD pour bouger, clic pour démonter, R pour recharger. F pour m'écouter — c'est fortement conseillé par moi.",
-        voice: () => robot.speak("Et si on remettait de la pression ?", 3),
-      },
     },
   ];
 }
@@ -186,7 +232,7 @@ export function buildMidCinematic(robot, player) {
     },
     {
       dur: 2.6,
-      cam: [0, 1.75, 14],
+      cam: [player.pos.x, 1.75, player.pos.z],
       look: [rp.x, 1.1, rp.z],
       shake: 0.1,
       onStart: () => { robot.group.rotation.set(0, 0, 0); },

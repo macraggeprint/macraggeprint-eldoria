@@ -132,10 +132,16 @@
     text-shadow: 0 1px 2px #000; font-style: italic;
   }
 
-  /* ---------- Letterbox ---------- */
-  .bar { position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 30; transition: height .9s cubic-bezier(.6,0,.3,1); }
-  #barTop { top: 0; } #barBottom { bottom: 0; }
-  body.cinematic #barTop, body.cinematic #barBottom { height: 11vh; }
+  /* ---------- Objective ---------- */
+  #objective {
+    position: absolute; top: 92px; left: 50%; transform: translateX(-50%);
+    font-size: 15px; letter-spacing: 1px; color: var(--parchment);
+    background: rgba(12,8,5,.68); border: 1px solid rgba(217,164,65,.45);
+    padding: 7px 18px; border-radius: 8px; text-shadow: 0 1px 2px #000;
+    opacity: 0; transition: opacity .4s; white-space: nowrap;
+  }
+  #objective.visible { opacity: 1; }
+  #objective b { color: var(--brass-bright); }
 
   /* ---------- Damage flash ---------- */
   #damageFlash {
@@ -217,12 +223,11 @@
       <div class="stat"><div class="v" id="waveVal">1</div><div class="k">Salve</div></div>
       <div class="stat"><div class="v" id="killVal">0</div><div class="k">Automates démontés</div></div>
     </div>
+    <div id="objective"></div>
     <div id="interactHint"></div>
     <div id="subtitleWrap"><span id="subtitleName"></span><div id="subtitleText"></div></div>
   </div>
 
-  <div class="bar" id="barTop"></div>
-  <div class="bar" id="barBottom"></div>
   <div id="damageFlash"></div>
   <div id="healFlash"></div>
 
@@ -238,18 +243,20 @@
     <div class="menuTag">Une aventure steampunk à la première personne</div>
     <h1>BRASSFALL</h1>
     <h2>Protocole Aether</h2>
-    <p class="flavor">An 1887. La Reine a nationalisé la gravité. Les automates de la Compagnie Aether ont désobéi,
-      et la seule chose qui se dresse encore entre le chaos et la Couronne, c'est vous — et Cliquot,
-      un robot jaune d'occasion qui parle beaucoup trop.</p>
+    <p class="flavor">An 1887. En route pour la capitale, votre aérostat « Le Pamplemousse d'Or » vient de subir
+      une rentrée d'air non planifiée — le mot technique est « crash ». Épave fumante, pièces éparpillées
+      dans le quartier, automates de la Compagnie en maraude… et Cliquot, un robot jaune d'occasion
+      qui commente tout. Retrouvez vos pièces, réparez, et remontez voir le soleil.</p>
     <button class="btn" id="startBtn">Remonter le ressort</button>
     <div class="controls">
       <div><b>Z Q S D / W A S D</b> se déplacer</div><div><b>Souris</b> viser &amp; tirer</div>
       <div><b>Maj</b> sprint</div><div><b>Clic droit</b> viser (lunette)</div>
       <div><b>Espace</b> sauter</div><div><b>R</b> recharger</div>
-      <div><b>F</b> parler à Cliquot</div><div><b>M</b> couper le son</div>
+      <div><b>E</b> interagir / réparer</div><div><b>M</b> couper le son</div>
     </div>
     <div class="credits">
-      Modèles 3D « Steampunk Pistol » et « Robot jaune à antennes » par PixelLabs — Pixabay (Licence Pixabay, libre d'utilisation).<br>
+      Modèles 3D — Pixabay (Licence Pixabay, libre d'utilisation) : « Steampunk Pistol » et « Robot jaune à antennes »
+      par PixelLabs, aérostat, maisons et engrenage du quartier.<br>
       Ciel &amp; textures PBR — Poly Haven (CC0). Moteur : three.js. Sons générés en temps réel (WebAudio).
     </div>
   </div>

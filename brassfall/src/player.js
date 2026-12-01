@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+const EMPTY_KEYS = new Set();
+
 export class Player {
   constructor(camera, dom, sfx) {
     this.camera = camera;
@@ -16,6 +18,7 @@ export class Player {
     this.bobAmp = 0;
     this.stepAcc = 0;
     this.enabled = false;
+    this.canMove = true;
     this.keys = new Set();
     this.mouse = { dx: 0, dy: 0 };
     this.sensitivity = 0.0021;
@@ -72,7 +75,7 @@ export class Player {
       this.mouse.dy = 0;
     }
 
-    const k = this.keys;
+    const k = this.canMove ? this.keys : EMPTY_KEYS;
     let mx = 0, mz = 0;
     if (k.has('KeyW') || k.has('ArrowUp')) mz -= 1;
     if (k.has('KeyS') || k.has('ArrowDown')) mz += 1;

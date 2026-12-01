@@ -33,15 +33,22 @@ node build-standalone.mjs   # produit brassfall-standalone.html
 
 ## Le pitch
 
-An 1887. La Reine a nationalisé la gravité. Les automates de la Compagnie Aether ont désobéi.
-Vous êtes le dernier garde de la place — avec **Cliquot**, un robot jaune d'occasion à antennes qui
-commente tout, comme lui : « J'ai calculé nos chances de survie : 12 %. J'arrondis à 100 par politesse. »
+An 1887. En route pour la capitale, votre aérostat « Le Pamplemousse d'Or » subit une rentrée d'air
+non planifiée — le mot technique est **crash**. Vous vous réveillez dans les décombres, coincé,
+avec **Cliquot**, un robot jaune d'occasion à antennes qui commente tout : « Nous sommes
+officiellement "posés". Le terme technique est "écrasés". »
 
-- **Cinématique d'introduction** mise en scène (grue, travelling, orbite, gros plans) avec
-  sous-titres, boîtes noires cinéma et rafales de vapeur. Passable avec `E`.
-- **Cliquot** (robot jaune à antennes) vous suit en combat, regarde la menace la plus proche,
-  fait la roue, s'incline, et lâche des vannes — appuyez sur `F` à côté de lui pour une
-  consultation gratuite (il vous ressoude au passage).
+- **Cinématique de crash** : vol majestueux, cliquetis inquiétant, chute, impact, poussière.
+  Sans boîtes noires — tout l'écran reste à vous. Passable avec `E`.
+- **Vous êtes coincé** au réveil : appuyez sur `E` pour vous dégager des décombres.
+- **Mission pièces** : 3 composants de l'aérostat (hélice, réservoir d'aether, régulateur) sont
+  éparpillés dans le quartier, signalés par des faisceaux lumineux — et gardés par les automates.
+- **Réparation** : une fois les 3 pièces récupérées, retour à l'épave et **maintenez `E`** pour
+  réparer. Décollage en cinématique, puis **protocole survie** : les salves continuent, tenez
+  le plus longtemps possible.
+- **Cliquot** vous suit en combat, regarde la menace la plus proche, fait la roue, s'incline,
+  et lâche des vannes — appuyez sur `F` à côté de lui pour une consultation gratuite
+  (il vous ressoude au passage).
 - **Salves d'automates volants** qui strafent, tirent des rivets chauffés au rouge et explosent
   en engrenages avec physique.
 - **Pistolet steampunk** : recul, oscillation, visée (clic droit), recharge avec jet de vapeur,
@@ -57,9 +64,10 @@ commente tout, comme lui : « J'ai calculé nos chances de survie : 12 %. J'arro
 | `Souris` | viser |
 | `Clic gauche` | tirer |
 | `Clic droit` | viser (lunette) |
+| `E` | interagir : se dégager / ramasser / réparer |
 | `R` | recharger |
 | `F` | parler à Cliquot (conseil + réparation) |
-| `E` | passer la cinématique |
+| `E` | interagir (se dégager, ramasser, réparer) / passer la cinématique |
 | `M` | couper le son |
 
 ## Technique
@@ -70,20 +78,22 @@ commente tout, comme lui : « J'ai calculé nos chances de survie : 12 %. J'arro
 - **Textures PBR** (albédo/normal/roughness) pavés, briques, tôle rouillée (Poly Haven, CC0).
 - Sons 100 % procéduraux WebAudio (détonation, vapeur, cliquetis d'engrenages, bips de Cliquot,
   ambiance de chaudière) — aucun fichier audio.
-- Monde procédural : place pavée, bâtiments briques/toitures zinc, conduites, lampadaires,
-  engrenages géants rotatifs, conduite d'Aether centrale avec orbite pulsante.
+- **Décors en vrais modèles 3D Pixabay** : maisons du quartier (instances déclinées :
+  rotations, échelles, teintes), engrenages géants rotatifs, lanternes ; aérostat du joueur.
+  Conduite d'Aether centrale avec orbite pulsante (machine de jeu).
 
 ## Structure
 
 ```
 index.html          page + HUD + menus (DOM/CSS)
 src/main.js         orchestration, boucle de jeu, salves, états
-src/world.js        construction du monde (matériaux, bâtiments, engrenages)
+src/world.js        construction du monde (maisons/engrenages/lanternes Pixabay, repli procédural)
+src/mission.js      aérostat (vol, crash, épave, décollage) + pièces à récupérer
 src/player.js       contrôles FPS + physique + head-bob
 src/weapon.js       pistolet viewmodel (recul, visée, recharge, rayon d'impact)
 src/robot.js        Cliquot : suivi, animation procédurale, répliques
 src/enemies.js      automates, projectiles, débris d'engrenages
-src/cinematic.js    moteur de cinématique + intro + cinématique de milieu de partie
+src/cinematic.js    moteur de cinématique + crash intro + victoire + milieu de partie
 src/postfx.js       bloom + étalonnage (grain/vignette/aberration)
 src/fx.js           particules (vapeur, étincelles, fumée)
 src/audio.js        synthèse sonore temps réel
@@ -95,5 +105,6 @@ assets/             GLB optimisés + HDRI + textures
 
 - Modèle « Steampunk Pistol 3d, Retro sci fi gun » — **PixelLabs**, Pixabay (Licence Pixabay).
 - Modèle « Glb, Robot, Cute robot » (robot jaune à antennes) — **PixelLabs**, Pixabay (Licence Pixabay).
+- Aérostat (« Balloon, Steampunk, Airship »), maisons et engrenage du quartier — Pixabay (Licence Pixabay).
 - Ciel `industrial_sunset_puresky` et textures `cobblestone_floor_03`, `brick_wall_02`, `rusty_metal_02` — **Poly Haven** (CC0).
 - Moteur : [three.js](https://threejs.org) (MIT). Sons : synthèse WebAudio originale.

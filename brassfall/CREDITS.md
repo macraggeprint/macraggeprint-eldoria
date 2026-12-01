@@ -6,6 +6,9 @@
 |---|---|---|---|
 | Steampunk Pistol 3d, Retro sci fi gun (`assets/pistol_opt.glb`) | PixelLabs | https://pixabay.com/3d-models/steampunk-pistol-3d-retro-sci-fi-gun-2869/ | Pixabay Content License |
 | Glb, Robot, Cute robot — robot jaune à antennes (`assets/robot_opt.glb`) | PixelLabs | https://pixabay.com/3d-models/glb-robot-cute-robot-cartoon-robot-3347/ | Pixabay Content License |
+| Balloon, Steampunk, Airship — l'aérostat du joueur (`assets/airship_opt.glb`) | communauté Pixabay | https://pixabay.com/3d-models/balloon-steampunk-airship-fly-2185/ | Pixabay Content License |
+| House, Building, Home — maisons du quartier (`assets/house_opt.glb`) | communauté Pixabay | https://pixabay.com/3d-models/house-building-home-red-brown-1085/ | Pixabay Content License |
+| Cog, Gear, Gears — engrenages du décor (`assets/gear_opt.glb`) | communauté Pixabay | https://pixabay.com/3d-models/cog-gear-gears-engineering-machine-239/ | Pixabay Content License |
 
 Les fichiers ont été optimisés (textures re-encodées en WebP, 1024 px) — contenu inchangé.
 

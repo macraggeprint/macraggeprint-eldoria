@@ -29,26 +29,10 @@ export function makeGear(teeth, r, thickness, material) {
   return mesh;
 }
 
-function pipeRun(points, radius, material, colliders = null) {
-  const group = new THREE.Group();
-  for (let i = 0; i < points.length - 1; i++) {
-    const a = new THREE.Vector3(...points[i]);
-    const b = new THREE.Vector3(...points[i + 1]);
-    const dir = b.clone().sub(a);
-    const len = dir.length();
-    const geo = new THREE.CylinderGeometry(radius, radius, len, 10);
-    const mesh = new THREE.Mesh(geo, material);
-    mesh.position.copy(a).addScaledVector(dir, 0.5);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    mesh.castShadow = true;
-    group.add(mesh);
-    const flange = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.25, radius * 0.22, 8, 14), material);
-    flange.position.copy(a);
-    flange.quaternion.copy(mesh.quaternion);
-    flange.rotateX(Math.PI / 2);
-    group.add(flange);
-  }
-  return group;
+function thinAxis(size) {
+  if (size.x <= size.y && size.x <= size.z) return 'x';
+  if (size.y <= size.x && size.y <= size.z) return 'y';
+  return 'z';
 }
 
 function makeLamp(x, z, mat, brass) {
@@ -74,7 +58,7 @@ function makeLamp(x, z, mat, brass) {
   return { group: g, light };
 }
 
-function makeBuilding(x, z, w, d, h, rotY, tex, metalMat, roofMat, rng) {
+function makeBuilding(x, z, w, d, h, rotY, tex, rng) {
   const g = new THREE.Group();
   const wallMat = new THREE.MeshStandardMaterial({
     map: tex.map, normalMap: tex.normalMap, roughnessMap: tex.roughnessMap,
@@ -90,7 +74,7 @@ function makeBuilding(x, z, w, d, h, rotY, tex, metalMat, roofMat, rng) {
   body.receiveShadow = true;
   g.add(body);
 
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, h * 0.35, 4), roofMat);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, h * 0.35, 4), wallMat);
   roof.position.y = h + h * 0.17;
   roof.rotation.y = Math.PI / 4;
   roof.castShadow = true;
@@ -117,18 +101,12 @@ function makeBuilding(x, z, w, d, h, rotY, tex, metalMat, roofMat, rng) {
     }
   }
 
-  const pipes = pipeRun(
-    [[-w / 2 - 0.12, 0.4, d / 2 + 0.12], [-w / 2 - 0.12, h * 0.85, d / 2 + 0.12], [w / 2 + 0.12, h * 0.85, d / 2 + 0.12]],
-    0.09, metalMat
-  );
-  g.add(pipes);
-
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
   return { group: g, collider: { x, z, r: Math.max(w, d) * 0.72 } };
 }
 
-export function createWorld(scene, textureLoader, maxAniso) {
+export function createWorld(scene, textureLoader, maxAniso, gltfLoader) {
   const rng = (() => { let s = 20251102; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
 
   const load = (name, srgb) => {
@@ -144,20 +122,12 @@ export function createWorld(scene, textureLoader, maxAniso) {
     normalMap: load('cobblestone_floor_03_nor_gl.jpg'),
     roughnessMap: load('cobblestone_floor_03_rough.jpg'),
   };
-  const brickTex = {
-    map: load('brick_wall_02_diff.jpg', true),
-    normalMap: load('brick_wall_02_nor_gl.jpg'),
-    roughnessMap: load('brick_wall_02_rough.jpg'),
-  };
 
-  const groundTex = cobbTex;
-  groundTex.map.repeat.set(26, 26);
-  groundTex.normalMap.repeat.set(26, 26);
-  groundTex.roughnessMap.repeat.set(26, 26);
+  groundTexRep(cobbTex);
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(150, 150),
     new THREE.MeshStandardMaterial({
-      map: groundTex.map, normalMap: groundTex.normalMap, roughnessMap: groundTex.roughnessMap,
+      map: cobbTex.map, normalMap: cobbTex.normalMap, roughnessMap: cobbTex.roughnessMap,
       roughness: 0.92, metalness: 0.04, color: 0x8f8478,
     })
   );
@@ -184,30 +154,151 @@ export function createWorld(scene, textureLoader, maxAniso) {
   const group = new THREE.Group();
   scene.add(group);
 
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + 0.22;
-    const dist = 30 + rng() * 12;
-    const w = 7 + rng() * 7, d = 7 + rng() * 6, h = 9 + rng() * 12;
-    const b = makeBuilding(Math.cos(a) * dist, Math.sin(a) * dist, w, d, h, a + Math.PI / 2 + (rng() - 0.5) * 0.4, brickTex, rustMat, darkIronMat, rng);
-    group.add(b.group);
-    colliders.push(b.collider);
-    if (rng() < 0.55) {
-      const gear = makeGear(10 + Math.floor(rng() * 8), 1.1 + rng() * 1.5, 0.24, i % 2 ? brassMat : copperMat);
-      gear.position.set(Math.cos(a) * (dist - Math.max(w, d) / 2 - 0.3), 3.5 + rng() * (h - 4), Math.sin(a) * (dist - Math.max(w, d) / 2 - 0.3));
-      gear.rotation.y = -a + Math.PI / 2;
+  let houseModel = null;
+  let gearModel = null;
+  let lanternModel = null;
+
+  function groundTexRep(tex) {
+    tex.map.repeat.set(26, 26);
+    tex.normalMap.repeat.set(26, 26);
+    tex.roughnessMap.repeat.set(26, 26);
+  }
+
+  function buildHouses() {
+    if (built.houses) return;
+    built.houses = true;
+    for (let i = 0; i < 13; i++) {
+      const a = (i / 13) * Math.PI * 2 + 0.24;
+      const dist = 27 + rng() * 13;
+      const x = Math.cos(a) * dist;
+      const z = Math.sin(a) * dist;
+      if (houseModel) {
+        const house = houseModel.clone(true);
+        const box0 = new THREE.Box3().setFromObject(house);
+        const size0 = box0.getSize(new THREE.Vector3());
+        const scale = (8.5 + rng() * 5.5) / Math.max(0.001, size0.y);
+        house.scale.setScalar(scale);
+        house.rotation.y = -a + Math.PI / 2 + (rng() - 0.5) * 0.5;
+        house.position.set(0, -box0.min.y * scale, 0);
+        const wrap = new THREE.Group();
+        wrap.add(house);
+        wrap.position.set(x, 0, z);
+        wrap.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+            if (o.material) {
+              o.material = o.material.clone();
+              const tint = 0.72 + rng() * 0.38;
+              o.material.color.setRGB(
+                o.material.color.r * tint,
+                o.material.color.g * tint * 0.96,
+                o.material.color.b * tint * 0.88
+              );
+            }
+          }
+        });
+        const box = new THREE.Box3().setFromObject(wrap);
+        const size = box.getSize(new THREE.Vector3());
+        group.add(wrap);
+        colliders.push({ x, z, r: Math.max(size.x, size.z) * 0.42 });
+      } else {
+        const b = makeBuilding(x, z, 7 + rng() * 6, 7 + rng() * 5, 8 + rng() * 9, -a + Math.PI / 2, cobbTex, rng);
+        group.add(b.group);
+        colliders.push(b.collider);
+      }
+    }
+    buildWallGears();
+  }
+
+  function buildWallGears() {
+    if (!gearsReady) return;
+    built.wallGears = true;
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.5;
+      const dist = 26 + rng() * 12;
+      let gear;
+      if (gearModel) {
+        gear = gearModel.clone(true);
+        const gs = gearModel.userData.size;
+        const gscale = (1.6 + rng() * 1.6) / Math.max(gs.x, gs.y, gs.z);
+        gear.scale.setScalar(gscale);
+        gear.userData.spinAxis = gearModel.userData.thin;
+      } else {
+        gear = makeGear(10 + Math.floor(rng() * 8), 1.1 + rng() * 1.5, 0.24, i % 2 ? brassMat : copperMat);
+        gear.userData.spinAxis = 'z';
+      }
+      gear.position.set(Math.cos(a) * dist, 3.2 + rng() * 2.8, Math.sin(a) * dist);
+      gear.lookAt(0, gear.position.y, 0);
       gear.userData.spinSpeed = (rng() < 0.5 ? -1 : 1) * (0.25 + rng() * 0.5);
       group.add(gear);
       gears.push(gear);
     }
-    if (rng() < 0.5) {
-      const pipe = pipeRun(
-        [[Math.cos(a) * (dist - 1), 0.5, Math.sin(a) * (dist - 1)], [Math.cos(a) * (dist - 1), 6 + rng() * 4, Math.sin(a) * (dist - 1)]],
-        0.14, rustMat
-      );
-      group.add(pipe);
-      steamSources.push(new THREE.Vector3(Math.cos(a) * (dist - 1), 6.5 + rng() * 3, Math.sin(a) * (dist - 1)));
+  }
+
+  function buildGroundGears() {
+    if (built.groundGears) return;
+    built.groundGears = true;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.7;
+      const d = 15 + rng() * 10;
+      let gear;
+      if (gearModel) {
+        gear = gearModel.clone(true);
+        const gs = gearModel.userData.size;
+        const gscale = (2.2 + rng() * 1.4) / Math.max(gs.x, gs.y, gs.z);
+        gear.scale.setScalar(gscale);
+        gear.rotation.set(-Math.PI / 2, 0, rng() * Math.PI);
+        gear.position.set(Math.cos(a) * d, 0.25, Math.sin(a) * d);
+        gear.userData.spinAxis = null;
+      } else {
+        gear = makeGear(12, 1.6 + rng() * 1.2, 0.3, i % 2 ? brassMat : rustMat);
+        gear.rotation.x = -Math.PI / 2;
+        gear.position.set(Math.cos(a) * d, 0.3, Math.sin(a) * d);
+        gear.userData.spinAxis = null;
+      }
+      gear.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      group.add(gear);
+      gears.push(gear);
     }
   }
+
+  function buildLanterns() {
+    if (built.lanterns) return;
+    built.lanterns = true;
+    for (let i = 0; i < 7; i++) {
+      const a = rng() * Math.PI * 2;
+      const d = 9 + rng() * 15;
+      const x = Math.cos(a) * d;
+      const z = Math.sin(a) * d;
+      if (lanternModel) {
+        const g = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.6, 8), darkIronMat);
+        pole.position.y = 1.8;
+        pole.castShadow = true;
+        g.add(pole);
+        const lantern = lanternModel.clone(true);
+        const box0 = new THREE.Box3().setFromObject(lantern);
+        const size0 = box0.getSize(new THREE.Vector3());
+        const scale = 0.85 / Math.max(0.001, size0.y);
+        lantern.scale.setScalar(scale);
+        lantern.position.y = 3.35 - box0.min.y * scale;
+        lantern.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+        g.add(lantern);
+        const light = new THREE.PointLight(0xff9c3a, 14, 20, 2);
+        light.position.y = 3.7;
+        g.add(light);
+        g.position.set(x, 0, z);
+        group.add(g);
+      } else {
+        const lamp = makeLamp(x, z, darkIronMat, brassMat);
+        group.add(lamp.group);
+      }
+    }
+  }
+
+  const built = { houses: false, wallGears: false, groundGears: false, lanterns: false };
+  let gearsReady = true;
 
   const conduit = new THREE.Group();
   const base = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.7, 0.7, 24), rustMat);
@@ -225,12 +316,6 @@ export function createWorld(scene, textureLoader, maxAniso) {
     ring.position.y = 2.2 + i * 1.15;
     ring.rotation.x = Math.PI / 2;
     conduit.add(ring);
-    const gr = makeGear(9, 1.45 - i * 0.22, 0.16, i % 2 ? brassMat : rustMat);
-    gr.position.set(1.55, 2.1 + i * 1.35, 0);
-    gr.rotation.y = Math.PI / 2;
-    gr.userData.spinSpeed = (i % 2 ? -1 : 1) * 0.7;
-    conduit.add(gr);
-    gears.push(gr);
   }
   const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), new THREE.MeshStandardMaterial({
     color: 0xffcc88, emissive: 0xffc060, emissiveIntensity: 4.5, roughness: 0.2, metalness: 0.4,
@@ -240,48 +325,57 @@ export function createWorld(scene, textureLoader, maxAniso) {
   const conduitLight = new THREE.PointLight(0xff9440, 26, 34, 2);
   conduitLight.position.y = 5.5;
   conduit.add(conduitLight);
-  conduit.position.set(0, 0, 0);
   group.add(conduit);
   colliders.push({ x: 0, z: 0, r: 3.4 });
-  gears.push(orb);
 
-  for (let i = 0; i < 6; i++) {
-    const a = rng() * Math.PI * 2;
-    const d = 9 + rng() * 14;
-    const lamp = makeLamp(Math.cos(a) * d, Math.sin(a) * d, darkIronMat, brassMat);
-    group.add(lamp.group);
+  if (gltfLoader) {
+    gltfLoader.load(
+      ASSET('assets/house_opt.glb'),
+      (gltf) => { houseModel = gltf.scene; buildHouses(); },
+      undefined,
+      () => { houseModel = null; buildHouses(); }
+    );
+    gltfLoader.load(
+      ASSET('assets/gear_opt.glb'),
+      (gltf) => {
+        gearModel = gltf.scene;
+        const box = new THREE.Box3().setFromObject(gearModel);
+        const size = box.getSize(new THREE.Vector3());
+        gearModel.userData.size = size;
+        gearModel.userData.thin = thinAxis(size);
+        buildGroundGears();
+        buildWallGears();
+      },
+      undefined,
+      () => { gearModel = null; buildGroundGears(); buildWallGears(); }
+    );
+    gltfLoader.load(
+      ASSET('assets/lantern_opt.glb'),
+      (gltf) => { lanternModel = gltf.scene; buildLanterns(); },
+      undefined,
+      () => { lanternModel = null; buildLanterns(); }
+    );
+  } else {
+    buildHouses();
+    buildGroundGears();
+    buildLanterns();
   }
 
-  const crateMat = new THREE.MeshStandardMaterial({
-    map: metalTex.map, normalMap: metalTex.normalMap, roughnessMap: metalTex.roughnessMap,
-    roughness: 0.85, metalness: 0.45, color: 0x8a6a4a,
-  });
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 3; i++) {
     const a = rng() * Math.PI * 2;
-    const d = 6 + rng() * 20;
-    const s = 0.6 + rng() * 0.9;
-    const crate = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), crateMat);
-    crate.position.set(Math.cos(a) * d, s / 2, Math.sin(a) * d);
-    crate.rotation.y = rng() * Math.PI;
-    crate.castShadow = true;
-    crate.receiveShadow = true;
-    group.add(crate);
-    if (rng() < 0.5) {
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.05, 14), rustMat);
-      barrel.position.set(crate.position.x + 0.9 * (rng() - 0.5), 0.53, crate.position.z + 0.9 * (rng() - 0.5));
-      barrel.castShadow = true;
-      barrel.receiveShadow = true;
-      group.add(barrel);
-      colliders.push({ x: barrel.position.x, z: barrel.position.z, r: 0.6 });
-    }
-    colliders.push({ x: crate.position.x, z: crate.position.z, r: s * 0.8 });
+    const d = 12 + rng() * 10;
+    const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.2 + rng(), 10), rustMat);
+    vent.position.set(Math.cos(a) * d, 1.1, Math.sin(a) * d);
+    vent.castShadow = true;
+    group.add(vent);
+    steamSources.push(new THREE.Vector3(vent.position.x, 2.4 + rng(), vent.position.z));
   }
 
   return {
     group, colliders, gears, steamSources, conduit, orb,
     update(dt, t) {
       for (const g of gears) {
-        const axis = g.userData.spinSpeed !== undefined ? 'z' : 'z';
+        const axis = g.userData.spinAxis || 'z';
         g.rotation[axis] += (g.userData.spinSpeed || 0.4) * dt;
       }
       orb.rotation.y += 0.5 * dt;

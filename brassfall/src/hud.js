@@ -12,6 +12,7 @@ export class HUD {
     this.subtitleWrap = document.getElementById('subtitleWrap');
     this.subtitleName = document.getElementById('subtitleName');
     this.subtitleText = document.getElementById('subtitleText');
+    this.objective = document.getElementById('objective');
     this.damageFlash = document.getElementById('damageFlash');
     this.healFlash = document.getElementById('healFlash');
     this.interactHint = document.getElementById('interactHint');
@@ -92,7 +93,16 @@ export class HUD {
     }
   }
 
-  cinematic(on) {
-    document.body.classList.toggle('cinematic', on);
+  setObjective(html) {
+    if (html) {
+      this.objective.innerHTML = html;
+      this.objective.classList.add('visible');
+    } else {
+      this.objective.classList.remove('visible');
+    }
+  }
+
+  cinematic() {
+    document.body.classList.remove('cinematic');
   }
 }
