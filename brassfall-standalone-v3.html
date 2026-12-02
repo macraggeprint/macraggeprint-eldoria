@@ -38561,9 +38561,8 @@ function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
     built.sludge = true;
     const pools = [[130, 58, 14], [58, 160, 11], [176, 140, 9], [-110, 60, 13], [-60, -120, 15], [92, -140, 10], [-170, -80, 12], [30, 210, 8], [-30, -60, 7]];
     for (const [x, z, r] of pools) {
-      const pool = new Mesh(new CircleGeometry(r, 22), sludgeMat);
-      pool.rotation.x = -Math.PI / 2;
-      pool.position.set(x, 0.04, z);
+      const pool = new Mesh(new CylinderGeometry(r, r, 0.05, 22), sludgeMat);
+      pool.position.set(x, 0.02, z);
       group.add(pool);
       sludge.push(pool);
       const rim = new Mesh(new RingGeometry(r, r + 0.7, 22), sootMat);
@@ -41650,12 +41649,16 @@ var manager = new LoadingManager();
 manager.onProgress = (url, loaded, total) => {
   loadingFill.style.width = Math.round(loaded / total * 100) + "%";
 };
+var startMenuShown = false;
 manager.onLoad = () => {
   clearInterval(tipTimer);
   loadingTip.textContent = "Pr\xEAt. La vapeur monte.";
   setTimeout(() => {
     loadingMenu.classList.add("hidden");
-    startMenu.classList.remove("hidden");
+    if (!startMenuShown) {
+      startMenuShown = true;
+      startMenu.classList.remove("hidden");
+    }
   }, 500);
 };
 manager.onError = (url) => {
