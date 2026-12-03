@@ -27,41 +27,44 @@ const MAPS = [
     name: "NUIT 13",
     fog: 0.085, hemi: 0.14,
     map: [
-      "#################",
-      "#S..............#",
-      "#.###.#...###.#.#",
-      "#...#...#.....#.#",
-      "###.#.#.#...###.#",
-      "#.......#...#...#",
-      "#.#.#.#####.....#",
-      "#...#.#...#.#.#.#",
-      "#.###.#.#...#...#",
-      "#.....#.#.#.#...#",
-      "#...#.#.#.#.#.#.#",
-      "#.#...#.....#.#.#",
-      "#.###.#.#.....#.#",
-      "#.....#.#......E#",
-      "#################",
+      "#####################",
+      "#S....#...#.........#",
+      "#.#.#.#.#.....###.#.#",
+      "#.......#.......#...#",
+      "#...#####.###.#.....#",
+      "#.#...........#...#.#",
+      "#.#.#.#.#####.#.#.#.#",
+      "#.#...#...........#.#",
+      "#.#.#.#.#.#.#######.#",
+      "#.#...............#.#",
+      "#...###.#....####.#.#",
+      "#.#.#...#.......#...#",
+      "#.###.###.#.###.#.###",
+      "#.....#...#.....#...#",
+      "#.#..##.#.####..###.#",
+      "#.......#..........E#",
+      "#####################",
     ],
   },
   {
     name: "LES CUVES",
     fog: 0.115, hemi: 0.09,
     map: [
-      "#################",
-      "#S..............#",
-      "#.#.###.###.###.#",
-      "#.#.#.#...#.#.#V#",
-      "#.#...#.#...#...#",
-      "#...#...#.......#",
-      "###.###.#.#####.#",
-      "#..V........#...#",
-      "#.#####.###.#...#",
-      "#.............V.#",
-      "#.#.##.##..##.#.#",
-      "#.#...........#.#",
-      "###############E#",
-      "#################",
+      "#####################",
+      "#S..........#.......#",
+      "#.#######...#...#.#.#",
+      "#....V....#.....#...#",
+      "#.#.###.###..##.#...#",
+      "#.#.#...#.....#.....#",
+      "#.###.###.#.#.#.#.#.#",
+      "#.....#.#.......#.#V#",
+      "#.#.###.#...#...#...#",
+      "#.#.........#...#...#",
+      "#.#.#####.####..#.#.#",
+      "#.#.............#...#",
+      "#.#.#.#.#.#########.#",
+      "#..V....#..........E#",
+      "#####################",
     ],
   },
 ];
@@ -1379,10 +1382,10 @@ function hitShotgun(m) {
     m.hp -= 2;
     if (m.hp <= 0) {
       m.alive = false;
-      m.respawn = isHard() ? 32 : 25;
+      m.respawn = 0;
       scene.remove(m.model.group);
-      squeal();
-      toast('Le rampant est pulvérisé. Il reviendra.', 2500);
+      if (m.type === 'watcher') { squeal(); playSample('scream', { vol: 0.4, rate: 0.6, once: true }); toast('La créature s\'effondre — elle ne se relèvera pas.', 3000); }
+      else { squeal(); toast('Le rampant est pulvérisé. Pour de bon.', 2500); }
     } else { m.stun = 1.6; squeal(); }
   }
 }
@@ -1471,10 +1474,10 @@ function hitMonster(m) {
     m.hp--;
     if (m.hp <= 0) {
       m.alive = false;
-      m.respawn = isHard() ? 32 : 25;
+      m.respawn = 0;
       scene.remove(m.model.group);
-      squeal();
-      toast('Le rampant s\'effondre. Il reviendra.', 2500);
+      if (m.type === 'watcher') { squeal(); playSample('scream', { vol: 0.4, rate: 0.6, once: true }); toast('La créature s\'effondre — elle ne se relèvera pas.', 3000); }
+      else { squeal(); toast('Le rampant s\'effondre. Pour de bon.', 2500); }
     } else {
       m.stun = 1.2;
       squeal();
@@ -1746,6 +1749,8 @@ function buildMonsterModel(type) {
   if (type === 'vestige') {
     m = instantiateModel('vestige2', { height: 1.95, rotY: 0, tint: 0xffffff, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1 })
       || instantiateModel('vestige', { height: 1.95, tint: 0x8f867c, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1 });
+  } else if (type === 'watcher') {
+    m = instantiateModel('vestige', { height: 1.85, tint: 0x8f978c, eyes: true, eyesColor: 'rgba(235,235,255,1)', eyeFront: 1 });
   } else {
     m = instantiateModel('crawler', { length: 1.35, tint: 0x2b2624, eyes: true, eyesColor: 'rgba(255,170,30,1)', eyeFront: 1 });
   }
@@ -1780,6 +1785,107 @@ function updateMonsterAnim(m, spd, dt) {
   }
   m.model.actions[m.model.current].timeScale = m.state === 'chase' ? 1.7 : (spd > 0.1 ? 1.15 : 0.7);
   m.model.mixer.update(dt);
+}
+
+// ---- LE VEILLEUR : immobile quand tu le regardes, avancé dès que tu détournes les yeux ----
+function playerSees(m) {
+  if (player.hidden) return false;
+  const dx = m.x - camera.position.x, dz = m.z - camera.position.z;
+  const d = Math.hypot(dx, dz);
+  if (d > 30) return false;
+  camera.getWorldDirection(_v3);
+  const dot = (_v3.x * dx + _v3.z * dz) / (d || 1);
+  if (dot < 0.72) return false; // cône de vision ~44°
+  return lineOfSight(player.x, player.z, m.x, m.z);
+}
+function updateWatcherAI(m, dt, dist) {
+  const seen = playerSees(m);
+  m.frozen = seen;
+  let spd = 0;
+  if (!seen) {
+    m.pathTimer = (m.pathTimer || 0) - dt;
+    if (m.pathTimer <= 0 || !m.path.length) {
+      const p = bfsPath(worldToCellX(m.x), worldToCellZ(m.z), worldToCellX(player.x), worldToCellZ(player.z), false);
+      if (p) m.path = p;
+      m.pathTimer = 0.5;
+    }
+    let mvx = 0, mvz = 0;
+    if (m.path.length) {
+      const wp = m.path[0];
+      const wdx = wp.x - m.x, wdz = wp.z - m.z, wd = Math.hypot(wdx, wdz);
+      if (wd < 0.35) m.path.shift();
+      else { mvx = wdx / wd; mvz = wdz / wd; }
+    } else if (dist > 0.001) {
+      // pas de chemin BFS : avance directement vers le joueur
+      mvx = dx / dist; mvz = dz / dist;
+    }
+    spd = Math.hypot(mvx, mvz) * m.speed;
+    m.x += mvx * m.speed * dt;
+    m.z += mvz * m.speed * dt;
+    if (wardrobes.length && (mvx || mvz)) ({ x: m.x, z: m.z } = resolveWardrobes(m.x, m.z, 0.42));
+    if (mvx || mvz) {
+      const targetRot = Math.atan2(mvx, mvz) + (m.model.gltf ? 0 : Math.PI);
+      let dr = targetRot - m.model.group.rotation.y;
+      while (dr > Math.PI) dr -= Math.PI * 2;
+      while (dr < -Math.PI) dr += Math.PI * 2;
+      m.model.group.rotation.y += dr * Math.min(1, dt * 8);
+    }
+    m.stepAcc = (m.stepAcc || 0) + spd * dt;
+    if (m.stepAcc > 1.0) {
+      m.stepAcc = 0;
+      const v = Math.max(0, 0.45 - dist * 0.02);
+      if (v > 0.01) monsterStep(v * 0.8);
+    }
+  } else {
+    // figé : pivote lentement pour te fixer
+    const targetRot = Math.atan2(player.x - m.x, player.z - m.z) + (m.model.gltf ? 0 : Math.PI);
+    let dr = targetRot - m.model.group.rotation.y;
+    while (dr > Math.PI) dr -= Math.PI * 2;
+    while (dr < -Math.PI) dr += Math.PI * 2;
+    m.model.group.rotation.y += dr * Math.min(1, dt * 2.5);
+  }
+  // murmures qui se rapprochent
+  m.whT = (m.whT === undefined ? 2.5 : m.whT) - dt;
+  if (m.whT <= 0 && dist < 12) {
+    m.whT = 1.8 + Math.random() * 2.6;
+    whisper();
+    playNoise(0.05, 500 + Math.random() * 400, Math.max(0.02, 0.14 - dist * 0.01), 'bandpass');
+  }
+  updateWatcherAnim(m, spd, dt, seen);
+  if (dist < m.catchDist && player.alive && scareTimer <= 0) {
+    if (player.hidden) {
+      player.hidden = false;
+      stopSample('breath');
+      const ov = $('hide-overlay');
+      if (ov) ov.classList.remove('active');
+      playSample('door', { vol: 0.4, rate: 0.9, once: true });
+      toast("IL T'A TROUVÉE DANS L'ARMOIRE !", 2200);
+    }
+    killer = m;
+    die();
+  }
+  return dist;
+}
+function updateWatcherAnim(m, spd, dt, frozen) {
+  const clips = Object.keys(m.model.actions);
+  if (clips.length) {
+    const name = clips.find(c => /walk/i.test(c)) || clips[0];
+    const act = m.model.actions[name];
+    if (m.model.current !== name) {
+      if (m.model.current && m.model.actions[m.model.current]) m.model.actions[m.model.current].fadeOut(0.2);
+      act.reset().fadeIn(0.2).play();
+      m.model.current = name;
+    }
+    act.timeScale = 1.25;
+    act.paused = frozen || spd < 0.05;
+  } else if (m.model.obj) {
+    m.model.phase = (m.model.phase || 0) + dt * (2.4 + spd * 2.6);
+    const amp = Math.min(1, spd / 2.6);
+    m.model.obj.rotation.z = Math.sin(m.model.phase) * 0.06 * (0.35 + amp);
+    m.model.obj.rotation.x = frozen ? 0 : 0.1 * (0.5 + amp);
+  }
+  m.model.mixer.update(frozen ? 0 : dt);
+  m.model.group.position.set(m.x, 0, m.z);
 }
 function applyPistolModel() {
   if (pistolApplied || !gltfCache.pistol || !gunGroup) return;
@@ -1822,16 +1928,24 @@ function spawnMonster(type, minDistFromPlayer = 10) {
   const m = {
     type, model, alive: true,
     x: cellCenterX(best.c), z: cellCenterZ(best.r),
-    state: 'patrol', speed: type === 'vestige' ? 2.2 : 2.6,
-    chaseSpeed: type === 'vestige' ? (isHard() ? 5.3 : 4.7) : (isHard() ? 5.4 : 5.0),
-    sightRange: type === 'vestige' ? (isHard() ? 28 : 24) : 16,
-    catchDist: type === 'vestige' ? 1.15 : 0.95,
+    state: 'patrol',
+    speed: type === 'vestige' ? 2.2 : type === 'watcher' ? 2.9 : 2.6,
+    chaseSpeed: type === 'vestige' ? (isHard() ? 5.3 : 4.7) : type === 'watcher' ? (isHard() ? 4.1 : 3.5) : (isHard() ? 5.4 : 5.0),
+    sightRange: type === 'vestige' ? (isHard() ? 28 : 24) : type === 'watcher' ? 40 : 16,
+    catchDist: type === 'vestige' ? 1.15 : type === 'watcher' ? 1.05 : 0.95,
     path: [], pathTimer: 0, phase: Math.random() * 6,
     lastKnown: null, loseTimer: 0, scanTimer: 0,
-    stepAcc: 0, stun: 0, hp: 2, respawn: 0,
+    stepAcc: 0, stun: 0, hp: 2, respawn: 0, frozen: false,
   };
   monsters.push(m);
   return m;
+}
+
+function spawnWatcher(dist) {
+  spawnMonster('watcher', dist);
+  toast('Quelque chose te regarde… il ne bouge que quand tu ne le regardes pas.', 5000);
+  whisper();
+  playNoise(0.35, 260, 0.3);
 }
 
 function emitNoise(x, z, radius) {
@@ -1887,6 +2001,8 @@ function updateMonsterAI(m, dt) {
     m.model.group.position.set(m.x, 0, m.z);
     return dist;
   }
+
+  if (m.type === 'watcher') return updateWatcherAI(m, dt, dist);
 
   let noiseRadius = 0;
   const moving = Math.abs(input.fwd) > 0.1 || Math.abs(input.strafe) > 0.1 ||
@@ -2438,7 +2554,7 @@ function drawMinimap() {
   }
   for (const m of monsters) {
     if (!m.alive) continue;
-    ctx.fillStyle = m.type === 'vestige' ? '#e03434' : '#d99a2b';
+    ctx.fillStyle = m.type === 'vestige' ? '#e03434' : m.type === 'watcher' ? '#dfe6ff' : '#d99a2b';
     ctx.beginPath(); ctx.arc(X(Math.floor(m.x / CELL)), Z(Math.floor(m.z / CELL)), s * 0.36, 0, 7); ctx.fill();
   }
   const px = ox + (player.x / CELL) * s, pz = oy + (player.z / CELL) * s;
@@ -2582,6 +2698,8 @@ function setKnob(t) {
   knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
   input.strafe = dx / max;
   input.fwd = -dy / max;
+  // sprint : pousser le joystick à fond vers l'avant
+  input.sprint = d > 40 && (-dy / max) > 0.7 && Math.abs(dx / max) < 0.65;
 }
 joy.addEventListener('pointerdown', e => {
   e.preventDefault();
@@ -2598,7 +2716,7 @@ joy.addEventListener('pointermove', e => {
 });
 ['pointerup', 'pointercancel'].forEach(ev => joy.addEventListener(ev, e => {
   if (e.pointerId !== joyId) return;
-  joyId = null; input.strafe = 0; input.fwd = 0;
+  joyId = null; input.strafe = 0; input.fwd = 0; input.sprint = false;
   knob.style.transform = 'translate(-50%,-50%)';
 }));
 joy.addEventListener('touchstart', e => {
@@ -2615,7 +2733,7 @@ joy.addEventListener('touchmove', e => {
 }, { passive: false });
 ['touchend', 'touchcancel'].forEach(ev => joy.addEventListener(ev, e => {
   for (const t of e.changedTouches) if (t.identifier === joyId) {
-    joyId = null; input.strafe = 0; input.fwd = 0;
+    joyId = null; input.strafe = 0; input.fwd = 0; input.sprint = false;
     knob.style.transform = 'translate(-50%,-50%)';
   }
 }, { passive: false }));
@@ -2663,15 +2781,12 @@ function bindHold(el, fn) {
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, up));
   ['touchend', 'touchcancel'].forEach(ev => el.addEventListener(ev, up, { passive: false }));
 }
-bindHold($('btn-run'), v => { input.sprint = v; });
 tapBtn($('btn-crouch'), () => {
   input.crouch = !input.crouch;
   $('btn-crouch').classList.toggle('on', input.crouch);
 });
-tapBtn($('btn-fire'), () => shoot());
 tapBtn($('btn-use'), () => tryInteract());
 bindHold($('btn-use'), v => { input.useHeld = v; });
-tapBtn($('btn-reload'), () => tryReload());
 tapBtn($('btn-weapon'), () => switchWeapon());
 tapBtn($('btn-pause'), () => { if (running) showPause(); });
 
@@ -2780,10 +2895,13 @@ function startRun(idx) {
     if (wb) wb.style.display = 'none';
   }
   scareTimer = 0; killer = null;
-  if (idx === 0) spawnMonster('vestige', 12);
-  else {
+  if (idx === 0) {
+    spawnMonster('vestige', 12);
+    if (isHard()) spawnWatcher(14);
+  } else {
     spawnMonster('crawler', 9);
     spawnMonster('crawler', 12);
+    spawnWatcher(12);
     buildValves();
   }
   $('objective').textContent = idx === 0
@@ -2868,6 +2986,7 @@ function tryInteract() {
 // ============================================================
 const clock = new THREE.Clock();
 let msgCooldown = 0, breathAcc = 0, battBeepAcc = 0, exitDoorMoving = false, pullAcc = 0;
+let leanCur = 0;
 let ambientTimer = 8;
 
 function animate() {
@@ -2951,7 +3070,12 @@ function animate() {
     camera.rotation.y = player.yaw;
     camera.rotation.x = player.pitch;
     camShake = Math.max(0, camShake - dt * 5);
-    camera.rotation.z = Math.sin(bobT) * 0.008 + (Math.random() - 0.5) * camShake * 0.022;
+    // balancement du corps : penchement en strafe + respiration à l'arrêt
+    const leanTarget = -(isTouch ? (Math.abs(input.strafe) > 0.15 ? input.strafe : 0)
+      : (keys['KeyD'] ? 1 : keys['KeyA'] ? -1 : 0)) * 0.016;
+    leanCur += (leanTarget - leanCur) * Math.min(1, dt * 6);
+    camera.rotation.z = Math.sin(bobT) * 0.008 + leanCur
+      + Math.sin(t * 1.5) * 0.003 + (Math.random() - 0.5) * camShake * 0.022;
     camera.position.y += (Math.random() - 0.5) * camShake * 0.02;
 
     player.battery = Math.max(0, player.battery - dt * (isHard() ? 0.013 : 0.008));
@@ -2966,6 +3090,18 @@ function animate() {
     }
     const dying = player.battery > 0 && player.battery < 0.16 && Math.sin(t * 30) > 0.6;
     flashlight.intensity = player.battery > 0 ? 26 * (0.55 + player.battery * 0.45) * (dying ? 0.25 : 1) : 0;
+    // réalisme : la lampe tremmote quand quelque chose de vivant est proche, le grain s'intensifie
+    let nearDist = Infinity;
+    for (const m of monsters) {
+      if (!m.alive) continue;
+      const dm = Math.hypot(m.x - player.x, m.z - player.z);
+      if (dm < nearDist) nearDist = dm;
+    }
+    if (nearDist < 9) {
+      flashlight.intensity *= Math.max(0.3, Math.min(1, 0.55 + nearDist / 20 + Math.sin(t * 47) * 0.14));
+    }
+    { const gEl = document.getElementById('grain');
+      if (gEl) gEl.style.opacity = (0.10 + Math.max(0, (1 - Math.min(nearDist, 12) / 12)) * 0.16).toFixed(3); }
     camera.getWorldDirection(_v3);
     _v3.multiplyScalar(8).add(camera.position);
     flashTarget.position.lerp(_v3, Math.min(1, dt * 10));
@@ -2991,6 +3127,7 @@ function animate() {
             spawnMonster('crawler', 10);
             playNoise(0.5, 700, 0.2, 'highpass');
           }
+          if (player.fuses === 1 && !isHard() && !monsters.some(m => m.type === 'watcher')) spawnWatcher(14);
         } else if (it.kind === 'battery') {
           player.battery = Math.min(1, player.battery + 0.4);
           player.battWarned = false;
