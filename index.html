@@ -38143,694 +38143,637 @@ function makeBuilding(x, z, w, d, h, rotY, tex, rng) {
   return { group: g, collider: { x, z, r: Math.max(w, d) * 0.72 } };
 }
 function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
-  const rng = /* @__PURE__ */ (() => {
-    let s = 90210417;
-    return () => (s = s * 16807 % 2147483647) / 2147483647;
-  })();
-  const load = (name, srgb) => {
-    const t = textureLoader2.load(ASSET(`assets/tex/${name}`));
-    t.wrapS = t.wrapT = RepeatWrapping;
-    t.anisotropy = maxAniso;
-    if (srgb) t.colorSpace = SRGBColorSpace;
-    return t;
-  };
-  const cobbTex = {
-    map: load("cobblestone_floor_03_diff.jpg", true),
-    normalMap: load("cobblestone_floor_03_nor_gl.jpg"),
-    roughnessMap: load("cobblestone_floor_03_rough.jpg")
-  };
-  function groundTexRep(tex) {
-    tex.map.repeat.set(130, 130);
-    tex.normalMap.repeat.set(130, 130);
-    tex.roughnessMap.repeat.set(130, 130);
-  }
-  groundTexRep(cobbTex);
-  const ground = new Mesh(
-    new PlaneGeometry(1100, 1100),
-    new MeshStandardMaterial({
-      map: cobbTex.map,
-      normalMap: cobbTex.normalMap,
-      roughnessMap: cobbTex.roughnessMap,
-      roughness: 0.95,
-      metalness: 0.04,
-      color: 5062978
-    })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene2.add(ground);
-  const metalTex = {
-    map: load("rusty_metal_02_diff.jpg", true),
-    normalMap: load("rusty_metal_02_nor_gl.jpg"),
-    roughnessMap: load("rusty_metal_02_rough.jpg")
-  };
-  const rustMat = new MeshStandardMaterial({
-    map: metalTex.map,
-    normalMap: metalTex.normalMap,
-    roughnessMap: metalTex.roughnessMap,
-    roughness: 0.82,
-    metalness: 0.55,
-    color: 10512965
-  });
-  const brassMat = new MeshStandardMaterial({ color: 13211950, roughness: 0.32, metalness: 0.95 });
-  const copperMat = new MeshStandardMaterial({ color: 10839084, roughness: 0.4, metalness: 0.9 });
-  const darkIronMat = new MeshStandardMaterial({ color: 3024416, roughness: 0.6, metalness: 0.8 });
-  const concreteMat = new MeshStandardMaterial({ color: 5397075, roughness: 0.96, metalness: 0.04 });
-  const sootMat = new MeshStandardMaterial({ color: 2894894, roughness: 0.85, metalness: 0.35 });
-  const pipeMat = new MeshStandardMaterial({ color: 4013371, roughness: 0.55, metalness: 0.85 });
-  const sludgeMat = new MeshStandardMaterial({ color: 3781062, emissive: 2764034, emissiveIntensity: 0.8, roughness: 0.35, metalness: 0.1 });
-  const furnaceMat = new MeshStandardMaterial({ color: 1842450, emissive: 16723482, emissiveIntensity: 2.6, roughness: 0.6 });
-  const glowWindowMat = new MeshStandardMaterial({ color: 1842450, emissive: 15004416, emissiveIntensity: 1.7, roughness: 0.4, metalness: 0.2 });
-  const beaconMat = new MeshStandardMaterial({ color: 8126464, emissive: 16722711, emissiveIntensity: 3.2, roughness: 0.4 });
-  const colliders = [];
-  const gears = [];
-  const steamSources = [];
-  const smogs = [];
-  const sludge = [];
   const group = new Group();
   scene2.add(group);
-  const MAP_R = 300;
-  const WALL_R = 318;
-  const built = { houses: false, wallGears: false, groundGears: false, lanterns: false };
-  let gearsReady = true;
-  let houseModel = null;
-  let gearModel = null;
-  let lanternModel = null;
-  const pylonGeo = new BoxGeometry(0.45, 1, 0.45);
-  const wallGeo = new BoxGeometry(1, 1, 1);
-  const crateGeo = new BoxGeometry(2.4, 2.6, 6);
-  const junkBox = new BoxGeometry(1, 1, 1);
-  function addCollider(x, z, r) {
-    colliders.push({ x, z, r });
-  }
-  function clearOfCore(x, z, d) {
-    return Math.hypot(x, z) > d && Math.hypot(x - SHIP_POS.x, z - SHIP_POS.z) > d + 3;
-  }
-  function makeStack(x, z, r, h) {
-    const g = new Group();
-    const body = new Mesh(new CylinderGeometry(r * 0.82, r, h, 14), sootMat);
-    body.position.y = h / 2;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    g.add(body);
-    for (let i = 0; i < 3; i++) {
-      const band = new Mesh(new TorusGeometry(r * (0.92 - i * 0.05), 0.14, 8, 20), copperMat);
-      band.rotation.x = Math.PI / 2;
-      band.position.y = h * (0.25 + i * 0.28);
-      g.add(band);
+  const colliders = [];
+  let seed = 421337;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const TAU = Math.PI * 2;
+  let broken = true;
+  let bellAmp = 0;
+
+  // ---------- matériaux ----------
+  const stoneMat = new MeshStandardMaterial({ color: 10053168, roughness: 0.92, metalness: 0.04 });
+  const stoneDarkMat = new MeshStandardMaterial({ color: 6710886, roughness: 0.95, metalness: 0.03 });
+  const brassMat = new MeshStandardMaterial({ color: 14277081, roughness: 0.28, metalness: 0.95 });
+  const copperMat = new MeshStandardMaterial({ color: 8553090, roughness: 0.4, metalness: 0.85 });
+  const verdigrisMat = new MeshStandardMaterial({ color: 5013646, roughness: 0.55, metalness: 0.6 });
+  const darkIronMat = new MeshStandardMaterial({ color: 3355443, roughness: 0.6, metalness: 0.8 });
+  const woodMat = new MeshStandardMaterial({ color: 7368816, roughness: 0.85, metalness: 0.05 });
+  const woodDarkMat = new MeshStandardMaterial({ color: 4791296, roughness: 0.9, metalness: 0.04 });
+  const plasterMat = new MeshStandardMaterial({ color: 15652280, roughness: 0.9, metalness: 0.02 });
+  const brickMat = new MeshStandardMaterial({ color: 8940928, roughness: 0.92, metalness: 0.03 });
+  const roofSlateMat = new MeshStandardMaterial({ color: 5526612, roughness: 0.8, metalness: 0.15 });
+  const roofTileMat = new MeshStandardMaterial({ color: 10158080, roughness: 0.85, metalness: 0.05 });
+  const windowMat = new MeshStandardMaterial({ color: 1842450, emissive: 15066580, emissiveIntensity: 1.9, roughness: 0.4 });
+  const faceMat = new MeshStandardMaterial({ color: 15920769, emissive: 2960685, emissiveIntensity: 0.55, roughness: 0.35 });
+  const handMat = new MeshStandardMaterial({ color: 2697536, roughness: 0.45, metalness: 0.7 });
+  const smokeMat = new MeshBasicMaterial({ color: 7895160, transparent: true, opacity: 0.22, depthWrite: false });
+
+  const add = (mesh, x, y, z) => {
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  };
+  const box = (w, h, d, mat, x, y, z, ry = 0) => {
+    const m = new Mesh(new BoxGeometry(w, h, d), mat);
+    m.rotation.y = ry;
+    return add(m, x, y, z);
+  };
+  const cyl = (rt, rb, h, seg, mat, x, y, z) => add(new Mesh(new CylinderGeometry(rt, rb, h, seg), mat), x, y, z);
+
+  // ---------- sol pavé ----------
+  const cobbleCanvas = document.createElement("canvas");
+  cobbleCanvas.width = 512;
+  cobbleCanvas.height = 512;
+  {
+    const c = cobbleCanvas.getContext("2d");
+    c.fillStyle = "#4a423a";
+    c.fillRect(0, 0, 512, 512);
+    const rows = 16;
+    const rh = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * rh;
+      for (let x = -rh; x < 512; x += rh * 2) {
+        const px = x + off + rh * 0.12, py = r * rh + rh * 0.12;
+        const w = rh * 1.76, h = rh * 0.76;
+        const g = 88 + Math.floor(rng() * 46);
+        c.fillStyle = `rgb(${g},${g - 8 - Math.floor(rng() * 10)},${g - 18 - Math.floor(rng() * 12)})`;
+        c.beginPath();
+        if (c.roundRect) c.roundRect(px, py, w, h, rh * 0.3);
+        else c.rect(px, py, w, h);
+        c.fill();
+        c.fillStyle = "rgba(0,0,0,.18)";
+        c.fillRect(px, py + h - 3, w, 3);
+      }
     }
-    const tip = new Mesh(new CylinderGeometry(r * 0.88, r * 0.88, 0.5, 14), rustMat);
-    tip.position.y = h + 0.2;
-    g.add(tip);
-    const beacon = new Mesh(new SphereGeometry(0.3, 10, 8), beaconMat);
-    beacon.position.y = h + 0.65;
-    g.add(beacon);
-    g.position.set(x, 0, z);
-    group.add(g);
-    steamSources.push(new Vector3(x, h + 0.4, z));
-    addCollider(x, z, r + 0.8);
+    for (let i = 0; i < 240; i++) {
+      c.fillStyle = `rgba(20,16,10,${0.05 + rng() * 0.1})`;
+      c.fillRect(rng() * 512, rng() * 512, 2 + rng() * 5, 2 + rng() * 4);
+    }
+  }
+  const cobbleTex = new CanvasTexture(cobbleCanvas);
+  cobbleTex.wrapS = cobbleTex.wrapT = RepeatWrapping;
+  cobbleTex.repeat.set(26, 26);
+  cobbleTex.anisotropy = maxAniso;
+  const groundMat = new MeshStandardMaterial({ map: cobbleTex, roughness: 0.94, metalness: 0.03 });
+  const ground = new Mesh(new CylinderGeometry(130, 134, 0.5, 48), groundMat);
+  add(ground, 0, -0.26, 0);
+  ground.receiveShadow = true;
+  const plazaRing = add(new Mesh(new RingGeometry(16.5, 17.6, 48), stoneDarkMat), 0, 0.03, 0);
+  plazaRing.rotation.x = -Math.PI / 2;
+
+  // ---------- lumière ----------
+  const hemi = new HemisphereLight(13158600, 3158064, 0.55);
+  group.add(hemi);
+  const sun = new DirectionalLight(14744064, 1.35);
+  sun.position.set(-60, 90, 40);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -120;
+  sun.shadow.camera.right = 120;
+  sun.shadow.camera.top = 120;
+  sun.shadow.camera.bottom = -120;
+  sun.shadow.camera.far = 260;
+  sun.shadow.bias = -0.0006;
+  group.add(sun);
+  group.add(sun.target);
+
+  // ---------- l'horloge géante ----------
+  const clockGrp = new Group();
+  group.add(clockGrp);
+  const spinning = [];
+  const smokePuffs = [];
+  const lampLights = [];
+  let hourHand = null, minuteHand = null, bellMesh = null;
+
+  function makeGearMesh(teeth, r, th, mat) {
+    const g = new Group();
+    g.add(new Mesh(new CylinderGeometry(r, r, th, 24), mat));
+    for (let i = 0; i < teeth; i++) {
+      const tooth = new Mesh(new BoxGeometry(r * 0.22, th * 1.25, r * 0.16), mat);
+      const a = i / teeth * TAU;
+      tooth.position.set(Math.cos(a) * (r + r * 0.06), 0, Math.sin(a) * (r + r * 0.06));
+      tooth.rotation.y = -a;
+      g.add(tooth);
+    }
+    const hub = new Mesh(new CylinderGeometry(r * 0.22, r * 0.22, th * 1.6, 12), brassMat);
+    g.add(hub);
+    for (let i = 0; i < 5; i++) {
+      const spoke = new Mesh(new BoxGeometry(r * 1.5, th * 0.5, r * 0.12), mat);
+      spoke.rotation.y = i / 5 * Math.PI;
+      g.add(spoke);
+    }
     return g;
   }
-  function makeFactory(x, z, rotY) {
-    const w = 13 + rng() * 9;
-    const d = 10 + rng() * 6;
-    const h = 9 + rng() * 9;
-    const b = makeBuilding(x, z, w, d, h, rotY, cobbTex, rng);
-    group.add(b.group);
-    colliders.push(b.collider);
-    const door = new Mesh(new PlaneGeometry(Math.min(4, w * 0.4), Math.min(3, h * 0.35)), furnaceMat);
-    const fx = Math.sin(rotY), fz = Math.cos(rotY);
-    door.position.set(x + fx * (d / 2 + 0.08), 1.7, z + fz * (d / 2 + 0.08));
-    door.rotation.y = rotY;
-    group.add(door);
-    const winMat = glowWindowMat;
-    const winGeo = new PlaneGeometry(0.8, 1.2);
+
+  (function buildClock() {
+    cyl(12.6, 13.6, 2.6, 24, stoneDarkMat, 0, 1.3, 0);
+    cyl(10.4, 11.6, 2.2, 24, stoneMat, 0, 3.6, 0);
+    colliders.push({ x: 0, z: 0, r: 13.2 });
+    cyl(6.4, 7.4, 32, 20, stoneMat, 0, 20.6, 0);
+    for (let i = 0; i < 5; i++) cyl(7.55, 7.55, 0.7, 20, stoneDarkMat, 0, 8 + i * 6.4, 0);
+    cyl(8.2, 7.6, 1.6, 20, brassMat, 0, 37.2, 0);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * TAU;
+      cyl(0.55, 0.55, 6.4, 8, darkIronMat, Math.cos(a) * 4.6, 41.6, Math.sin(a) * 4.6);
+    }
+    cyl(5.6, 5.6, 1.1, 12, stoneDarkMat, 0, 41.6, 0);
+    bellMesh = cyl(1.35, 2.3, 2.5, 12, brassMat, 0, 43.1, 0);
+    const bellTop = add(new Mesh(new SphereGeometry(1.35, 12, 8), brassMat), 0, 44.4, 0);
+    bellTop.scale.y = 0.6;
+    const roof = add(new Mesh(new ConeGeometry(6.9, 7.5, 12), verdigrisMat), 0, 48.4, 0);
+    roof.castShadow = true;
+    add(new Mesh(new ConeGeometry(0.7, 3.4, 8), brassMat), 0, 53.6, 0);
+    const spireOrb = add(new Mesh(new SphereGeometry(0.55, 10, 8), brassMat), 0, 51.5, 0);
+    spireOrb.material = new MeshStandardMaterial({ color: 14277081, emissive: 16760448, emissiveIntensity: 1.6, roughness: 0.3, metalness: 0.9 });
+
+    const makeFace = (sz, y, z, rotY, withHands) => {
+      const f = new Group();
+      f.position.set(0, y, 0);
+      f.rotation.y = rotY;
+      const disc = new Mesh(new CylinderGeometry(sz, sz, 0.7, 40), faceMat);
+      disc.rotation.x = Math.PI / 2;
+      disc.position.z = z;
+      f.add(disc);
+      const bezel = new Mesh(new TorusGeometry(sz + 0.28, 0.42, 10, 40), brassMat);
+      bezel.position.z = z + 0.1;
+      f.add(bezel);
+      const inner = new Mesh(new TorusGeometry(sz * 0.82, 0.09, 6, 40), handMat);
+      inner.position.z = z + 0.42;
+      f.add(inner);
+      for (let i = 0; i < 12; i++) {
+        const major = i % 3 === 0;
+        const tick = new Mesh(new BoxGeometry(major ? 0.34 : 0.2, major ? 1.15 : 0.7, 0.14), handMat);
+        const a = i / 12 * TAU;
+        tick.position.set(Math.sin(a) * sz * 0.9, Math.cos(a) * sz * 0.9, z + 0.44);
+        tick.rotation.z = -a;
+        f.add(tick);
+      }
+      if (withHands) {
+        hourHand = new Group();
+        hourHand.position.z = z + 0.55;
+        const hh = new Mesh(new BoxGeometry(0.5, 3.1, 0.16), handMat);
+        hh.position.y = 1.25;
+        hourHand.add(hh);
+        hourHand.rotation.z = -1.35;
+        f.add(hourHand);
+        minuteHand = new Group();
+        minuteHand.position.z = z + 0.68;
+        const mh = new Mesh(new BoxGeometry(0.36, 4.5, 0.14), handMat);
+        mh.position.y = 1.95;
+        minuteHand.add(mh);
+        f.add(minuteHand);
+        const cap = new Mesh(new SphereGeometry(0.5, 10, 8), brassMat);
+        cap.position.z = z + 0.75;
+        f.add(cap);
+      }
+      clockGrp.add(f);
+      return f;
+    };
+    makeFace(6.3, 30.5, 7.35, 0, true);
+    makeFace(4.6, 30.5, -7.35, Math.PI, false);
+
+    box(0.6, 9, 7.4, stoneDarkMat, -7.45, 15.5, 0);
+    box(0.6, 9, 0.6, stoneDarkMat, -7.45, 15.5, 3.4);
+    box(0.6, 9, 0.6, stoneDarkMat, -7.45, 15.5, -3.4);
+    const gearA = makeGearMesh(14, 2.6, 0.55, brassMat);
+    gearA.position.set(-8.6, 14.2, 0);
+    gearA.rotation.z = Math.PI / 2;
+    clockGrp.add(gearA);
+    spinning.push({ g: gearA, axis: "x", speed: 0.55 });
+    const gearB = makeGearMesh(10, 1.7, 0.45, copperMat);
+    gearB.position.set(-8.2, 17.8, 1.4);
+    gearB.rotation.z = Math.PI / 2;
+    clockGrp.add(gearB);
+    spinning.push({ g: gearB, axis: "x", speed: -0.85 });
+    const gearC = makeGearMesh(8, 1.2, 0.4, brassMat);
+    gearC.position.set(-8.2, 11.4, -1.6);
+    gearC.rotation.z = Math.PI / 2;
+    clockGrp.add(gearC);
+    spinning.push({ g: gearC, axis: "x", speed: 1.2 });
+    for (let i = 0; i < 3; i++) {
+      const cable = new Mesh(new TorusGeometry(2.6 + i * 0.7, 0.07, 6, 20, Math.PI * 0.85), darkIronMat);
+      cable.position.set(-8.8 - i * 0.4, 12.5 - i * 1.6, 2.2 - i * 2);
+      cable.rotation.set(0.4, 0.3 * i, 1.9 + i * 0.5);
+      clockGrp.add(cable);
+    }
+    const fallenHand = box(0.55, 0.3, 7.2, handMat, 13.5, 0.5, 16.5, 0.8);
+    fallenHand.rotation.z = 0.12;
+    colliders.push({ x: 13.5, z: 16.5, r: 1.6 });
+    const fallenGear = makeGearMesh(12, 2.1, 0.5, brassMat);
+    fallenGear.position.set(-15, 0.5, 6.5);
+    fallenGear.rotation.x = Math.PI / 2;
+    group.add(fallenGear);
+    spinning.push({ g: fallenGear, axis: "z", speed: 0, wobble: true });
+    colliders.push({ x: -15, z: 6.5, r: 2.2 });
+
+    for (let i = 0; i < 2; i++) {
+      const vent = cyl(0.5, 0.65, 2.6, 8, copperMat, 9.5 + i * 2.2, 1.3, -9 - i * 1.5);
+      vent.rotation.z = 0.35;
+      for (let j = 0; j < 3; j++) {
+        const puff = new Mesh(new SphereGeometry(0.9, 8, 6), smokeMat.clone());
+        puff.position.set(9.5 + i * 2.2, 2.8, -9 - i * 1.5);
+        group.add(puff);
+        smokePuffs.push({ m: puff, t: j / 3, base: 2.8, drift: 0.7 + rng() });
+      }
+    }
     for (let i = 0; i < 4; i++) {
-      if (rng() < 0.3) continue;
-      const win = new Mesh(winGeo, winMat);
-      const ox = -w / 3 + i * (w / 3);
-      win.position.set(x + Math.cos(rotY) * ox + fx * (d / 2 + 0.1), h * 0.62, z - Math.sin(rotY) * ox + fz * (d / 2 + 0.1));
-      win.rotation.y = rotY;
-      group.add(win);
+      const lx = 11 + (i % 2) * 5.5;
+      const lz = 8 + Math.floor(i / 2) * 5.5;
+      cyl(0.28, 0.34, 14, 8, woodDarkMat, lx, 7, lz);
+      colliders.push({ x: lx, z: lz, r: 0.5 });
     }
-    const sx = x + fz * (w / 2 + 2.5);
-    const sz = z - fx * (w / 2 + 2.5);
-    makeStack(sx, sz, 1.1 + rng() * 0.7, 16 + rng() * 14);
-    if (rng() < 0.5) makeStack(x - fz * (w / 2 + 2.2), z + fx * (w / 2 + 2.2), 0.9 + rng() * 0.6, 12 + rng() * 10);
-  }
-  function buildFactories() {
-    if (built.factories) return;
-    built.factories = true;
-    const spots = [
-      [66, -42], [118, -92], [-88, -66], [-138, 34], [-58, 142], [44, 172],
-      [148, 116], [188, -36], [-176, -132], [86, -186], [-44, -156], [206, 64],
-      [-206, 104], [156, 206], [-150, 208], [226, -118], [-224, -36], [104, 40],
-      [-104, -12], [26, -110], [-30, 96], [180, 12]
-    ];
-    for (const [x, z] of spots) {
-      if (!clearOfCore(x, z, 46)) continue;
-      makeFactory(x, z, rng() * Math.PI * 2);
+    box(7.5, 0.35, 1.6, woodMat, 15.5, 11.5, 10.5, 0.5);
+    box(7.5, 0.35, 1.6, woodMat, 15.5, 13.8, 10.5, 0.5);
+    box(6.4, 0.3, 5.2, woodMat, 14, 8.2, 11);
+    for (let i = 0; i < 5; i++) box(0.18, 11, 0.18, woodDarkMat, 12 + i * 1.4, 5.5, 12.4);
+  })();
+
+  // ---------- maisons (toutes différentes) ----------
+  function makeHouse(angle, dist, style) {
+    const h = new Group();
+    const w = 8 + rng() * 6;
+    const d = 7 + rng() * 5;
+    const floors = 1 + Math.floor(rng() * 3);
+    const fh = 3.4 + rng() * 0.7;
+    const H = floors * fh;
+    const wallMat = [plasterMat, brickMat, stoneMat, new MeshStandardMaterial({ color: 12463326, roughness: 0.9 }), new MeshStandardMaterial({ color: 11047552, roughness: 0.9 })][Math.floor(rng() * 5)];
+    const roofMat = [roofSlateMat, roofTileMat, verdigrisMat, darkIronMat][Math.floor(rng() * 4)];
+    const px = Math.cos(angle) * dist;
+    const pz = Math.sin(angle) * dist;
+    h.position.set(px, 0, pz);
+    h.rotation.y = -angle + Math.PI / 2 + (rng() - 0.5) * 0.25;
+    const body = new Mesh(new BoxGeometry(w, H, d), wallMat);
+    body.position.y = H / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    h.add(body);
+    const trim = new Mesh(new BoxGeometry(w + 0.7, 0.5, d + 0.7), stoneDarkMat);
+    trim.position.y = H + 0.2;
+    h.add(trim);
+    const cols = Math.max(1, Math.round(w / 3.4));
+    for (let r = 0; r < floors; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (r === 0 && c === Math.floor(cols / 2)) continue;
+        const win = new Mesh(new BoxGeometry(1.1, 1.5, 0.16), windowMat);
+        win.position.set(-w / 2 + (c + 0.5) * (w / cols), fh * r + fh * 0.55, d / 2 + 0.05);
+        h.add(win);
+        const sill = new Mesh(new BoxGeometry(1.4, 0.16, 0.3), stoneDarkMat);
+        sill.position.set(win.position.x, win.position.y - 0.85, d / 2 + 0.1);
+        h.add(sill);
+      }
     }
+    const door = new Mesh(new BoxGeometry(1.5, 2.5, 0.2), woodDarkMat);
+    door.position.set(0, 1.25, d / 2 + 0.08);
+    h.add(door);
+    const lintel = new Mesh(new BoxGeometry(1.9, 0.22, 0.34), stoneDarkMat);
+    lintel.position.set(0, 2.62, d / 2 + 0.1);
+    h.add(lintel);
+    const roofType = rng();
+    if (roofType < 0.45) {
+      const roofL = new Mesh(new BoxGeometry(w * 0.78, 0.35, d + 1.6), roofMat);
+      roofL.position.set(-w * 0.24, H + 1.35, 0);
+      roofL.rotation.z = 0.62;
+      roofL.castShadow = true;
+      h.add(roofL);
+      const roofR = roofL.clone();
+      roofR.position.x = w * 0.24;
+      roofR.rotation.z = -0.62;
+      h.add(roofR);
+    } else if (roofType < 0.8) {
+      const hip = new Mesh(new ConeGeometry(Math.max(w, d) * 0.72, 3.4 + rng() * 1.6, 4), roofMat);
+      hip.position.y = H + 1.9;
+      hip.rotation.y = Math.PI / 4;
+      hip.castShadow = true;
+      h.add(hip);
+    } else {
+      const dome = new Mesh(new SphereGeometry(Math.min(w, d) * 0.55, 14, 10, 0, TAU, 0, Math.PI / 2), copperMat);
+      dome.position.y = H + 0.4;
+      dome.castShadow = true;
+      h.add(dome);
+    }
+    if (rng() < 0.75) {
+      const chim = new Mesh(new BoxGeometry(1, 2.6 + rng() * 1.6, 1), brickMat);
+      chim.position.set(w * 0.3, H + 2.6, -d * 0.2);
+      h.add(chim);
+      const cap = new Mesh(new BoxGeometry(1.3, 0.25, 1.3), stoneDarkMat);
+      cap.position.set(chim.position.x, chim.position.y + 1.5, chim.position.z);
+      h.add(cap);
+      for (let j = 0; j < 2; j++) {
+        const puff = new Mesh(new SphereGeometry(0.8, 8, 6), smokeMat.clone());
+        puff.position.set(px + chim.position.x, H + 4.4, pz + chim.position.z);
+        group.add(puff);
+        smokePuffs.push({ m: puff, t: j * 0.5, base: H + 4.4, drift: 0.5 + rng() });
+      }
+    }
+    if (rng() < 0.4) {
+      const awn = new Mesh(new BoxGeometry(w * 0.55, 0.14, 1.7), roofTileMat);
+      awn.position.set(0, 2.9, d / 2 + 0.9);
+      awn.rotation.x = 0.28;
+      h.add(awn);
+      for (const sx of [-w * 0.22, w * 0.22]) {
+        const pole = new Mesh(new CylinderGeometry(0.06, 0.06, 2.6, 6), woodDarkMat);
+        pole.position.set(sx, 1.6, d / 2 + 1.5);
+        h.add(pole);
+      }
+    }
+    if (rng() < 0.35) {
+      const sign = new Mesh(new BoxGeometry(1.7, 1.1, 0.12), woodMat);
+      sign.position.set(w * 0.32, 3.6, d / 2 + 0.55);
+      sign.rotation.z = 0.06;
+      h.add(sign);
+      const chain = new Mesh(new CylinderGeometry(0.03, 0.03, 0.7, 4), darkIronMat);
+      chain.position.set(w * 0.32, 4.4, d / 2 + 0.55);
+      h.add(chain);
+      const emblem = makeGearMesh(8, 0.4, 0.1, brassMat);
+      emblem.position.set(w * 0.32, 3.6, d / 2 + 0.64);
+      emblem.rotation.x = Math.PI / 2;
+      h.add(emblem);
+      spinning.push({ g: emblem, axis: "z", speed: 0.8 });
+    }
+    if (style === "tower") {
+      const th = 9 + rng() * 4;
+      const tower = new Mesh(new CylinderGeometry(2.6, 3, th, 12), brickMat);
+      tower.position.set(w * 0.36, th / 2, -d * 0.1);
+      tower.castShadow = true;
+      h.add(tower);
+      const cone = new Mesh(new ConeGeometry(3.4, 4, 12), roofTileMat);
+      cone.position.set(tower.position.x, th + 2, -d * 0.1);
+      h.add(cone);
+    }
+    group.add(h);
+    colliders.push({ x: px, z: pz, r: Math.max(w, d) * 0.72 });
+    return h;
   }
-  function makeTank(x, z, r, h) {
+  const houseCount = 11;
+  for (let i = 0; i < houseCount; i++) {
+    const angle = i / houseCount * TAU + 0.22 + rng() * 0.25;
+    const dist = 58 + rng() * 26;
+    makeHouse(angle, dist, i % 4 === 0 ? "tower" : "flat");
+  }
+
+  // atelier du cadran (bâtiment spécial face à l'horloge)
+  (function clockmakerShop() {
+    const a = 0.6, dist = 44;
     const g = new Group();
-    const body = new Mesh(new CylinderGeometry(r, r, h, 20), rustMat);
-    body.position.y = h / 2;
+    g.position.set(Math.cos(a) * dist, 0, Math.sin(a) * dist);
+    g.rotation.y = -a + Math.PI / 2;
+    const body = new Mesh(new BoxGeometry(13, 7.5, 10), plasterMat);
+    body.position.y = 3.75;
     body.castShadow = true;
     body.receiveShadow = true;
     g.add(body);
-    const cap = new Mesh(new ConeGeometry(r * 1.06, r * 0.5, 20), sootMat);
-    cap.position.y = h + r * 0.25;
-    g.add(cap);
-    const rail = new Mesh(new TorusGeometry(r * 0.98, 0.09, 6, 24), darkIronMat);
-    rail.rotation.x = Math.PI / 2;
-    rail.position.y = h - 0.6;
-    g.add(rail);
-    const ring = new Mesh(new TorusGeometry(r + 0.06, 0.12, 6, 28), copperMat);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = h * 0.5;
-    g.add(ring);
-    g.position.set(x, 0, z);
+    const band = new Mesh(new BoxGeometry(13.4, 0.8, 10.4), brassMat);
+    band.position.y = 6.9;
+    g.add(band);
+    const bigWin = new Mesh(new BoxGeometry(4.6, 3, 0.2), windowMat);
+    bigWin.position.set(-2.6, 2.6, 5.1);
+    g.add(bigWin);
+    const mull = new Mesh(new BoxGeometry(0.18, 3, 0.3), woodDarkMat);
+    mull.position.set(-2.6, 2.6, 5.2);
+    g.add(mull);
+    const door = new Mesh(new BoxGeometry(2, 2.9, 0.2), woodDarkMat);
+    door.position.set(2.4, 1.45, 5.1);
+    g.add(door);
+    const roof = new Mesh(new CylinderGeometry(7.4, 7.4, 13.4, 3, 1), roofSlateMat);
+    roof.scale.set(1, 1, 0.62);
+    roof.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    roof.position.y = 9.1;
+    roof.castShadow = true;
+    g.add(roof);
+    const signGear = makeGearMesh(12, 1.1, 0.22, brassMat);
+    signGear.position.set(0, 8.6, 5.6);
+    g.add(signGear);
+    spinning.push({ g: signGear, axis: "z", speed: 0.5 });
     group.add(g);
-    addCollider(x, z, r + 0.4);
-  }
-  function makeSilo(x, z) {
-    const g = new Group();
-    const h = 10 + rng() * 4;
-    const body = new Mesh(new CylinderGeometry(2.2, 2.2, h, 14), copperMat);
-    body.position.y = h / 2;
-    body.castShadow = true;
-    g.add(body);
-    const cap = new Mesh(new ConeGeometry(2.5, 2.4, 14), rustMat);
-    cap.position.y = h + 1.2;
-    g.add(cap);
-    g.position.set(x, 0, z);
-    group.add(g);
-    addCollider(x, z, 2.6);
-  }
-  function makePipeline(x1, z1, x2, z2, y) {
-    const dx = x2 - x1, dz = z2 - z1;
-    const len = Math.hypot(dx, dz);
-    const n = Math.max(2, Math.round(len / 16));
-    const ang = Math.atan2(dx, dz);
-    const segGeo = new CylinderGeometry(0.32, 0.32, len / n, 10);
+    colliders.push({ x: g.position.x, z: g.position.z, r: 8 });
+  })();
+
+  // ---------- props ----------
+  const barrelMat = new MeshStandardMaterial({ color: 8331785, roughness: 0.85, metalness: 0.08 });
+  const crateMat = new MeshStandardMaterial({ color: 10132122, roughness: 0.9 });
+  function makeBarrelStack(x, z) {
+    const n = 1 + Math.floor(rng() * 3);
     for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n;
-      const px = x1 + dx * t, pz = z1 + dz * t;
-      const seg = new Mesh(segGeo, pipeMat);
-      seg.rotation.x = Math.PI / 2;
-      seg.rotation.z = -ang;
-      seg.position.set(px, y, pz);
-      group.add(seg);
-      const pyl = new Mesh(pylonGeo, darkIronMat);
-      pyl.scale.y = y;
-      pyl.position.set(px, y / 2, pz);
-      group.add(pyl);
-      if (i % 3 === 1 && rng() < 0.6) {
-        const valve = new Mesh(new TorusGeometry(0.55, 0.12, 6, 16), brassMat);
-        valve.position.set(px + Math.cos(ang) * 0.7, y + 0.7, pz - Math.sin(ang) * 0.7);
-        valve.rotation.x = Math.PI / 2;
-        gears.push(valve);
-        valve.userData.spinAxis = "x";
-        valve.userData.spinSpeed = 0.3;
-        group.add(valve);
-      }
+      const b = new Mesh(new CylinderGeometry(0.55, 0.6, 1.3, 10), barrelMat);
+      b.position.set(x + (rng() - 0.5) * 1.2, 0.65 + (i > 1 ? 1.3 : 0), z + (rng() - 0.5) * 1.2);
+      b.rotation.y = rng() * TAU;
+      b.castShadow = true;
+      group.add(b);
     }
+    colliders.push({ x, z, r: 1.1 });
   }
-  function buildRefinery() {
-    if (built.refinery) return;
-    built.refinery = true;
-    const tanks = [[148, 38, 7, 9], [170, 68, 6.5, 11], [126, 74, 8, 8], [188, 26, 5.5, 7], [118, 132, 7.5, 10], [196, 104, 6, 9]];
-    for (const [x, z, r, h] of tanks) makeTank(x, z, r, h);
-    makeSilo(96, 58);
-    makeSilo(112, 26);
-    makeSilo(142, 150);
-    makePipeline(126, 74, 148, 38, 2.2);
-    makePipeline(148, 38, 170, 68, 2.2);
-    makePipeline(170, 68, 196, 104, 2.4);
-    makePipeline(126, 74, 118, 132, 2.6);
-    makePipeline(148, 38, 42, 12, 1.8);
+  function makeCrates(x, z) {
+    const n = 1 + Math.floor(rng() * 3);
+    for (let i = 0; i < n; i++) {
+      const s = 0.9 + rng() * 0.5;
+      const c = new Mesh(new BoxGeometry(s, s, s), crateMat);
+      c.position.set(x + (rng() - 0.5) * 1.6, s / 2 + i * 0.95, z + (rng() - 0.5) * 1.6);
+      c.rotation.y = rng() * 0.8;
+      c.castShadow = true;
+      group.add(c);
+    }
+    colliders.push({ x, z, r: 1.2 });
   }
-  function buildJunkyard() {
-    if (built.junk) return;
-    built.junk = true;
-    const heaps = [[64, 92, 11], [112, 176, 13], [24, 142, 9], [168, 168, 12], [92, 226, 10], [-84, 190, 11]];
-    for (const [x, z, r] of heaps) {
-      const heap = new Mesh(new ConeGeometry(r, r * 0.62, 9), sootMat);
-      heap.position.set(x, r * 0.31, z);
-      heap.rotation.y = rng() * Math.PI;
-      heap.castShadow = true;
-      heap.receiveShadow = true;
-      group.add(heap);
-      addCollider(x, z, r * 0.85);
-      const vein = new Mesh(new ConeGeometry(r * 0.3, r * 0.3, 7), copperMat);
-      vein.position.set(x + r * 0.3, r * 0.42, z - r * 0.2);
-      group.add(vein);
-    }
-    for (let i = 0; i < 22; i++) {
-      const a = rng() * Math.PI * 2;
-      const d = 60 + rng() * 200;
-      const x = Math.cos(a) * d, z = Math.sin(a) * d;
-      if (!clearOfCore(x, z, 50)) continue;
-      const pile = new Group();
-      const parts = 2 + Math.floor(rng() * 4);
-      for (let p = 0; p < parts; p++) {
-        const m = new Mesh(junkBox, rng() < 0.5 ? rustMat : (rng() < 0.5 ? darkIronMat : brassMat));
-        m.scale.set(0.8 + rng() * 2.2, 0.5 + rng() * 1.6, 0.8 + rng() * 2.4);
-        m.position.set((rng() - 0.5) * 2.6, m.scale.y / 2 + p * 0.9, (rng() - 0.5) * 2.6);
-        m.rotation.y = rng() * Math.PI;
-        pile.add(m);
-      }
-      if (rng() < 0.5) {
-        const gear = makeGear(8 + Math.floor(rng() * 6), 0.7 + rng() * 0.9, 0.16, rng() < 0.5 ? brassMat : copperMat);
-        gear.rotation.x = -Math.PI / 2 + (rng() - 0.5);
-        gear.position.set(0, 1.6 + rng(), 0);
-        pile.add(gear);
-      }
-      pile.position.set(x, 0, z);
-      group.add(pile);
-      addCollider(x, z, 2.2);
-    }
-    for (let i = 0; i < 10; i++) {
-      const a = rng() * Math.PI * 2;
-      const d = 70 + rng() * 180;
-      const x = Math.cos(a) * d, z = Math.sin(a) * d;
-      if (!clearOfCore(x, z, 50)) continue;
-      const pipe = new Mesh(new CylinderGeometry(0.5 + rng() * 0.4, 0.5 + rng() * 0.4, 5 + rng() * 5, 10), pipeMat);
-      pipe.rotation.set(Math.PI / 2, 0, rng() * Math.PI);
-      pipe.position.set(x, 0.6, z);
-      pipe.castShadow = true;
-      group.add(pipe);
-    }
-  }
-  function makeContainer(x, z, rotY, stacked) {
-    const mats = [rustMat, brassMat, copperMat, darkIronMat, sootMat];
-    const c = new Mesh(crateGeo, mats[Math.floor(rng() * mats.length)]);
-    c.position.set(x, 1.3, z);
-    c.rotation.y = rotY;
-    c.castShadow = true;
-    c.receiveShadow = true;
-    group.add(c);
-    if (stacked) {
-      const c2 = c.clone();
-      c2.position.y = 3.9;
-      c2.rotation.y = rotY + (rng() - 0.5) * 0.3;
-      group.add(c2);
-    }
-    addCollider(x, z, 3.4);
-  }
-  function makeCrane(x, z, rotY) {
+  function makeLamp(x, z) {
     const g = new Group();
-    const h = 16 + rng() * 8;
-    const tower = new Mesh(new BoxGeometry(1.7, h, 1.7), darkIronMat);
-    tower.position.y = h / 2;
-    tower.castShadow = true;
-    g.add(tower);
-    const jibLen = 16 + rng() * 8;
-    const jib = new Mesh(new BoxGeometry(jibLen, 0.9, 1.1), sootMat);
-    jib.position.set(jibLen * 0.32, h + 0.6, 0);
-    jib.castShadow = true;
-    g.add(jib);
-    const cable = new Mesh(new CylinderGeometry(0.05, 0.05, h * 0.7, 6), darkIronMat);
-    cable.position.set(jibLen * 0.6, h - h * 0.35, 0);
-    g.add(cable);
-    const hook = new Mesh(new BoxGeometry(1.4, 1.2, 1.4), rustMat);
-    hook.position.set(jibLen * 0.6, h - h * 0.7, 0);
-    hook.castShadow = true;
-    g.add(hook);
-    const cab = new Mesh(new BoxGeometry(2, 1.8, 2), copperMat);
-    cab.position.set(0, h - 1, 0);
-    g.add(cab);
     g.position.set(x, 0, z);
-    g.rotation.y = rotY;
+    const pole = new Mesh(new CylinderGeometry(0.09, 0.14, 4.6, 8), darkIronMat);
+    pole.position.y = 2.3;
+    g.add(pole);
+    const arm = new Mesh(new TorusGeometry(0.42, 0.06, 6, 12, Math.PI / 2), darkIronMat);
+    arm.position.y = 4.6;
+    g.add(arm);
+    const cage = new Mesh(new CylinderGeometry(0.3, 0.22, 0.66, 8), new MeshStandardMaterial({ color: 13290520, emissive: 16767280, emissiveIntensity: 2.6, roughness: 0.4 }));
+    cage.position.set(0.42, 4.55, 0);
+    g.add(cage);
+    const cap = new Mesh(new ConeGeometry(0.4, 0.34, 8), darkIronMat);
+    cap.position.set(0.42, 5, 0);
+    g.add(cap);
+    if (lampLights.length < 5) {
+      const pl = new PointLight(16767280, 10, 16, 2);
+      pl.position.set(0.42, 4.5, 0);
+      g.add(pl);
+      lampLights.push(pl);
+    }
     group.add(g);
-    addCollider(x, z, 2.2);
+    colliders.push({ x, z, r: 0.35 });
   }
-  function buildDocks() {
-    if (built.docks) return;
-    built.docks = true;
-    const spots = [[-66, 40], [-118, 84], [-160, -44], [-92, -18], [-140, 132], [-186, 88], [-48, 190], [-206, -108]];
-    for (const [x, z] of spots) {
-      if (!clearOfCore(x, z, 46)) continue;
-      const w = 11 + rng() * 7, d = 9 + rng() * 6, h = 8 + rng() * 8;
-      const b = makeBuilding(x, z, w, d, h, rng() * Math.PI * 2, cobbTex, rng);
-      group.add(b.group);
-      colliders.push(b.collider);
+  function makeCart(x, z, ry) {
+    const g = new Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = ry;
+    const bed = new Mesh(new BoxGeometry(2.6, 0.3, 1.5), woodMat);
+    bed.position.y = 0.85;
+    bed.castShadow = true;
+    g.add(bed);
+    for (const sx of [-0.7, 0.7]) {
+      const wheel = new Mesh(new TorusGeometry(0.52, 0.09, 6, 14), woodDarkMat);
+      wheel.position.set(sx, 0.52, 0.55);
+      wheel.rotation.y = Math.PI / 2;
+      g.add(wheel);
+      const hub = new Mesh(new CylinderGeometry(0.09, 0.09, 0.2, 6), darkIronMat);
+      hub.rotation.z = Math.PI / 2;
+      hub.position.set(sx, 0.52, 0.55);
+      g.add(hub);
     }
-    for (let i = 0; i < 18; i++) {
-      const a = -Math.PI * 0.15 + rng() * Math.PI * 0.7;
-      const d = 60 + rng() * 170;
-      const x = Math.cos(a) * d * -1, z = Math.sin(a) * d;
-      if (!clearOfCore(x, z, 50)) continue;
-      makeContainer(x, z, rng() * Math.PI, rng() < 0.4);
-    }
-    makeCrane(-84, 62, 1.1);
-    makeCrane(-132, -58, -0.6);
-    makeCrane(-168, 108, 2.2);
-    makeCrane(-58, 168, 0.4);
+    const handle = new Mesh(new BoxGeometry(0.12, 0.12, 1.6), woodDarkMat);
+    handle.position.set(-0.9, 0.8, -1.3);
+    handle.rotation.x = -0.3;
+    g.add(handle);
+    const sack = new Mesh(new SphereGeometry(0.5, 8, 6), barrelMat);
+    sack.position.set(0.3, 1.25, 0);
+    sack.scale.y = 0.8;
+    g.add(sack);
+    group.add(g);
+    colliders.push({ x, z, r: 1.5 });
   }
-  function buildSlums() {
-    if (built.houses) return;
-    built.houses = true;
-    for (let i = 0; i < 26; i++) {
-      const a = i / 26 * Math.PI * 2 + rng() * 0.2;
-      const dist = 205 + rng() * 85;
-      const x = Math.cos(a) * dist;
-      const z = Math.sin(a) * dist;
-      if (houseModel) {
-        const house = houseModel.clone(true);
-        const box0 = new Box3().setFromObject(house);
-        const size0 = box0.getSize(new Vector3());
-        const scale = (7 + rng() * 6) / Math.max(1e-3, size0.y);
-        house.scale.setScalar(scale);
-        house.rotation.y = -a + Math.PI / 2 + (rng() - 0.5) * 0.6;
-        house.position.set(0, -box0.min.y * scale, 0);
-        const wrap = new Group();
-        wrap.add(house);
-        wrap.position.set(x, 0, z);
-        wrap.traverse((o) => {
-          if (o.isMesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
-            if (o.material) {
-              o.material = o.material.clone();
-              const tint = 0.5 + rng() * 0.35;
-              o.material.color.setRGB(o.material.color.r * tint, o.material.color.g * tint * 0.95, o.material.color.b * tint * 0.86);
-            }
-          }
-        });
-        const box = new Box3().setFromObject(wrap);
-        const size = box.getSize(new Vector3());
-        group.add(wrap);
-        colliders.push({ x, z, r: Math.max(size.x, size.z) * 0.42 });
-      } else {
-        const b = makeBuilding(x, z, 6 + rng() * 5, 6 + rng() * 4, 7 + rng() * 7, -a + Math.PI / 2, cobbTex, rng);
-        group.add(b.group);
-        colliders.push(b.collider);
-      }
-    }
-  }
-  function buildPerimeter() {
-    if (built.perimeter) return;
-    built.perimeter = true;
-    const segs = 60;
-    const segLen = Math.PI * 2 / segs * WALL_R * 1.12;
-    for (let i = 0; i < segs; i++) {
-      const a = i / segs * Math.PI * 2;
-      const x = Math.cos(a) * WALL_R, z = Math.sin(a) * WALL_R;
-      const wall = new Mesh(wallGeo, i % 2 ? concreteMat : sootMat);
-      wall.scale.set(segLen, 8 + rng() * 4, 2.6);
-      wall.position.set(x, wall.scale.y / 2, z);
-      wall.rotation.y = -a + Math.PI / 2;
-      group.add(wall);
-      addCollider(x, z, segLen * 0.5);
-      if (i % 7 === 3) {
-        const tower = new Mesh(new CylinderGeometry(3, 3.6, 16, 10), concreteMat);
-        tower.position.set(x, 8, z);
-        tower.castShadow = true;
-        group.add(tower);
-        const lampRing = new Mesh(new TorusGeometry(1.6, 0.2, 6, 14), beaconMat);
-        lampRing.rotation.x = Math.PI / 2;
-        lampRing.position.set(x, 16.6, z);
-        group.add(lampRing);
-      }
-    }
-  }
-  function buildSludge() {
-    if (built.sludge) return;
-    built.sludge = true;
-    const pools = [[130, 58, 14], [58, 160, 11], [176, 140, 9], [-110, 60, 13], [-60, -120, 15], [92, -140, 10], [-170, -80, 12], [30, 210, 8], [-30, -60, 7]];
-    for (const [x, z, r] of pools) {
-      const pool = new Mesh(new CylinderGeometry(r, r, 0.05, 22), sludgeMat);
-      pool.position.set(x, 0.02, z);
-      group.add(pool);
-      sludge.push(pool);
-      const rim = new Mesh(new RingGeometry(r, r + 0.7, 22), sootMat);
-      rim.rotation.x = -Math.PI / 2;
-      rim.position.set(x, 0.03, z);
-      group.add(rim);
-    }
-  }
-  function buildSmog() {
-    if (built.smog) return;
-    built.smog = true;
-    const tex = makeRadialTexture("rgba(52,54,46,0.55)", "rgba(52,54,46,0)");
-    for (let i = 0; i < 18; i++) {
-      const m = new SpriteMaterial({ map: tex, transparent: true, opacity: 0.06 + rng() * 0.07, depthWrite: false });
-      const s = new Sprite(m);
-      const a = rng() * Math.PI * 2;
-      const d = rng() * 300;
-      s.position.set(Math.cos(a) * d, 8 + rng() * 16, Math.sin(a) * d);
-      const sc = 55 + rng() * 85;
-      s.scale.set(sc, sc * 0.42, 1);
-      s.userData.drift = new Vector3((rng() - 0.5) * 1.1, 0, (rng() - 0.5) * 1.1);
-      group.add(s);
-      smogs.push(s);
-    }
-  }
-  function buildWallGears() {
-    if (!gearsReady) return;
-    built.wallGears = true;
-    for (let i = 0; i < 12; i++) {
-      const a = rng() * Math.PI * 2;
-      const dist = 55 + rng() * 190;
-      const x = Math.cos(a) * dist, z = Math.sin(a) * dist;
-      if (!clearOfCore(x, z, 46)) continue;
-      let gear;
-      if (gearModel) {
-        gear = gearModel.clone(true);
-        const gs = gearModel.userData.size;
-        const gscale = (1.8 + rng() * 1.8) / Math.max(gs.x, gs.y, gs.z);
-        gear.scale.setScalar(gscale);
-        gear.userData.spinAxis = gearModel.userData.thin;
-      } else {
-        gear = makeGear(10 + Math.floor(rng() * 8), 1.2 + rng() * 1.5, 0.24, i % 2 ? brassMat : copperMat);
-        gear.userData.spinAxis = "z";
-      }
-      gear.position.set(x, 4 + rng() * 4, z);
-      gear.lookAt(0, gear.position.y, 0);
-      gear.userData.spinSpeed = (rng() < 0.5 ? -1 : 1) * (0.25 + rng() * 0.5);
+  function makeCogPile(x, z) {
+    for (let i = 0; i < 2 + Math.floor(rng() * 3); i++) {
+      const gear = makeGearMesh(8 + Math.floor(rng() * 6), 0.5 + rng() * 0.7, 0.14, i % 2 ? brassMat : copperMat);
+      gear.position.set(x + (rng() - 0.5) * 2.2, 0.12 + i * 0.12, z + (rng() - 0.5) * 2.2);
+      gear.rotation.x = Math.PI / 2;
+      gear.rotation.z = rng() * TAU;
       group.add(gear);
-      gears.push(gear);
+    }
+    colliders.push({ x, z, r: 1 });
+  }
+  function makePipeThing(x, z, ry) {
+    const g = new Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = ry;
+    const pipe = new Mesh(new CylinderGeometry(0.42, 0.42, 3.4, 10), copperMat);
+    pipe.rotation.z = Math.PI / 2;
+    pipe.position.y = 1;
+    g.add(pipe);
+    const up = new Mesh(new CylinderGeometry(0.36, 0.36, 2.2, 10), copperMat);
+    up.position.set(1.2, 1.9, 0);
+    g.add(up);
+    const valve = new Mesh(new TorusGeometry(0.3, 0.08, 6, 12), darkIronMat);
+    valve.position.set(1.2, 3.1, 0);
+    valve.rotation.x = Math.PI / 2;
+    g.add(valve);
+    const vent = new Mesh(new ConeGeometry(0.5, 0.6, 8), brassMat);
+    vent.position.set(1.2, 3.25, 0);
+    g.add(vent);
+    group.add(g);
+    colliders.push({ x, z, r: 1.2 });
+    for (let j = 0; j < 2; j++) {
+      const puff = new Mesh(new SphereGeometry(0.55, 8, 6), smokeMat.clone());
+      puff.position.set(x + 1.2, 3.6, z);
+      group.add(puff);
+      smokePuffs.push({ m: puff, t: j * 0.5, base: 3.6, drift: 0.6 + rng() });
     }
   }
-  function buildGroundGears() {
-    if (built.groundGears) return;
-    built.groundGears = true;
-    for (let i = 0; i < 10; i++) {
-      const a = rng() * Math.PI * 2;
-      const d = 18 + rng() * 240;
-      let gear;
-      if (gearModel) {
-        gear = gearModel.clone(true);
-        const gs = gearModel.userData.size;
-        const gscale = (2.2 + rng() * 1.6) / Math.max(gs.x, gs.y, gs.z);
-        gear.scale.setScalar(gscale);
-        gear.rotation.set(-Math.PI / 2, 0, rng() * Math.PI);
-        gear.position.set(Math.cos(a) * d, 0.25, Math.sin(a) * d);
-        gear.userData.spinAxis = null;
-      } else {
-        gear = makeGear(12, 1.6 + rng() * 1.2, 0.3, i % 2 ? brassMat : rustMat);
-        gear.rotation.x = -Math.PI / 2;
-        gear.position.set(Math.cos(a) * d, 0.3, Math.sin(a) * d);
-        gear.userData.spinAxis = null;
-      }
-      gear.traverse((o) => {
-        if (o.isMesh) {
-          o.castShadow = true;
-          o.receiveShadow = true;
-        }
-      });
-      group.add(gear);
-      gears.push(gear);
+  const propSpots = [];
+  for (let i = 0; i < 26; i++) {
+    const a = rng() * TAU;
+    const d = 20 + rng() * 62;
+    propSpots.push([Math.cos(a) * d, Math.sin(a) * d]);
+  }
+  propSpots.forEach(([x, z], i) => {
+    const t = i % 5;
+    if (t === 0) makeBarrelStack(x, z);
+    else if (t === 1) makeCrates(x, z);
+    else if (t === 2) makeLamp(x, z);
+    else if (t === 3) makeCart(x, z, rng() * TAU);
+    else if (i % 2) makeCogPile(x, z);
+    else makePipeThing(x, z, rng() * TAU);
+  });
+  makeLamp(20, 6);
+  makeLamp(-18, -10);
+  makeLamp(6, 24);
+  makeLamp(-26, 16);
+  makeLamp(30, -22);
+  makeBarrelStack(24, -4);
+  makeCrates(-14, 12);
+  makeCogPile(9, 20);
+  makeCart(-8, -22, 0.7);
+
+  // ---------- enceinte ----------
+  (function fence() {
+    const R = 104;
+    for (let ring = 0; ring < 2; ring++) {
+      const rail = new Mesh(new TorusGeometry(R, 0.09, 6, 72), darkIronMat);
+      rail.rotation.x = Math.PI / 2;
+      rail.position.y = 1.1 + ring * 0.8;
+      group.add(rail);
+    }
+    for (let i = 0; i < 36; i++) {
+      const a = i / 36 * TAU;
+      const post = new Mesh(new BoxGeometry(0.3, 2.6, 0.3), darkIronMat);
+      post.position.set(Math.cos(a) * R, 1.3, Math.sin(a) * R);
+      group.add(post);
+      const cap = new Mesh(new SphereGeometry(0.24, 8, 6), brassMat);
+      cap.position.set(Math.cos(a) * R, 2.7, Math.sin(a) * R);
+      group.add(cap);
+    }
+    for (let g = 0; g < 4; g++) {
+      const a = g / 4 * TAU + Math.PI / 4;
+      const pillar = new Mesh(new CylinderGeometry(0.8, 1, 5.4, 10), stoneMat);
+      pillar.position.set(Math.cos(a) * R, 2.7, Math.sin(a) * R);
+      pillar.castShadow = true;
+      group.add(pillar);
+      const lamp = new Mesh(new SphereGeometry(0.4, 8, 6), new MeshStandardMaterial({ color: 13290520, emissive: 16767280, emissiveIntensity: 2.4, roughness: 0.4 }));
+      lamp.position.set(Math.cos(a) * R, 5.9, Math.sin(a) * R);
+      group.add(lamp);
+    }
+  })();
+
+  // ---------- fumée animée ----------
+  function updateSmoke(dt) {
+    for (const p of smokePuffs) {
+      p.t += dt * 0.28;
+      if (p.t > 1) p.t -= 1;
+      const k = p.t;
+      p.m.position.y = p.base + k * 7;
+      p.m.position.x += Math.sin(p.t * 6 + p.base) * p.drift * dt;
+      p.m.scale.setScalar(0.5 + k * 2.2);
+      p.m.material.opacity = 0.26 * (1 - k) * Math.min(1, k / 0.08);
     }
   }
-  function buildLanterns() {
-    if (built.lanterns) return;
-    built.lanterns = true;
-    for (let i = 0; i < 16; i++) {
-      const a = rng() * Math.PI * 2;
-      const d = 16 + rng() * 230;
-      const x = Math.cos(a) * d;
-      const z = Math.sin(a) * d;
-      if (!clearOfCore(x, z, 34)) continue;
-      if (lanternModel) {
-        const g = new Group();
-        const pole = new Mesh(new CylinderGeometry(0.06, 0.09, 3.6, 8), darkIronMat);
-        pole.position.y = 1.8;
-        pole.castShadow = true;
-        g.add(pole);
-        const lantern = lanternModel.clone(true);
-        const box0 = new Box3().setFromObject(lantern);
-        const size0 = box0.getSize(new Vector3());
-        const scale = 0.85 / Math.max(1e-3, size0.y);
-        lantern.scale.setScalar(scale);
-        lantern.position.y = 3.35 - box0.min.y * scale;
-        lantern.traverse((o) => {
-          if (o.isMesh) o.castShadow = true;
-        });
-        g.add(lantern);
-        const light = new PointLight(16751674, 14, 20, 2);
-        light.position.y = 3.7;
-        g.add(light);
-        g.position.set(x, 0, z);
-        group.add(g);
-      } else {
-        const lamp = makeLamp(x, z, darkIronMat, brassMat);
-        group.add(lamp.group);
-      }
-    }
-  }
-  function buildVents() {
-    for (let i = 0; i < 12; i++) {
-      const a = rng() * Math.PI * 2;
-      const d = 20 + rng() * 230;
-      const x = Math.cos(a) * d, z = Math.sin(a) * d;
-      if (!clearOfCore(x, z, 34)) continue;
-      const vent = new Mesh(new CylinderGeometry(0.22, 0.3, 2.2 + rng() * 1.4, 10), rustMat);
-      vent.position.set(x, 1.1, z);
-      vent.castShadow = true;
-      group.add(vent);
-      steamSources.push(new Vector3(x, 2.4 + rng(), z));
-    }
-  }
-  function buildPipelinesRadial() {
-    for (let i = 0; i < 5; i++) {
-      const a = i / 5 * Math.PI * 2 + 0.35;
-      const x2 = Math.cos(a) * (WALL_R - 12), z2 = Math.sin(a) * (WALL_R - 12);
-      const x1 = Math.cos(a) * 24, z1 = Math.sin(a) * 24;
-      makePipeline(x1, z1, x2, z2, 1.7);
-    }
-  }
-  const conduit = new Group();
-  const base = new Mesh(new CylinderGeometry(2.3, 2.7, 0.7, 24), rustMat);
-  base.position.y = 0.35;
-  base.receiveShadow = true;
-  base.castShadow = true;
-  conduit.add(base);
-  const column = new Mesh(new CylinderGeometry(0.85, 1.15, 5.4, 18), copperMat);
-  column.position.y = 3.4;
-  column.castShadow = true;
-  conduit.add(column);
-  const coreMat = new MeshStandardMaterial({ color: 3151109, emissive: 16746544, emissiveIntensity: 2.6, roughness: 0.4 });
-  for (let i = 0; i < 3; i++) {
-    const ring = new Mesh(new TorusGeometry(1.05 - i * 0.16, 0.07, 10, 36), coreMat);
-    ring.position.y = 2.2 + i * 1.15;
-    ring.rotation.x = Math.PI / 2;
-    conduit.add(ring);
-  }
-  const orb = new Mesh(new IcosahedronGeometry(0.42, 1), new MeshStandardMaterial({
-    color: 16764040,
-    emissive: 16760928,
-    emissiveIntensity: 4.5,
-    roughness: 0.2,
-    metalness: 0.4
-  }));
-  orb.position.y = 6.6;
-  conduit.add(orb);
-  const conduitLight = new PointLight(16749632, 26, 34, 2);
-  conduitLight.position.y = 5.5;
-  conduit.add(conduitLight);
-  group.add(conduit);
-  colliders.push({ x: 0, z: 0, r: 3.4 });
-  buildFactories();
-  buildRefinery();
-  buildJunkyard();
-  buildDocks();
-  buildPipelinesRadial();
-  buildPerimeter();
-  buildSludge();
-  buildSmog();
-  buildVents();
-  if (gltfLoader2) {
-    gltfLoader2.load(
-      ASSET("assets/house_opt.glb"),
-      (gltf) => {
-        houseModel = gltf.scene;
-        rebuildSlums();
-      },
-      void 0,
-      () => {
-        houseModel = null;
-        rebuildSlums();
-      }
-    );
-    gltfLoader2.load(
-      ASSET("assets/gear_opt.glb"),
-      (gltf) => {
-        gearModel = gltf.scene;
-        gearModel.traverse((o) => {
-          if (o.isMesh && o.material) {
-            o.material.roughness = 0.42;
-            o.material.metalness = 0.88;
-            o.material.roughnessMap = null;
-            o.material.metalnessMap = null;
-            o.material.color.setRGB(0.93, 0.72, 0.34);
-            o.material.needsUpdate = true;
-          }
-        });
-        const box = new Box3().setFromObject(gearModel);
-        const size = box.getSize(new Vector3());
-        gearModel.userData.size = size;
-        gearModel.userData.thin = thinAxis(size);
-        rebuildGears();
-      },
-      void 0,
-      () => {
-        gearModel = null;
-        rebuildGears();
-      }
-    );
-    new GLTFLoader().load(
-      ASSET("assets/lantern_opt.glb"),
-      (gltf) => {
-        lanternModel = gltf.scene;
-        rebuildLanterns();
-      },
-      void 0,
-      () => {
-        lanternModel = null;
-        rebuildLanterns();
-      }
-    );
-  }
-  function rebuildSlums() {
-    buildSlums();
-  }
-  function rebuildGears() {
-    buildGroundGears();
-    buildWallGears();
-  }
-  function rebuildLanterns() {
-    buildLanterns();
-  }
+
+  // ---------- api ----------
   return {
     group,
     colliders,
-    gears,
-    steamSources,
-    conduit,
-    orb,
+    gears: spinning,
+    steamSources: [],
+    conduit: clockGrp,
+    orb: bellMesh,
+    fixClock() {
+      if (!broken) return;
+      broken = false;
+      bellAmp = 1;
+      faceMat.emissiveIntensity = 1.6;
+    },
     update(dt, t) {
-      for (const g of gears) {
-        const axis = g.userData.spinAxis || "z";
-        g.rotation[axis] += (g.userData.spinSpeed || 0.4) * dt;
+      for (const s of spinning) {
+        if (s.wobble) {
+          s.g.rotation.z += broken ? (rng() < 0.008 ? 0.4 : 0) : dt * 0.8;
+          continue;
+        }
+        const speed = broken ? s.speed * (rng() < 0.03 ? 7 : 0.12) : s.speed * 2.6;
+        s.g.rotation[s.axis || "z"] += speed * dt;
       }
-      orb.rotation.y += 0.5 * dt;
-      orb.rotation.x += 0.3 * dt;
-      conduitLight.intensity = 24 + Math.sin(t * 2.4) * 5;
-      coreMat.emissiveIntensity = 2.4 + Math.sin(t * 2.4) * 0.8;
-      const pulse = 0.7 + Math.sin(t * 1.7) * 0.25;
-      sludgeMat.emissiveIntensity = pulse;
-      for (const s of smogs) {
-        s.position.x += s.userData.drift.x * dt;
-        s.position.z += s.userData.drift.z * dt;
-        if (s.position.x > 330) s.position.x = -330;
-        if (s.position.x < -330) s.position.x = 330;
-        if (s.position.z > 330) s.position.z = -330;
-        if (s.position.z < -330) s.position.z = 330;
+      if (hourHand && minuteHand) {
+        if (broken) {
+          if (rng() < 0.006) minuteHand.rotation.z += 0.09;
+        } else {
+          minuteHand.rotation.z -= dt * 1.1;
+          hourHand.rotation.z -= dt * 0.09;
+        }
       }
-      furnaceMat.emissiveIntensity = 2.2 + Math.sin(t * 5.3) * 0.7 + Math.sin(t * 1.3) * 0.4;
+      if (bellMesh) {
+        bellAmp = Math.max(0, bellAmp - dt * 0.12);
+        bellMesh.rotation.z = Math.sin(t * 5.2) * 0.3 * bellAmp + (broken ? 0 : Math.sin(t * 1.2) * 0.02);
+      }
+      updateSmoke(dt);
+      for (const l of lampLights) l.intensity = 9 + Math.sin(t * 11 + l.position.x) * 1.4 + (rng() < 0.02 ? -3 : 0);
     }
   };
 }
@@ -38957,9 +38900,9 @@ var Player = class {
       }
     }
     const dist = Math.hypot(this.pos.x, this.pos.z);
-    if (dist > 302) {
-      this.pos.x *= 302 / dist;
-      this.pos.z *= 302 / dist;
+    if (dist > 100) {
+      this.pos.x *= 100 / dist;
+      this.pos.z *= 100 / dist;
     }
     const speed2D = Math.hypot(this.vel.x, this.vel.z);
     this.speed2D = speed2D;
@@ -39559,6 +39502,7 @@ var GRUNT_TYPES = {
   mech: { model: "mech", hp: 6, speed: 2.5, height: 2.6, range: 19, kind: "burst", dmg: 12, score: 250, bob: 3.8, cd: 2.6 },
   walker: { model: "walker", hp: 9, speed: 3.2, height: 4.6, range: 3.2, kind: "slam", dmg: 16, score: 400, bob: 2.7, cd: 2.8 }
 };
+var hitboxMat = new MeshBasicMaterial({ visible: false });
 var Gruntbot = class {
   constructor(scene2, typeKey, pos, player2, sfx2, fx2) {
     this.id = nextId++;
@@ -39571,6 +39515,15 @@ var Gruntbot = class {
     this.typeKey = typeKey;
     this.hp = this.type.hp;
     this.dead = false;
+    this.gone = false;
+    this.flinch = 0;
+    this.lungeT = 0;
+    this.recoilT = 0;
+    this.squashT = 0;
+    this.slamT = -1;
+    this.slamHit = false;
+    this.deathT = 0;
+    this.tipDir = 1;
     this.attackTimer = 1 + Math.random() * this.type.cd;
     this.burstQueue = 0;
     this.burstT = 0;
@@ -39590,12 +39543,19 @@ var Gruntbot = class {
           o.receiveShadow = false;
         }
       });
-      this.group.add(model);
+      this.body = new Group();
+      this.body.add(model);
+      this.group.add(this.body);
     } else {
       const body = new Mesh(new SphereGeometry(this.type.height * 0.3, 12, 10), new MeshStandardMaterial({ color: 10512965, roughness: 0.8, metalness: 0.6 }));
       body.position.y = this.type.height * 0.5;
-      this.group.add(body);
+      this.body = new Group();
+      this.body.add(body);
+      this.group.add(this.body);
     }
+    const hitbox = new Mesh(new CylinderGeometry(this.type.height * 0.42, this.type.height * 0.42, this.type.height * 1.25, 8), hitboxMat);
+    hitbox.position.y = this.type.height * 0.62;
+    this.group.add(hitbox);
     const eyeH = this.type.height * 0.78;
     const eye = new Mesh(
       new SphereGeometry(Math.max(0.07, this.type.height * 0.07), 10, 8),
@@ -39623,20 +39583,22 @@ var Gruntbot = class {
     });
   }
   takeHit(dmg, point) {
+    if (this.dead) return false;
     this.hp -= dmg;
-    this.fx.burstSparks(point || this.group.position.clone().add(new Vector3(0, this.type.height * 0.5, 0)), 10, 3.5);
+    const p = point || this.group.position.clone().add(new Vector3(0, this.type.height * 0.5, 0));
+    this.fx.burstSparks(p, 10, 3.5);
     this.sfx.clank(1.1 + Math.random() * 0.6);
+    this.flinch = 0.26;
     if (this.hp <= 0) {
       this.dead = true;
+      this.deathT = 0;
+      this.tipDir = Math.random() < 0.5 ? 1 : -1;
       this.fx.explosionFlash(this.group.position.clone().add(new Vector3(0, this.type.height * 0.5, 0)));
       this.fx.puffSmoke(this.group.position.clone().add(new Vector3(0, this.type.height * 0.4, 0)), 9);
       this.fx.puffSteam(this.group.position.clone().add(new Vector3(0, this.type.height * 0.5, 0)), 7);
       this.sfx.explosion();
-      this.scene.remove(this.group);
-      for (const p of this.projectiles) this.scene.remove(p.mesh);
       return true;
     }
-    this.group.position.y += 0.1;
     return false;
   }
   fireProjectile(spread = 0.05) {
@@ -39654,14 +39616,28 @@ var Gruntbot = class {
     proj.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), aim);
     proj.raycast = () => {
     };
+    this.recoilT = 0.15;
     this.scene.add(proj);
     this.projectiles.push({ mesh: proj, vel: aim.multiplyScalar(30), life: 3.2 });
     this.fx.burstSparks(proj.position, 3, 1.2);
     this.sfx.rivetFire();
   }
   update(dt, t, colliders, onPlayerHit) {
-    if (this.dead) return;
     const g = this.group;
+    if (this.dead) {
+      this.deathT += dt;
+      const k = Math.min(1, this.deathT / 0.5);
+      g.rotation.z = this.tipDir * (Math.PI / 2) * (k * k * (3 - 2 * k));
+      if (this.body) this.body.scale.setScalar(Math.max(0.7, 1 - this.deathT * 0.25));
+      if (this.deathT > 0.85) g.position.y = -(this.deathT - 0.85) * this.type.height * 0.55;
+      if (Math.random() < dt * 8) this.fx.burstSparks(g.position.clone().add(new Vector3(0, this.type.height * 0.4, 0)), 3, 1.6);
+      if (this.deathT > 1.5) {
+        this.gone = true;
+        this.scene.remove(this.group);
+        for (const p of this.projectiles) this.scene.remove(p.mesh);
+      }
+      return;
+    }
     const eye = g.userData.eye;
     if (eye) eye.material.emissiveIntensity = 3.2 + Math.sin(t * 8 + this.id) * 1.8;
     const toPlayer = new Vector3().subVectors(this.player.pos, g.position);
@@ -39690,9 +39666,9 @@ var Gruntbot = class {
       }
     }
     const dr = Math.hypot(g.position.x, g.position.z);
-    if (dr > 292) {
-      g.position.x *= 292 / dr;
-      g.position.z *= 292 / dr;
+    if (dr > 94) {
+      g.position.x *= 94 / dr;
+      g.position.z *= 94 / dr;
     }
     g.lookAt(this.player.pos.x, g.position.y, this.player.pos.z);
     this.walkT += dt * (moving ? this.type.bob : this.type.bob * 0.25);
@@ -39708,18 +39684,34 @@ var Gruntbot = class {
       this.fx.puffSmoke(g.position.clone().add(new Vector3((Math.random() - 0.5), 0.1, (Math.random() - 0.5))), 2);
     }
     this.attackTimer -= dt;
+    const telegraph = this.attackTimer < 0.32 && this.attackTimer > 0 && (kind === "melee" || kind === "slam");
     if (kind === "melee" && dist < this.type.range + 0.8 && this.attackTimer <= 0) {
       this.attackTimer = this.type.cd;
-      g.position.addScaledVector(dir, 0.7);
+      this.lungeT = 0.24;
       onPlayerHit(this.type.dmg);
       this.fx.burstSparks(this.player.pos.clone(), 6, 2);
     }
     if (kind === "slam" && dist < 5.5 && this.attackTimer <= 0) {
       this.attackTimer = this.type.cd;
-      g.position.y += 1.6;
+      this.slamT = 0;
+      this.slamHit = false;
       this.sfx.clank(0.7);
-      if (dist < 4.2) onPlayerHit(this.type.dmg);
-      this.fx.puffSmoke(g.position.clone(), 6);
+    }
+    if (this.slamT >= 0) {
+      this.slamT += dt;
+      const sk = Math.min(1, this.slamT / 0.62);
+      g.position.y = Math.sin(sk * Math.PI) * 2.4;
+      if (sk >= 1) {
+        this.slamT = -1;
+        this.squashT = 0.16;
+        this.fx.puffSmoke(g.position.clone(), 7);
+        this.fx.burstSparks(g.position.clone(), 8, 3);
+        this.sfx.clank(0.6);
+        if (dist < 4.4 && !this.slamHit) {
+          this.slamHit = true;
+          onPlayerHit(this.type.dmg);
+        }
+      }
     }
     if ((kind === "shoot" || kind === "burst") && dist < this.type.range && this.attackTimer <= 0) {
       this.attackTimer = this.type.cd * (0.75 + Math.random() * 0.5);
@@ -39737,6 +39729,23 @@ var Gruntbot = class {
         this.burstQueue--;
         this.fireProjectile(0.09);
       }
+    }
+    this.flinch = Math.max(0, this.flinch - dt);
+    this.lungeT = Math.max(0, this.lungeT - dt);
+    this.recoilT = Math.max(0, this.recoilT - dt);
+    this.squashT = Math.max(0, this.squashT - dt);
+    if (this.body) {
+      const fl = this.flinch / 0.26;
+      const lu = this.lungeT / 0.24;
+      const rc = this.recoilT / 0.15;
+      const sq = this.squashT / 0.16;
+      const tg = telegraph ? 1 : 0;
+      const breathe = moving ? 1 + Math.sin(this.walkT * 2) * 0.03 : 1 + Math.sin(t * 2.2 + this.id) * 0.02;
+      const sy = (1 - fl * 0.2 - sq * 0.22 - tg * 0.14 + lu * 0.2) * breathe;
+      const sxz = 1 + fl * 0.14 + sq * 0.16 + tg * 0.1 - lu * 0.1;
+      this.body.scale.set(sxz, Math.max(0.55, sy), sxz);
+      this.body.position.z = lu * 0.55 - rc * 0.3;
+      this.body.rotation.x = fl * -0.18 + (moving ? 0.05 : 0);
     }
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
@@ -39782,7 +39791,7 @@ var GruntbotManager = class {
     if (waveIdx >= 4) pool.push("walker", "mech");
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      const d = 30 + Math.random() * 22;
+      const d = 22 + Math.random() * 20;
       const key = pool[Math.floor(Math.random() * pool.length)];
       const pos = new Vector3(
         this.player.pos.x + Math.cos(a) * d,
@@ -39790,9 +39799,9 @@ var GruntbotManager = class {
         this.player.pos.z + Math.sin(a) * d
       );
       const dr = Math.hypot(pos.x, pos.z);
-      if (dr > 285) {
-        pos.x *= 285 / dr;
-        pos.z *= 285 / dr;
+      if (dr > 92) {
+        pos.x *= 92 / dr;
+        pos.z *= 92 / dr;
       }
       if (GRUNT_MODELS[GRUNT_TYPES[key].model]) {
         const grunt = new Gruntbot(this.scene, key, pos, this.player, this.sfx, this.fx);
@@ -39804,7 +39813,7 @@ var GruntbotManager = class {
   update(dt, t) {
     const colliders = typeof world !== "undefined" && world ? world.colliders : [];
     for (const g of this.grunts) {
-      if (!g.dead) g.update(dt, t, colliders, (dmg) => this.onPlayerHit && this.onPlayerHit(dmg));
+      g.update(dt, t, colliders, (dmg) => this.onPlayerHit && this.onPlayerHit(dmg));
     }
   }
   explode(grunt) {
@@ -39849,7 +39858,7 @@ var GruntbotManager = class {
   }
   cleanup() {
     this.grunts = this.grunts.filter((g) => {
-      if (g.dead) {
+      if (g.gone) {
         g.dispose();
         return false;
       }
@@ -41152,6 +41161,7 @@ var CinematicRunner = class {
     };
     document.addEventListener("keydown", this._onKey);
     document.addEventListener("mousedown", this._onClick);
+    document.addEventListener("touchstart", this._onClick, { passive: true });
   }
   play(steps, onDone) {
     this.steps = steps;
@@ -41224,37 +41234,45 @@ var CinematicRunner = class {
 };
 function buildVictory(ctx) {
   const { robot: robot2, ship: ship2, camera: camera2, player: player2 } = ctx;
-  const sp = ship2.group.position;
+  const sp = SHIP_POS;
   return [
     {
-      dur: 4.5,
-      cam: [sp.x + 6, 2.2, sp.z + 8],
-      look: [sp.x, 2, sp.z],
+      dur: 5,
+      cam: [16, 3, 26],
+      look: [0, 26, 0],
+      onStart: () => {
+        world.fixClock();
+        robot2.doEmote("hop");
+        robot2.speak("Rouage principal : engage. Ressort : arm\xE9. Balancier : en phase. Et\u2026 trois, deux, un\u2026", 4.6);
+      },
+      onUpdate: (k) => {
+        camera2.lookAt(0, 26 + k * 8, 0);
+      }
+    },
+    {
+      dur: 5,
+      cam: [-13, 34, 24],
+      look: [0, 31, 0],
+      dialog: {
+        name: "CLIQUOT \u2014 unit\u2019assistance",
+        text: "ELLE CARILLONNE ! La pression d'aether remonte, le cadran tourne \u2014 et l'a\xE9rostat se soul\xE8ve, au cas o\xF9 tu n'aurais pas remarqu\xE9 le dirigeable qui FLOTE."
+      }
+    },
+    {
+      dur: 4,
+      cam: [sp.x - 9, 5, sp.z + 14],
+      look: [sp.x, 8, sp.z],
       onStart: () => {
         ship2.rise();
-        robot2.show(new Vector3(sp.x + 4.2, 0, sp.z + 5.5));
-        robot2.group.rotation.set(0, -2.5, 0);
-        robot2.speak("Auto-test du ballon : concluant. D\xE9collage approuv\xE9 par moi-m\xEAme. Je suis tr\xE8s exigeant.", 4.2);
+        robot2.speak("Mission accomplie, facture impeccable. Je prends le panier, tu prends les compliments.", 4);
         robot2.doEmote("hop");
       },
       onUpdate: () => {
-        camera2.lookAt(sp.x, Math.max(2, sp.y), sp.z);
+        camera2.lookAt(sp.x, Math.max(6, ship2.group.position.y), sp.z);
       }
     },
     {
-      dur: 5.5,
-      cam: [sp.x - 9, 6, sp.z + 16],
-      look: [sp.x, 12, sp.z],
-      dialog: {
-        name: "CLIQUOT \u2014 unit\xE9 d\u2019assistance",
-        text: "Et n'oubliez pas de ramener le panier. Moi, je suis dedans. J'habite l\xE0. Ce n'est pas une m\xE9taphore."
-      },
-      onUpdate: () => {
-        camera2.lookAt(sp.x, Math.max(4, sp.y + 2), sp.z);
-      }
-    },
-    {
-      dur: 2.4,
+      dur: 2.2,
       cam: [player2.pos.x, 1.75, player2.pos.z],
       look: [player2.pos.x - Math.sin(player2.yaw) * 4, 1.4, player2.pos.z - Math.cos(player2.yaw) * 4],
       shake: 0.08,
@@ -41438,9 +41456,9 @@ var Ship = class {
   }
 };
 var PIECE_DEFS = [
-  { name: "h\xE9lice de secours", pos: [-138, 0, 92], line: "Une h\xE9lice ! Plant\xE9e dans les docks ouest. Elle tourne encore dans ma t\xEAte, elle." },
-  { name: "r\xE9servoir d\u2019aether", pos: [128, 0, 74], line: "R\xE9servoir d\u2019aether localis\xE9, entre les cuves de la raffinerie. \xC0 manipuler avec d\xE9licatesse. Ou pas." },
-  { name: "r\xE9gulateur de pression", pos: [96, 0, -148], line: "Le r\xE9gulateur ! C\xF4t\xE9 forges, au sud. Sans lui, on d\xE9colle\u2026 horizontalement." }
+  { name: "rouage principal", pos: [-48, 0, 38], line: "Le rouage principal ! Engag\xE9 dans la fa\xE7ade de l'horloge, comme un moineau dans du beurre." },
+  { name: "ressort moteur", pos: [44, 0, -52], line: "Ressort moteur localis\xE9. \xC0 manipuler avec d\xE9licatesse. Ou pas." },
+  { name: "balancier", pos: [8, 0, 64], line: "Le balancier ! Sans lui, l'horloge bat du flan. Horizontalement." }
 ];
 function createPieces(scene2, gearMaterial, sfx2, fx2, manager2) {
   const pieces2 = [];
@@ -41531,12 +41549,12 @@ function createPieces(scene2, gearMaterial, sfx2, fx2, manager2) {
   };
 }
 var BONUS_DEFS = [
-  { name: "boustroph\xE9on", pos: [52, 0, -52], line: "Un boustroph\xE9on ! Pos\xE9 l\xE0 comme un bouton de gilet." },
-  { name: "boustroph\xE9on", pos: [-76, 0, -66], line: "Celui-ci ronronne. Les engrenages, \xE7a ronronne. Parfois." },
-  { name: "boustroph\xE9on", pos: [88, 0, 96], line: "Trouv\xE9 ! La Reine collectionne moins bien que vous." },
-  { name: "boustroph\xE9on", pos: [-142, 0, 58], line: "Il \xE9tait cach\xE9 sous la poussi\xE8re. De la poussi\xE8re de qualit\xE9." },
-  { name: "boustroph\xE9on", pos: [24, 0, 158], line: "\xC7a fait un de plus. Le compteur, il chauffe." },
-  { name: "boustroph\xE9on", pos: [-96, 0, -172], line: "Le dernier du quartier ? Non, j\u2019exag\xE8re. Il en reste." }
+  { name: "boustroph\xE9on", pos: [34, 0, -30], line: "Un boustroph\xE9on ! Pos\xE9 l\xE0 comme un bouton de gilet." },
+  { name: "boustroph\xE9on", pos: [-52, 0, -14], line: "Celui-ci ronronne. Les engrenages, \xE7a ronronne. Parfois." },
+  { name: "boustroph\xE9on", pos: [18, 0, 44], line: "Trouv\xE9 ! La Reine collectionne moins bien que vous." },
+  { name: "boustroph\xE9on", pos: [-30, 0, 26], line: "Il \xE9tait cach\xE9 sous la poussi\xE8re. De la poussi\xE8re de qualit\xE9." },
+  { name: "boustroph\xE9on", pos: [44, 0, 12], line: "\xC7a fait un de plus. Le compteur, il chauffe." },
+  { name: "boustroph\xE9on", pos: [-16, 0, -46], line: "Le dernier du quartier ? Non, j\u2019exag\xE8re. Il en reste." }
 ];
 function createBonuses(scene2, sfx2, fx2) {
   const bonuses2 = [];
@@ -41835,8 +41853,8 @@ function refreshStats() {
   hud.setStats(state.score, `${bonuses.got()}/${bonuses.total()}`, state.kills);
 }
 function objectiveText() {
-  if (state.mission === "collect") return `Pi\xE8ces : <b>${state.piecesGot}/3</b> \xB7 Boustroph\xE9ons : <b>${bonuses.got()}/${bonuses.total()}</b> \u2014 suivez les faisceaux`;
-  if (state.mission === "repair") return `R\xC9PAREZ L'A\xC9ROSTAT \xB7 Boustroph\xE9ons : <b>${bonuses.got()}/${bonuses.total()}</b>`;
+  if (state.mission === "collect") return `Rouages de l'horloge : <b>${state.piecesGot}/3</b> \xB7 Boustroph\xE9ons : <b>${bonuses.got()}/${bonuses.total()}</b> \u2014 suivez les faisceaux`;
+  if (state.mission === "repair") return `R\xC9PAREZ L'HORLOGE \xB7 Boustroph\xE9ons : <b>${bonuses.got()}/${bonuses.total()}</b>`;
   return null;
 }
 function lockPointer() {
@@ -41874,7 +41892,7 @@ function freePlayer() {
   hud.setHp(player.hp, player.maxHp);
   hud.setAmmo(weapon.ammo, weapon.magSize, false);
   hud.setStats(0, 1, 0);
-  hud.setObjective("Retrouvez les <b>3 pi\xE8ces</b> de l\u2019a\xE9rostat \u2014 suivez les faisceaux");
+  hud.setObjective("Retrouvez les <b>3 rouages</b> de l'horloge \u2014 suivez les faisceaux");
   lockPointer();
   fx.puffSmoke(player.pos.clone().add(new Vector3(0, -1.2, 0)), 1.4);
   fx.puffSteam(player.pos.clone().add(new Vector3(0, -1, 0)), 1);
@@ -41882,12 +41900,12 @@ function freePlayer() {
   pieces.reveal();
   refreshStats();
   robot.hide();
-  robot.speak("Syst\xE8mes en ligne. Les 3 pi\xE8ces de l'a\xE9rostat sont marqu\xE9es par des faisceaux \u2014 \xE9parpill\xE9es dans les districts. Et gare aux automates de secteur : ils n'ont pas l'air d'aimer la concurrence.", 6.5);
+  robot.speak("Syst\xE8mes en ligne. Les 3 rouages de l'horloge sont marqu\xE9s par des faisceaux, \xE9gar\xE9s sur la place. Et gare aux automates de secteur : ils n'ont pas l'air d'aimer les horlogers.", 6.5);
 }
 function startRepair() {
   state.mission = "repair";
-  hud.setObjective("R\xE9parez l\u2019a\xE9rostat : <b>maintenez E</b> pr\xE8s de l\u2019\xE9pave");
-  robot.speak("Trois sur trois ! Direction l'\xE9pave. Maintenez E contre la coque et priez la Reine pour que \xE7a tienne.", 4.5);
+  hud.setObjective("R\xE9parez l'horloge : <b>maintenez E</b> pr\xE8s du m\xE9canisme");
+  robot.speak("Trois sur trois ! Direction le m\xE9canisme. Maintenez E contre la tour et priez la Reine pour que \xE7a tienne.", 4.5);
 }
 function completeRepair() {
   state.mission = "done";
@@ -41899,6 +41917,7 @@ function completeRepair() {
   hud.hint(null);
   hud.setObjective(null);
   sfx.upgrade();
+  world.fixClock();
   robot.show(new Vector3(player.pos.x, 0, player.pos.z));
   robot.group.rotation.set(0, player.yaw + Math.PI, 0);
   cine.play(buildVictory({ robot, ship, camera, player }), () => {
@@ -41907,8 +41926,8 @@ function completeRepair() {
     player.enabled = false;
     hud.hide();
     document.querySelector("#gameoverMenu h1").textContent = "LA VAPEUR VOUS SALUE";
-    document.getElementById("gameoverStats").innerHTML = `<b>${state.score}</b> boustroph\xE9ons \xB7 <b>${bonuses.got()}/${bonuses.total()}</b> trouvailles \xB7 <b>${state.piecesGot}/3</b> pi\xE8ces \xB7 mission accomplie`;
-    document.getElementById("gameoverQuote").textContent = "\xAB Un d\xE9collage sans incident majeur. Je suis \xE9mu. Presque. \xBB \u2014 Cliquot";
+    document.getElementById("gameoverStats").innerHTML = `<b>${state.score}</b> boustroph\xE9ons \xB7 <b>${bonuses.got()}/${bonuses.total()}</b> trouvailles \xB7 <b>${state.piecesGot}/3</b> rouages \xB7 horloge r\xE9par\xE9e`;
+    document.getElementById("gameoverQuote").textContent = "\xAB Une horloge r\xE9par\xE9e sans incident majeur. Je suis \xE9mu. Presque. \xBB \u2014 Cliquot";
     document.getElementById("retryBtn").textContent = "Rejouer";
     gameoverMenu.classList.remove("hidden");
     sfx.upgrade();
@@ -41935,33 +41954,54 @@ function buildIntro(ctx) {
   const sp = SHIP_POS;
   return [
     {
-      dur: 4.4,
-      cam: [sp.x - 30, 26, sp.z + 34],
-      look: [sp.x, 12, sp.z],
-      shake: 0.55,
+      dur: 4.5,
+      cam: [34, 8, 44],
+      look: [0, 30, 0],
       onStart: () => {
-        ship2.impact();
-        robot2.speak("NON NON NON, pas la coque ! Pas la coq\u2014 \u2026bon. On a atterri. Techniquement.", 4);
+        robot2.speak("Approche en douceur. La grande horloge d'Eldoria : 50 m\xE8tres de laiton, et aujourd'hui\u2026 un cadran mort. On va arranger \xE7a.", 4.4);
       },
       onUpdate: (k) => {
-        camera2.lookAt(sp.x, 12 - k * 8, sp.z);
+        camera2.lookAt(0, 26 + k * 6, 0);
       }
     },
     {
-      dur: 3.6,
-      cam: [sp.x - 6, 1.9, sp.z + 7.5],
-      look: [sp.x + 2, 1.4, sp.z - 2],
+      dur: 3.5,
+      cam: [10, 31.5, 22],
+      look: [0, 30.5, 7],
+      shake: 0.06,
+      dialog: {
+        name: "CLIQUOT \u2014 unit\xE9 d\u2019assistance",
+        text: "Cette horloge r\xE9gule la pression d'aether de toute la ville. Elle s'est arr\xEAt\xE9e \u2014 et les automates du secteur, du coup, sont de tr\xE8s mauvaise humeur."
+      }
+    },
+    {
+      dur: 3,
+      cam: [sp.x - 18, 12, sp.z + 22],
+      look: [sp.x, 6, sp.z],
+      shake: 0.9,
       onStart: () => {
-        robot2.show(new Vector3(player2.pos.x, 0, player2.pos.z));
-        robot2.group.rotation.set(0, 2.5, 0);
+        ship2.impact();
+        robot2.speak("JE N'AI RIEN DIT ! L\xE2che le levier\u2014 Bon. Atterrissage. Techniquement.", 3);
+      },
+      onUpdate: () => {
+        camera2.lookAt(sp.x, 4, sp.z);
+      }
+    },
+    {
+      dur: 2.6,
+      cam: [player2.pos.x - Math.sin(player2.yaw) * 4.5, 2.4, player2.pos.z - Math.cos(player2.yaw) * 4.5],
+      look: [player2.pos.x, 1.5, player2.pos.z],
+      onStart: () => {
+        robot2.show(new Vector3(player2.pos.x + 1.5, 0, player2.pos.z + 1));
+        robot2.group.rotation.set(0, player2.yaw + Math.PI, 0);
         robot2.doEmote("hop");
-        robot2.speak("Voil\xE0 l'\xE9tat des lieux : d\xE9combres, trois pi\xE8ces de l'a\xE9rostat \xE0 romper dans la ville, et des automates de secteur qui n'ont pas l'air contents. Je n'ai RIEN dit. Enfin si. Vous avez entendu.", 5);
+        robot2.speak("Mission : retrouver les 3 rouages \xE9gar\xE9s sur la place, r\xE9parer l'horloge, et survivre aux automates. Dans cet ordre.", 2.6);
       }
     },
     {
       dur: 1.6,
-      cam: [player2.pos.x - Math.sin(player2.yaw) * 2.2, 1.75, player2.pos.z - Math.cos(player2.yaw) * 2.2],
-      look: [player2.pos.x, 1.6, player2.pos.z],
+      cam: [player2.pos.x, 1.75, player2.pos.z],
+      look: [player2.pos.x - Math.sin(player2.yaw) * 4, 1.4, player2.pos.z - Math.cos(player2.yaw) * 4],
       onStart: () => {
         robot2.hide();
       }
@@ -41977,7 +42017,7 @@ function startGame() {
   startMenu.classList.add("hidden");
   ship.group.visible = true;
   player.pos.set(SHIP_POS.x - 3.2, 1.7, SHIP_POS.z + 4.2);
-  player.yaw = 0.55;
+  player.yaw = 2.2;
   player.pitch = 0.05;
   player.vel.set(0, 0, 0);
   player.enabled = false;
@@ -42237,20 +42277,20 @@ function animate() {
             }
           }
         } else if (state.mission === "repair") {
-          const dist = Math.hypot(player.pos.x - SHIP_POS.x, player.pos.z - SHIP_POS.z);
-          if (dist < 7.5) {
+          const dist = Math.hypot(player.pos.x, player.pos.z);
+          if (dist < 17.5) {
             if (player.keys.has("KeyE")) {
               state.repairProgress = Math.min(1, state.repairProgress + dt / 4);
               const n = Math.round(state.repairProgress * 14);
               repairBar = "\u25AE".repeat(n) + "\u25AF".repeat(14 - n);
-              hud.hint(`R\xE9paration\u2026 ${repairBar}`);
+              hud.hint(`R\xE9paration de l'horloge\u2026 ${repairBar}`);
               if (Math.random() < dt * 6) {
-                fx.puffSteam(SHIP_POS.clone().add(new Vector3((Math.random() - 0.5) * 3, 1, (Math.random() - 0.5) * 3)), 0.7);
+                fx.puffSteam(new Vector3((Math.random() - 0.5) * 6, 1.5, (Math.random() - 0.5) * 6), 0.7);
                 sfx.steamPuff();
               }
               if (state.repairProgress >= 1) completeRepair();
             } else {
-              hud.hint("<b>Maintenez E</b> pour r\xE9parer l\u2019a\xE9rostat");
+              hud.hint("<b>Maintenez E</b> pour r\xE9parer l'horloge");
             }
           } else {
             hud.hint(null);
