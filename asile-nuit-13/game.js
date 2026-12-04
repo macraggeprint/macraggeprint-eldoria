@@ -2046,12 +2046,12 @@ function updateWatcherAI(m, dt, dist) {
       const wdx = wp.x - m.x, wdz = wp.z - m.z, wd = Math.hypot(wdx, wdz);
       if (wd < 0.35) m.path.shift();
       else { mvx = wdx / wd; mvz = wdz / wd; }
-    } else if (dist > 0.001) {
-      // pas de chemin BFS : avance directement vers la cible connue
-      const tx = (m.lastKnown && !lost) ? m.lastKnown.x : player.x;
-      const tz = (m.lastKnown && !lost) ? m.lastKnown.z : player.z;
+    } else if (dist > 0.001 && !lost) {
+      // pas de chemin BFS : avance vers le dernier point connu (jamais vers ta cachette)
+      const tx = m.lastKnown ? m.lastKnown.x : player.x;
+      const tz = m.lastKnown ? m.lastKnown.z : player.z;
       const ddx = tx - m.x, ddz = tz - m.z, dd = Math.hypot(ddx, ddz) || 1;
-      mvx = ddx / dd; mvz = ddz / dd;
+      if (dd > 0.35) { mvx = ddx / dd; mvz = ddz / dd; }
     }
     spd = Math.hypot(mvx, mvz) * m.speed;
     m.x += mvx * m.speed * dt;
@@ -2291,6 +2291,14 @@ function updateMonsterAI(m, dt) {
   if (player.hidden) noiseRadius = 0;
   const sees = monsterCanSee(m);
 
+  // garde-fou anti-camping : s'il traîne près de ta cachette trop longtemps, il abandonne et part loin
+  if (player.hidden && dist < 4.5) {
+    m.campT = (m.campT || 0) + dt;
+    if (m.campT > 4) {
+      m.campT = 0; m.state = 'patrol'; m.path = []; m.lastKnown = null; m.loseTimer = 0;
+    }
+  } else m.campT = 0;
+
   if (sees) {
     if (m.state !== 'chase') {
       m.state = 'chase';
@@ -2301,12 +2309,13 @@ function updateMonsterAI(m, dt) {
     m.lastKnown = { x: player.x, z: player.z };
     m.loseTimer = 0;
   } else if (m.state === 'chase') {
-    m.loseTimer += dt;
+    // caché : il perd ta trace 2,5× plus vite — il ne reste pas planté devant l'armoire
+    m.loseTimer += dt * (player.hidden ? 2.5 : 1);
     if (noiseRadius > 0 && dist < noiseRadius * hearsBoost) {
       m.lastKnown = { x: player.x, z: player.z };
       m.loseTimer = 3;
     }
-    if (m.loseTimer > 5) { m.state = 'search'; m.path = []; m.scanTimer = 4; }
+    if (m.loseTimer > 5) { m.state = 'search'; m.path = []; m.scanTimer = player.hidden ? 1.5 : 4; }
   } else if (m.state === 'search') {
     m.scanTimer -= dt;
     if (m.scanTimer <= 0) m.state = 'patrol';
@@ -2362,7 +2371,10 @@ function updateMonsterAI(m, dt) {
     if (wd < 0.35) m.path.shift();
     else { mvx = wdx / wd; mvz = wdz / wd; }
   } else if (m.state === 'chase' && dist > 0.001) {
-    mvx = dx / dist; mvz = dz / dist;
+    // caché : il ne fonce PAS vers ta position réelle (il resterait collé à l'armoire) — il va au dernier point connu
+    const tgt = (player.hidden && m.lastKnown) ? m.lastKnown : { x: player.x, z: player.z };
+    const tdx = tgt.x - m.x, tdz = tgt.z - m.z, td = Math.hypot(tdx, tdz) || 1;
+    if (td > 0.35) { mvx = tdx / td; mvz = tdz / td; }
   }
   m.x += mvx * speed * dt;
   m.z += mvz * speed * dt;
@@ -3295,9 +3307,16 @@ function animate() {
     let mvR = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0) + input.strafe;
     mvF = Math.max(-1, Math.min(1, mvF));
     mvR = Math.max(-1, Math.min(1, mvR));
-    player.crouch = input.crouch || !!keys['KeyC'];
-    // accroupissement forcé dans un passage bas
-    if (isCrawlCell(Math.floor(player.x / CELL), Math.floor(player.z / CELL))) player.crouch = true;
+    // accroupissement forcé dans un passage bas + relève AUTO à la sortie
+    const inCrawl = isCrawlCell(Math.floor(player.x / CELL), Math.floor(player.z / CELL));
+    player.crouch = input.crouch || !!keys['KeyC'] || inCrawl;
+    if (player.wasCrawl && !inCrawl && !keys['KeyC']) {
+      // sortie du passage : on se relève tout seul (l'intention d'accroupi ne colle pas)
+      input.crouch = false;
+      const bc = $('btn-crouch'); if (bc) bc.classList.remove('on');
+      player.crouch = false;
+    }
+    player.wasCrawl = inCrawl;
     const sprintKey = input.sprint || keys['ShiftLeft'] || keys['ShiftRight'];
     if (player.stamina <= 0.001) player.exhausted = true;
     if (player.exhausted && player.stamina >= 0.4) player.exhausted = false;
@@ -3626,4 +3645,4 @@ window.__BOOT_OK__ = true;
 const __be = document.getElementById('boot-error');
 if (__be) __be.classList.add('hidden');
 preloadModels();
-window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2), wardrobes: () => wardrobes, barricades: () => barricades, crawl: () => crawlCells, crate: () => shotgunCrate, items: () => items, valves: () => valves, props: () => realPropsGroup, solid: (c, r) => isSolidCell(c, r), cc: (c) => cellCenterX(c), cr: (r) => cellCenterZ(r), cellOf: (x, z) => [worldToCellX(x), worldToCellZ(z)], snd: () => SND, hide: () => nearestWardrobe() && hidePlayer(nearestWardrobe()), unhide: () => unhidePlayer(), fire: () => shoot(), tele: (x, z) => { player.x = x; player.z = z; }, shotgunOwned: () => shotgunRig.owned, shotgunAmmo: () => ({ mag: shotgunRig.mag, reserve: shotgunRig.reserve, reloading: shotgunRig.reloading, weapon: activeWeapon }), swap: () => switchWeapon(), bfs: (fc, fr, tc, tr, allow) => { const p = bfsPath(fc, fr, tc, tr, !!allow); return p ? p.length : null; } };
+window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2), wardrobes: () => wardrobes, barricades: () => barricades, crawl: () => crawlCells, crate: () => shotgunCrate, items: () => items, valves: () => valves, props: () => realPropsGroup, solid: (c, r) => isSolidCell(c, r), iscrawl: (c, r) => isCrawlCell(c, r), cc: (c) => cellCenterX(c), cr: (r) => cellCenterZ(r), cellOf: (x, z) => [worldToCellX(x), worldToCellZ(z)], snd: () => SND, hide: () => nearestWardrobe() && hidePlayer(nearestWardrobe()), unhide: () => unhidePlayer(), fire: () => shoot(), tele: (x, z) => { player.x = x; player.z = z; }, shotgunOwned: () => shotgunRig.owned, shotgunAmmo: () => ({ mag: shotgunRig.mag, reserve: shotgunRig.reserve, reloading: shotgunRig.reloading, weapon: activeWeapon }), swap: () => switchWeapon(), bfs: (fc, fr, tc, tr, allow) => { const p = bfsPath(fc, fr, tc, tr, !!allow); return p ? p.length : null; } };
