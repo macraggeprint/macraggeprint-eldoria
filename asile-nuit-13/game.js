@@ -87,6 +87,7 @@ let levelIdx = 0;
 let ROWS = 0, COLS = 0;
 let floorCells = [];
 let levelGroup = null;
+let realPropsGroup = null; // props GLB réalistes (rechargeable quand les modèles finissent de charger)
 let spawnCell = null, exitCell = null, valveCells = [];
 const items = [];
 const valves = [];
@@ -369,6 +370,8 @@ function buildLevel(idx) {
   const L = MAPS[levelIdx];
   ROWS = L.map.length; COLS = L.map[0].length;
   clearLevel();
+  realPropsGroup = new THREE.Group();
+  levelGroup.add(realPropsGroup);
   valveCells = [];
 
   scene.fog.density = L.fog;
@@ -433,16 +436,57 @@ function buildLevel(idx) {
   buildCrawlPasses();
   buildPuddles();
   buildShotgunCrate();
+  buildRealisticProps();
   buildDebris();
   buildDust();
   spawnLevelItems();
   if (levelIdx === 0) buildExitDoor(); else buildDrain();
 }
 
+// ---- textures de surface pour les meubles (grunge métal / bois sale) ----
+let _metalTex = null, _woodTex = null;
+function grungeTex(base, dark, kind) {
+  return makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+    noiseOver(ctx, w, h, 2600, 0.28);
+    stains(ctx, w, h, 16, dark);
+    if (kind === 'metal') {
+      // rayures + coulures de rouille
+      for (let i = 0; i < 26; i++) {
+        ctx.strokeStyle = `rgba(20,18,16,${0.10 + Math.random() * 0.2})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const x0 = Math.random() * w, y0 = Math.random() * h;
+        ctx.moveTo(x0, y0); ctx.lineTo(x0 + (Math.random() - 0.5) * 60, y0 + (Math.random() - 0.5) * 14);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 8; i++) {
+        const x = Math.random() * w;
+        const g = ctx.createLinearGradient(x, 0, x, h * 0.5);
+        g.addColorStop(0, 'rgba(96,54,26,0.35)'); g.addColorStop(1, 'rgba(96,54,26,0)');
+        ctx.fillStyle = g; ctx.fillRect(x, Math.random() * h * 0.4, 2 + Math.random() * 4, h * 0.5);
+      }
+    } else {
+      // veines de bois
+      for (let i = 0; i < 34; i++) {
+        ctx.strokeStyle = `rgba(22,14,8,${0.12 + Math.random() * 0.22})`;
+        ctx.lineWidth = 1 + Math.random() * 1.6;
+        ctx.beginPath();
+        const y0 = Math.random() * h;
+        ctx.moveTo(0, y0);
+        ctx.bezierCurveTo(w * 0.3, y0 + (Math.random() - 0.5) * 18, w * 0.7, y0 + (Math.random() - 0.5) * 18, w, y0 + (Math.random() - 0.5) * 10);
+        ctx.stroke();
+      }
+    }
+  });
+}
+
 // ---- props (meubles lourds) ----
 function buildProps() {
-  const propMat = new THREE.MeshStandardMaterial({ color: 0x4a3b28, roughness: 0.95 });
-  const metalMat = new THREE.MeshStandardMaterial({ color: 0x3a3f42, roughness: 0.5, metalness: 0.6 });
+  if (!_metalTex) { _metalTex = grungeTex('#3a3f42', 'rgba(24,20,16,0.55)', 'metal'); _metalTex.repeat.set(1.5, 1.5); }
+  if (!_woodTex) { _woodTex = grungeTex('#4a3b28', 'rgba(30,20,10,0.5)', 'wood'); _woodTex.repeat.set(1.2, 1.2); }
+  const propMat = new THREE.MeshStandardMaterial({ color: 0x8a7358, roughness: 0.92, map: _woodTex, bumpMap: _woodTex, bumpScale: 0.6 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x8f979c, roughness: 0.55, metalness: 0.65, map: _metalTex, bumpMap: _metalTex, bumpScale: 0.5 });
   const bagMat = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.7 });
   let n = 0;
   for (const s of floorCells) {
@@ -861,6 +905,87 @@ function openCrate(cr) {
   updateHUD();
 }
 
+// ---- props réalistes GLB : mur béton éventré + caisses militaires ----
+function buildRealisticProps() {
+  if (!realPropsGroup) return;
+  // recharge propre (les GLB arrivent souvent après le build du niveau)
+  while (realPropsGroup.children.length) realPropsGroup.remove(realPropsGroup.children[0]);
+  const rnd = wardRng(9101 + levelIdx * 733);
+  const nearBusy = (x, z) => wardrobes.some(w => Math.hypot(w.x - x, w.z - z) < CELL * 1.3) ||
+    (shotgunCrate && Math.hypot(shotgunCrate.x - x, shotgunCrate.z - z) < CELL * 1.3);
+  const cellBusy = (s) => isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r) ||
+    (exitCell && s.c === exitCell.c && s.r === exitCell.r) ||
+    (spawnCell && s.c === spawnCell.c && s.r === spawnCell.r) ||
+    valveCells.some(v => v.c === s.c && v.r === s.r) ||
+    nearBusy(cellCenterX(s.c), cellCenterZ(s.r));
+
+  // 1) mur éventré (béton + armatures, photoréaliste) plaqué contre 1-2 murs
+  const breachSrc = gltfCache.wallbreach;
+  if (breachSrc) {
+    const src = breachSrc.scene;
+    const b0 = new THREE.Box3().setFromObject(src);
+    const sz0 = b0.getSize(new THREE.Vector3());
+    const cands = floorCells.filter(s => s.ch === '.' &&
+      Math.abs(s.c - spawnCell.c) + Math.abs(s.r - spawnCell.r) > 7 && !cellBusy(s))
+      .sort(() => rnd() - 0.5);
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    let placed = 0;
+    const usedCells = [];
+    for (const s of cands) {
+      if (placed >= 2) break;
+      if (usedCells.some(u => Math.abs(u.c - s.c) + Math.abs(u.r - s.r) < 6)) continue;
+      const wd = dirs.find(([dc, dr]) => isSolidCell(s.c + dc, s.r + dr));
+      if (!wd) continue;
+      const cx = cellCenterX(s.c), cz = cellCenterZ(s.r);
+      const g = src.clone(true);
+      // natif : largeur 3.52 le long de Z, épaisseur 0.79 le long de X (face détaillée = −X, vérifiée visuellement), hauteur 2.58 sur Y
+      const sc = Math.min(2.7 / Math.max(sz0.y, 0.01), 2.8 / Math.max(sz0.z, 0.01));
+      g.scale.setScalar(sc);
+      g.updateMatrixWorld(true);
+      // on plaque le modèle contre le mur DÉTECTÉ, dos au mur, face détaillée vers le couloir
+      g.rotation.y = wd[0] === 1 ? 0 : wd[0] === -1 ? Math.PI : (wd[1] === 1 ? -Math.PI / 2 : Math.PI / 2);
+      g.updateMatrixWorld(true);
+      const b2 = new THREE.Box3().setFromObject(g);
+      const c2 = b2.getCenter(new THREE.Vector3());
+      // dos du modèle affleurant au plan du mur (centre décalé vers la chambre de depth/2) ; l'axe d'épaisseur natif est X
+      const depth = sz0.x * sc;
+      g.position.x += (cx + wd[0] * (CELL / 2 - 0.02 - depth / 2)) - c2.x;
+      g.position.z += (cz + wd[1] * (CELL / 2 - 0.02 - depth / 2)) - c2.z;
+      g.position.y += -b2.min.y;
+      g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      realPropsGroup.add(g);
+      usedCells.push({ c: s.c, r: s.r });
+      placed++;
+    }
+  }
+
+  // 2) caisses militaires réalistes éparpillées
+  const crateSrc = gltfCache.ammocrate;
+  if (crateSrc) {
+    const src = crateSrc.scene;
+    const b0 = new THREE.Box3().setFromObject(src);
+    const sz0 = b0.getSize(new THREE.Vector3());
+    const cands = floorCells.filter(s => s.ch === '.' &&
+      Math.abs(s.c - spawnCell.c) + Math.abs(s.r - spawnCell.r) > 4 && !cellBusy(s))
+      .sort(() => rnd() - 0.5).slice(0, 3);
+    for (const s of cands) {
+      const g = src.clone(true);
+      const want = 0.62 / Math.max(sz0.x, sz0.z, 0.01);
+      g.scale.setScalar(want);
+      g.updateMatrixWorld(true);
+      const b2 = new THREE.Box3().setFromObject(g);
+      const c2 = b2.getCenter(new THREE.Vector3());
+      g.position.set(0, 0, 0);
+      g.position.x = cellCenterX(s.c) + (rnd() - 0.5) * 1.2 - c2.x;
+      g.position.z = cellCenterZ(s.r) + (rnd() - 0.5) * 1.2 - c2.z;
+      g.position.y = -b2.min.y;
+      g.rotation.y = rnd() * Math.PI * 2;
+      g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      realPropsGroup.add(g);
+    }
+  }
+}
+
 // ---- flaques d'eau (plus denses aux douches) ----
 function buildPuddles() {
   const rnd = wardRng(5150 + levelIdx * 911);
@@ -935,25 +1060,49 @@ function buildDebris() {
   const ceilDebrisMat = new THREE.MeshStandardMaterial({ color: 0x8a887e, roughness: 1 });
   const rnd = floorCells.filter(s => s.ch === '.');
 
-  const place = (mesh, s, spread, y) => {
+  const place = (mesh, s, spread, y, target) => {
     mesh.position.x = cellCenterX(s.c) + (Math.random() - 0.5) * spread;
     mesh.position.z = cellCenterZ(s.r) + (Math.random() - 0.5) * spread;
     mesh.position.y = y;
     mesh.rotation.y = Math.random() * Math.PI * 2;
-    levelGroup.add(mesh);
+    (target || levelGroup).add(mesh);
   };
 
-  // tas de gravats
+  // tas de gravats — vrais morceaux de débris GLB (suie, terre, plaques tordues, éclats) si dispo
+  const debrisSrc = gltfCache.debris;
+  const debrisNodes = debrisSrc ? debrisSrc.scene.children.filter(ch => ch.isMesh || ch.children.length) : [];
   for (let i = 0; i < 22; i++) {
     const s = rnd[Math.floor(Math.random() * rnd.length)];
     const pile = new THREE.Group();
-    const nRocks = 3 + Math.floor(Math.random() * 4);
-    for (let k = 0; k < nRocks; k++) {
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08 + Math.random() * 0.14, 0), Math.random() < 0.5 ? rockMat : rockMat2);
-      rock.position.set((Math.random() - 0.5) * 0.5, 0.05 + Math.random() * 0.1, (Math.random() - 0.5) * 0.5);
-      rock.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-      rock.castShadow = true;
-      pile.add(rock);
+    if (debrisNodes.length) {
+      const nRocks = 2 + Math.floor(Math.random() * 3);
+      for (let k = 0; k < nRocks; k++) {
+        const node = debrisNodes[Math.floor(Math.random() * debrisNodes.length)].clone(true);
+        const b = new THREE.Box3().setFromObject(node);
+        const sz = b.getSize(new THREE.Vector3());
+        const want = 0.16 + Math.random() * 0.24;
+        node.scale.setScalar(want / Math.max(sz.x, sz.y, sz.z, 0.01));
+        node.updateMatrixWorld(true);
+        const b2 = new THREE.Box3().setFromObject(node);
+        node.position.y = -b2.min.y + 0.01;
+        node.position.x = (Math.random() - 0.5) * 0.55;
+        node.position.z = (Math.random() - 0.5) * 0.55;
+        node.rotation.y = Math.random() * Math.PI * 2;
+        node.rotation.z = (Math.random() - 0.5) * 0.5;
+        node.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        pile.add(node);
+      }
+      place(pile, s, 2.0, 0, realPropsGroup);
+      continue;
+    } else {
+      const nRocks = 3 + Math.floor(Math.random() * 4);
+      for (let k = 0; k < nRocks; k++) {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08 + Math.random() * 0.14, 0), Math.random() < 0.5 ? rockMat : rockMat2);
+        rock.position.set((Math.random() - 0.5) * 0.5, 0.05 + Math.random() * 0.1, (Math.random() - 0.5) * 0.5);
+        rock.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+        rock.castShadow = true;
+        pile.add(rock);
+      }
     }
     place(pile, s, 2.0, 0);
   }
@@ -1036,9 +1185,20 @@ function spawnLevelItems() {
   const steelMat = new THREE.MeshStandardMaterial({ color: 0x8a8f94, roughness: 0.35, metalness: 0.85 });
 
   // fusibles (niveau 1) : corps BLANC lumineux + capsules métalliques, très visibles
+  // dispersés : un par quadrant de la carte (jamais tous du même côté)
   const fuseCount = levelIdx === 0 ? FUSES_NEEDED : 0;
+  const midC = COLS / 2, midR = ROWS / 2;
+  const quads = [[0, 0], [1, 0], [0, 1], [1, 1]].sort(() => Math.random() - 0.5);
   for (let i = 0; i < fuseCount; i++) {
-    const s = pick(4, taken); taken.push(s);
+    let s = null;
+    for (let tries = 0; tries < 400 && !s; tries++) {
+      const q = quads[i % 4];
+      const c0 = candidates.filter(c0s => ((c0s.c < midC ? 0 : 1) === q[0]) && ((c0s.r < midR ? 0 : 1) === q[1]) &&
+        taken.every(t => Math.abs(t.c - c0s.c) + Math.abs(t.r - c0s.r) >= 4));
+      if (c0.length) s = c0[Math.floor(Math.random() * c0.length)];
+    }
+    if (!s) s = pick(4, taken);
+    taken.push(s);
     const g = new THREE.Group();
     const fuseMat = new THREE.MeshStandardMaterial({ color: 0xf7f7f0, emissive: 0xffffff, emissiveIntensity: 0.5, roughness: 0.3 });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.16, 12), fuseMat);
@@ -1328,6 +1488,7 @@ function applyShotgunModel() {
 function switchWeapon() {
   if (!shotgunRig.owned) return;
   activeWeapon = activeWeapon === 'pistol' ? 'shotgun' : 'pistol';
+  if (activeWeapon === 'pistol') playPistolClip('swap');
   if (gunGroup) gunGroup.visible = activeWeapon === 'pistol';
   if (shotgunGroup) shotgunGroup.visible = activeWeapon === 'shotgun';
   gunRig.reloading = 0; shotgunRig.reloading = 0;
@@ -1435,6 +1596,7 @@ function shoot() {
   if (gunRig.reloading > 0) return;
   if (gunRig.mag <= 0) {
     playNoise(0.05, 2500, 0.08, 'highpass');
+    playPistolClip('empty');
     tryReload();
     return;
   }
@@ -1442,6 +1604,7 @@ function shoot() {
   gunRig.recoil = 1;
   gunRig.flashTimer = 0.06;
   camShake = 1;
+  playPistolClip('fire');
   gunshotSound();
   ejectShell();
   emitNoise(player.x, player.z, 22);
@@ -1494,11 +1657,24 @@ function tryReload() {
   }
   if (gunRig.reloading > 0 || gunRig.mag >= gunRig.magSize || gunRig.reserve <= 0) return;
   gunRig.reloading = 1.7;
+  const dur = playPistolClip('reload');
+  if (dur > 0 && pistolActions) {
+    // synchronise l'animation de rechargement (2.29 s natives) sur la durée du jeu (1.7 s)
+    const name = Object.keys(pistolActions).find(n => /herladen|reload/i.test(n));
+    if (name) pistolActions[name].timeScale = dur / 1.7;
+  }
   playSample('reload', { vol: 0.45 });
   playNoise(0.08, 1800, 0.12, 'highpass');
   setTimeout(() => playNoise(0.07, 2400, 0.1, 'highpass'), 850);
 }
 function updateGun(dt) {
+  if (pistolMixer) {
+    if (pistolOneShot > 0) {
+      pistolOneShot -= dt;
+      if (pistolOneShot <= 0) playPistolClip('idle');
+    }
+    pistolMixer.update(dt);
+  }
   if (gunRig.reloading <= 0 && gunRig.mag <= 0 && gunRig.reserve > 0) tryReload();
   gunRig.recoil *= Math.exp(-dt * 11);
   if (gunRig.flashTimer > 0) {
@@ -1665,9 +1841,22 @@ const MODEL_FILES = {
     'https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Models@main/2.0/Fox/glTF-Binary/Fox.glb',
     'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/main/2.0/Fox/glTF-Binary/Fox.glb',
   ],
+  debris: [
+    'models/debris-chunks.glb',
+    'https://raw.githubusercontent.com/macraggeprint/macraggeprint-eldoria/vibe/asile-horror-3d-1f3f11/asile-nuit-13/models/debris-chunks.glb',
+  ],
+  wallbreach: [
+    'models/wall-breach.glb',
+    'https://raw.githubusercontent.com/macraggeprint/macraggeprint-eldoria/vibe/asile-horror-3d-1f3f11/asile-nuit-13/models/wall-breach.glb',
+  ],
+  ammocrate: [
+    'models/ammo-crate.glb',
+    'https://raw.githubusercontent.com/macraggeprint/macraggeprint-eldoria/vibe/asile-horror-3d-1f3f11/asile-nuit-13/models/ammo-crate.glb',
+  ],
   pistol: [
+    'models/m1911-pistol.glb',
+    'https://raw.githubusercontent.com/macraggeprint/macraggeprint-eldoria/vibe/asile-horror-3d-1f3f11/asile-nuit-13/models/m1911-pistol.glb',
     'models/Pistol.glb',
-    'https://raw.githubusercontent.com/macraggeprint/macraggeprint-eldoria/vibe/asile-horror-3d-1f3f11/asile-nuit-13/models/Pistol.glb',
     'https://raw.githubusercontent.com/devloglogan/MultiplayerFPSTutorial/main/models/Pistol.glb',
   ],
   shotgun: [
@@ -1698,9 +1887,11 @@ function preloadModels() {
       MODEL_SKCLONE = skClone;
       const EMBED = (typeof window !== 'undefined' && window.__EMBED__) || {};
       for (const k of Object.keys(MODEL_FILES)) gltfCache[k] = await loadGLBChain([EMBED[k], ...MODEL_FILES[k]].filter(Boolean));
-    } catch (err) { gltfCache.vestige2 = gltfCache.vestige = gltfCache.crawler = gltfCache.pistol = gltfCache.shotgun = null; }
+    } catch (err) { for (const k of Object.keys(MODEL_FILES)) gltfCache[k] = null; }
     applyPistolModel();
     applyShotgunModel();
+    // les props GLB réalistes peuvent arriver après le build du niveau — on les (re)place
+    if (realPropsGroup) buildRealisticProps();
     return gltfCache;
   })();
   return modelsPromise;
@@ -1727,7 +1918,13 @@ function instantiateModel(type, opts) {
     if (o.isMesh) {
       o.castShadow = true;
       o.material = o.material.clone();
+      // un matériau 100 % métallique sans environment map rend NOIR sous une lampe — dé-métalliser
+      if (o.material.isMeshStandardMaterial && o.material.metalness > 0.6) {
+        o.material.metalness = 0.3;
+        o.material.roughness = Math.max(o.material.roughness, 0.55);
+      }
       o.material.color.multiply(tint);
+      if (opts.emissive && o.material.isMeshStandardMaterial) { o.material.emissive.set(opts.emissive); o.material.emissiveIntensity = 0.5; }
     }
   });
   const group = new THREE.Group();
@@ -1735,9 +1932,14 @@ function instantiateModel(type, opts) {
   group.updateMatrixWorld(true);
   if (opts.eyes) {
     const b3 = new THREE.Box3().setFromObject(group);
-    const glow = glowSprite(opts.eyesColor, type === 'crawler' ? 0.34 : 0.45);
+    const glow = glowSprite(opts.eyesColor, type === 'crawler' ? 0.34 : (opts.eyeScale || 0.45));
     glow.position.set(0, b3.max.y * (type === 'crawler' ? 0.88 : 0.93), b3.max.z * (opts.eyeFront === -1 ? -0.85 : 0.85));
     group.add(glow);
+    if (opts.eyeLight) {
+      const el = new THREE.PointLight(0xff2a1a, 0.6, 5.5, 2);
+      el.position.copy(glow.position);
+      group.add(el);
+    }
   }
   const mixer = new THREE.AnimationMixer(obj);
   const actions = {};
@@ -1747,8 +1949,8 @@ function instantiateModel(type, opts) {
 function buildMonsterModel(type) {
   let m = null;
   if (type === 'vestige') {
-    m = instantiateModel('vestige2', { height: 1.95, rotY: 0, tint: 0xffffff, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1 })
-      || instantiateModel('vestige', { height: 1.95, tint: 0x8f867c, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1 });
+    m = instantiateModel('vestige2', { height: 1.95, rotY: 0, tint: 0xffffff, emissive: 0x191512, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1, eyeScale: 0.62, eyeLight: true })
+      || instantiateModel('vestige', { height: 1.95, tint: 0x8f867c, emissive: 0x191512, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1, eyeScale: 0.62, eyeLight: true });
   } else if (type === 'watcher') {
     m = instantiateModel('vestige', { height: 1.85, tint: 0x8f978c, eyes: true, eyesColor: 'rgba(235,235,255,1)', eyeFront: 1 });
   } else {
@@ -1801,13 +2003,42 @@ function playerSees(m) {
 function updateWatcherAI(m, dt, dist) {
   const seen = playerSees(m);
   m.frozen = seen;
+  if (!player.hidden) {
+    m.hiddenT = 0;
+    m.lastKnown = { x: player.x, z: player.z };
+  } else {
+    m.hiddenT = (m.hiddenT || 0) + dt;
+  }
   let spd = 0;
   if (!seen) {
-    m.pathTimer = (m.pathTimer || 0) - dt;
-    if (m.pathTimer <= 0 || !m.path.length) {
-      const p = bfsPath(worldToCellX(m.x), worldToCellZ(m.z), worldToCellX(player.x), worldToCellZ(player.z), false);
-      if (p) m.path = p;
-      m.pathTimer = 0.5;
+    // joueur caché : il va au dernier point connu, fouille un peu, puis part rôder LOIN
+    const arrivedKnown = !m.lastKnown || Math.hypot(m.lastKnown.x - m.x, m.lastKnown.z - m.z) < 1.6;
+    const lost = player.hidden && (m.hiddenT > 8 || arrivedKnown);
+    if (lost) {
+      if (!m.path.length && (m.wanderT === undefined || m.wanderT <= 0)) {
+        const pc = worldToCellX(player.x), pr = worldToCellZ(player.z);
+        let far = null, farD = -1;
+        for (let i = 0; i < 60; i++) {
+          const s = floorCells[Math.floor(Math.random() * floorCells.length)];
+          if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r)) continue;
+          const d = Math.abs(s.c - pc) + Math.abs(s.r - pr);
+          if (d > farD) { farD = d; far = s; }
+        }
+        if (far && farD >= 7) {
+          const p = bfsPath(worldToCellX(m.x), worldToCellZ(m.z), far.c, far.r, false);
+          if (p) m.path = p;
+        }
+        m.wanderT = 7;
+      }
+      m.wanderT -= dt;
+    } else {
+      m.pathTimer = (m.pathTimer || 0) - dt;
+      if (m.pathTimer <= 0 || !m.path.length) {
+        const t = m.lastKnown || { x: player.x, z: player.z };
+        const p = bfsPath(worldToCellX(m.x), worldToCellZ(m.z), worldToCellX(t.x), worldToCellZ(t.z), false);
+        if (p) m.path = p;
+        m.pathTimer = 0.5;
+      }
     }
     let mvx = 0, mvz = 0;
     if (m.path.length) {
@@ -1816,8 +2047,11 @@ function updateWatcherAI(m, dt, dist) {
       if (wd < 0.35) m.path.shift();
       else { mvx = wdx / wd; mvz = wdz / wd; }
     } else if (dist > 0.001) {
-      // pas de chemin BFS : avance directement vers le joueur
-      mvx = dx / dist; mvz = dz / dist;
+      // pas de chemin BFS : avance directement vers la cible connue
+      const tx = (m.lastKnown && !lost) ? m.lastKnown.x : player.x;
+      const tz = (m.lastKnown && !lost) ? m.lastKnown.z : player.z;
+      const ddx = tx - m.x, ddz = tz - m.z, dd = Math.hypot(ddx, ddz) || 1;
+      mvx = ddx / dd; mvz = ddz / dd;
     }
     spd = Math.hypot(mvx, mvz) * m.speed;
     m.x += mvx * m.speed * dt;
@@ -1852,7 +2086,7 @@ function updateWatcherAI(m, dt, dist) {
     playNoise(0.05, 500 + Math.random() * 400, Math.max(0.02, 0.14 - dist * 0.01), 'bandpass');
   }
   updateWatcherAnim(m, spd, dt, seen);
-  if (dist < m.catchDist && player.alive && scareTimer <= 0) {
+  if (dist < m.catchDist && player.alive && scareTimer <= 0 && (!player.hidden || m.hiddenT < 2.5)) {
     if (player.hidden) {
       player.hidden = false;
       stopSample('breath');
@@ -1887,23 +2121,64 @@ function updateWatcherAnim(m, spd, dt, frozen) {
   m.model.mixer.update(frozen ? 0 : dt);
   m.model.group.position.set(m.x, 0, m.z);
 }
+let pistolMixer = null, pistolActions = null, pistolCur = null, pistolOneShot = 0;
+function playPistolClip(kind) {
+  if (!pistolMixer || !pistolActions) return 0;
+  const rx = { fire: /schot|fire/i, reload: /herladen|reload/i, idle: /rust|idle/i, empty: /leeg|empty/i, swap: /wisselen|switch/i };
+  const re = rx[kind];
+  const name = Object.keys(pistolActions).find(n => re.test(n));
+  if (!name) return 0;
+  const a = pistolActions[name];
+  if (kind === 'idle') {
+    if (pistolCur !== name) { a.reset().fadeIn(0.18).play(); pistolCur = name; }
+    return 0;
+  }
+  a.reset().setLoop(THREE.LoopOnce, 1).clampWhenFinished = true;
+  a.fadeIn(0.03).play();
+  pistolCur = name;
+  const dur = a.getClip().duration || 0.3;
+  pistolOneShot = dur;
+  return dur;
+}
 function applyPistolModel() {
   if (pistolApplied || !gltfCache.pistol || !gunGroup) return;
   pistolApplied = true;
   while (gunGroup.children.length) gunGroup.remove(gunGroup.children[0]);
+  pistolMixer = null; pistolActions = null; pistolCur = null; pistolOneShot = 0;
   const obj = gltfCache.pistol.scene.clone(true);
   const box = new THREE.Box3().setFromObject(obj);
   const size = box.getSize(new THREE.Vector3());
   obj.scale.setScalar(0.34 / Math.max(size.x, size.y, size.z, 0.001));
   if (size.y >= size.x && size.y >= size.z) obj.rotation.x = -Math.PI / 2;
-  else if (size.x > size.z) obj.rotation.y = Math.PI / 2;
+  else if (size.x > size.z) {
+    // M1911 (animé) : crosse côté +X, canon vers -X → rotation -π/2 pour canon vers -Z (l'avant)
+    const isM1911 = (gltfCache.pistol.animations || []).length > 0;
+    obj.rotation.y = isM1911 ? -Math.PI / 2 : Math.PI / 2;
+  }
   obj.updateMatrixWorld(true);
   const b2 = new THREE.Box3().setFromObject(obj);
   const c2 = b2.getCenter(new THREE.Vector3());
   obj.position.sub(c2);
   obj.position.z = -0.08;
-  obj.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
+  obj.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = false; o.frustumCulled = false;
+      // dé-métallisation : metalness 1 sans envMap = pistolet noir invisible
+      o.material = o.material.clone();
+      if (o.material.isMeshStandardMaterial) {
+        o.material.metalness = Math.min(o.material.metalness, 0.4);
+        o.material.roughness = Math.max(o.material.roughness, 0.5);
+      }
+    }
+  });
   gunGroup.add(obj);
+  const clips = gltfCache.pistol.animations || [];
+  if (clips.length) {
+    pistolMixer = new THREE.AnimationMixer(obj);
+    pistolActions = {};
+    for (const clip of clips) pistolActions[clip.name] = pistolMixer.clipAction(clip);
+    playPistolClip('idle');
+  }
   gunSlide = null;
   gunFlash = glowSprite('rgba(255,220,120,1)', 0.3);
   gunFlash.position.set(0, 0.04, -0.28);
@@ -2047,14 +2322,28 @@ function updateMonsterAI(m, dt) {
   let target = null, speed = m.speed;
   if (m.state === 'chase') {
     speed = m.chaseSpeed;
-    target = { c: worldToCellX(player.x), r: worldToCellZ(player.z) };
+    // joueur caché : il ne sait plus où tu es — il rejoint le dernier point connu, pas ta cachette
+    const t = (player.hidden && m.lastKnown) ? m.lastKnown : { x: player.x, z: player.z };
+    target = { c: worldToCellX(t.x), r: worldToCellZ(t.z) };
   } else if (m.state === 'search' && m.lastKnown) {
     speed = m.speed * 1.45;
     target = { c: worldToCellX(m.lastKnown.x), r: worldToCellZ(m.lastKnown.z) };
   } else {
     if (!m.path || m.path.length === 0) {
-      const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-      if (!isBarricadeCell(s.c, s.r) && (m.type === 'crawler' || !isCrawlCell(s.c, s.r))) target = { c: s.c, r: s.r };
+      // patrouille : privilégie les zones LOIN du joueur (pas de camping autour de l'armoire)
+      const pc = worldToCellX(player.x), pr = worldToCellZ(player.z);
+      let far = null, farD = -1;
+      for (let i = 0; i < 60; i++) {
+        const s = floorCells[Math.floor(Math.random() * floorCells.length)];
+        if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || (m.type !== 'crawler' && isCrawlCell(s.c, s.r))) continue;
+        const d = Math.abs(s.c - pc) + Math.abs(s.r - pr);
+        if (d > farD) { farD = d; far = s; }
+      }
+      if (far && farD >= (player.hidden ? 7 : 4)) target = { c: far.c, r: far.r };
+      if (!target) {
+        const s = floorCells[Math.floor(Math.random() * floorCells.length)];
+        if (!isBarricadeCell(s.c, s.r) && (m.type === 'crawler' || !isCrawlCell(s.c, s.r))) target = { c: s.c, r: s.r };
+      }
     }
   }
 
@@ -3337,4 +3626,4 @@ window.__BOOT_OK__ = true;
 const __be = document.getElementById('boot-error');
 if (__be) __be.classList.add('hidden');
 preloadModels();
-window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2), wardrobes: () => wardrobes, barricades: () => barricades, crawl: () => crawlCells, crate: () => shotgunCrate, items: () => items, valves: () => valves, snd: () => SND, hide: () => nearestWardrobe() && hidePlayer(nearestWardrobe()), unhide: () => unhidePlayer(), fire: () => shoot(), tele: (x, z) => { player.x = x; player.z = z; }, shotgunOwned: () => shotgunRig.owned, shotgunAmmo: () => ({ mag: shotgunRig.mag, reserve: shotgunRig.reserve, reloading: shotgunRig.reloading, weapon: activeWeapon }), swap: () => switchWeapon(), bfs: (fc, fr, tc, tr, allow) => { const p = bfsPath(fc, fr, tc, tr, !!allow); return p ? p.length : null; } };
+window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2), wardrobes: () => wardrobes, barricades: () => barricades, crawl: () => crawlCells, crate: () => shotgunCrate, items: () => items, valves: () => valves, props: () => realPropsGroup, solid: (c, r) => isSolidCell(c, r), cc: (c) => cellCenterX(c), cr: (r) => cellCenterZ(r), cellOf: (x, z) => [worldToCellX(x), worldToCellZ(z)], snd: () => SND, hide: () => nearestWardrobe() && hidePlayer(nearestWardrobe()), unhide: () => unhidePlayer(), fire: () => shoot(), tele: (x, z) => { player.x = x; player.z = z; }, shotgunOwned: () => shotgunRig.owned, shotgunAmmo: () => ({ mag: shotgunRig.mag, reserve: shotgunRig.reserve, reloading: shotgunRig.reloading, weapon: activeWeapon }), swap: () => switchWeapon(), bfs: (fc, fr, tc, tr, allow) => { const p = bfsPath(fc, fr, tc, tr, !!allow); return p ? p.length : null; } };
