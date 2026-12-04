@@ -316,6 +316,9 @@ const MAPS = [
   },
 ];
 
+// grilles mutables (les salles verrouillees v13 scellent des cellules en murs)
+for (const L of MAPS) if (typeof L.map[0] === 'string') L.map = L.map.map(r => r.split(''));
+
 const CELL = 3, WALL_H = 3.4;
 const FUSES_NEEDED = 4, VALVES_NEEDED = 3;
 
@@ -367,7 +370,7 @@ function lineOfSight(x1, z1, x2, z2) {
 }
 
 function bfsPath(fromC, fromR, toC, toR, allowCrawl = false) {
-  if (isSolidCell(toC, toR) || isBarricadeCell(toC, toR) || (!allowCrawl && isCrawlCell(toC, toR)) || isSolidCell(fromC, fromR)) return null;
+  if (isSolidCell(toC, toR) || isBarricadeCell(toC, toR) || (!allowCrawl && isCrawlCell(toC, toR)) || isSolidCell(fromC, fromR) || isLockedRoomCell(toC, toR)) return null;
   const key = (c, r) => r * COLS + c;
   const startK = key(fromC, fromR), goalK = key(toC, toR);
   if (startK === goalK) return [];
@@ -389,7 +392,7 @@ function bfsPath(fromC, fromR, toC, toR, allowCrawl = false) {
     }
     for (const [dc, dr] of dirs) {
       const nc = c + dc, nr = r + dr, nk = key(nc, nr);
-      if (isSolidCell(nc, nr) || isBarricadeCell(nc, nr) || (!allowCrawl && isCrawlCell(nc, nr)) || prev.has(nk)) continue;
+      if (isSolidCell(nc, nr) || isBarricadeCell(nc, nr) || (!allowCrawl && isCrawlCell(nc, nr)) || isLockedRoomCell(nc, nr) || prev.has(nk)) continue;
       prev.set(nk, k);
       q.push([nc, nr]);
     }
@@ -608,6 +611,8 @@ function clearLevel() {
   barricades.length = 0;
   crawlCells.length = 0;
   shotgunCrate = null;
+  lockedDoors.length = 0;
+  lockedRoomCells.clear();
   for (const m of monsters) scene.remove(m.model.group);
   monsters.length = 0;
 }
@@ -620,6 +625,8 @@ function buildLevel(idx) {
   realPropsGroup = new THREE.Group();
   levelGroup.add(realPropsGroup);
   valveCells = [];
+
+  sealLockedRooms();
 
   scene.fog.density = L.fog;
   if (!hemiLight) { hemiLight = new THREE.HemisphereLight(0x2a2f38, 0x0a0a0c, L.hemi); scene.add(hemiLight); }
@@ -681,12 +688,14 @@ function buildLevel(idx) {
   buildWardrobes();
   buildBarricades();
   buildCrawlPasses();
+  buildLockedDoorMeshes();
   buildPuddles();
   buildShotgunCrate();
   buildRealisticProps();
   buildDebris();
   buildDust();
   spawnLevelItems();
+  spawnKeysAndLoot();
   if (levelIdx === 0) buildExitDoor(); else buildDrain();
 }
 
@@ -840,6 +849,7 @@ function buildWardrobes() {
     !(spawnCell && s.c === spawnCell.c && s.r === spawnCell.r) &&
     !(exitCell && s.c === exitCell.c && s.r === exitCell.r) &&
     !valveCells.some(v => v.c === s.c && v.r === s.r) &&
+    !isLockedRoomCell(s.c, s.r) && !isDoorCell(s.c, s.r) &&
     [[1,0],[-1,0],[0,1],[0,-1]].some(([dc, dr]) => isSolidCell(s.c + dc, s.r + dr)));
   const taken = [];
   const n = 5;
@@ -948,6 +958,7 @@ function buildBarricades() {
     !(spawnCell && s.c === spawnCell.c && s.r === spawnCell.r) &&
     !(exitCell && s.c === exitCell.c && s.r === exitCell.r) &&
     !valveCells.some(v => v.c === s.c && v.r === s.r) &&
+    !isLockedRoomCell(s.c, s.r) && !isDoorCell(s.c, s.r) &&
     ((isSolidCell(s.c - 1, s.r) && isSolidCell(s.c + 1, s.r)) ||
      (isSolidCell(s.c, s.r - 1) && isSolidCell(s.c, s.r + 1))));
   const n = 4 + Math.floor(rnd() * 3);
@@ -1023,6 +1034,7 @@ function buildCrawlPasses() {
     !valveCells.some(v => v.c === s.c && v.r === s.r) &&
     !barricades.some(b => b.c === s.c && b.r === s.r) &&
     !wardrobes.some(w => Math.hypot(w.x - cellCenterX(s.c), w.z - cellCenterZ(s.r)) < CELL) &&
+    !isLockedRoomCell(s.c, s.r) && !isDoorCell(s.c, s.r) &&
     ((isSolidCell(s.c - 1, s.r) && isSolidCell(s.c + 1, s.r)) ||
      (isSolidCell(s.c, s.r - 1) && isSolidCell(s.c, s.r + 1))));
   const n = 2 + Math.floor(rnd() * 2);
@@ -1063,6 +1075,299 @@ function isCrawlCell(c, r) {
   return false;
 }
 
+
+// ============================================================
+//  SALLES VERROUILLÉES + CLÉS (v13)
+// ============================================================
+const DOOR_LABELS = ['INFIRMERIE', 'RÉSERVE', 'ARCHIVES', 'MORGUE'];
+const lockedDoors = [];
+const lockedRoomCells = new Set();
+const lrKey = (c, r) => c + ',' + r;
+function isDoorCell(c, r) { for (const d of lockedDoors) if (d.locked && d.c === c && d.r === r) return true; return false; }
+function isLockedRoomCell(c, r) { return lockedRoomCells.has(lrKey(c, r)); }
+
+// vérifie que toutes les cases non-mur restent joignables depuis le spawn
+function gridFloodAll() {
+  const grid = MAPS[levelIdx].map;
+  let sc = -1, sr = -1;
+  for (let r = 0; r < ROWS && sc < 0; r++) for (let c = 0; c < COLS; c++) if (grid[r][c] === 'S') { sc = c; sr = r; break; }
+  if (sc < 0) return true;
+  const seen = new Set([lrKey(sc, sr)]);
+  const q = [[sc, sr]];
+  while (q.length) {
+    const cur = q.pop();
+    for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nc = cur[0] + dc, nr = cur[1] + dr;
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || grid[nr][nc] === '#') continue;
+      const k = lrKey(nc, nr);
+      if (!seen.has(k)) { seen.add(k); q.push([nc, nr]); }
+    }
+  }
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++)
+    if (grid[r][c] !== '#' && !seen.has(lrKey(c, r))) return false;
+  return true;
+}
+
+// creuse 1 (niveau 1) ou 2 (niveau 2) salles verrouillées dans les blocs de murs,
+// avec UNE seule porte d'accès (les autres débouchés sont murés, connexité vérifiée + revert)
+function sealLockedRooms() {
+  lockedDoors.length = 0;
+  lockedRoomCells.clear();
+  const grid = MAPS[levelIdx].map;
+  const rnd = wardRng(3313 + levelIdx * 4441);
+  let sc = 0, sr = 0;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r][c] === 'S') { sc = c; sr = r; }
+  const want = levelIdx === 0 ? 1 : 2;
+  const placed = [];
+  const anchors = [];
+  for (let r = 2; r + 4 < ROWS - 1; r++) for (let c = 2; c + 5 < COLS - 1; c++) anchors.push({ c, r });
+  for (let i = anchors.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = anchors[i]; anchors[i] = anchors[j]; anchors[j] = t; }
+  const sizes = [[4, 3], [3, 4], [3, 3]];
+  for (const a of anchors) {
+    if (lockedDoors.length >= want) break;
+    for (const [w, h] of sizes) {
+      if (lockedDoors.length >= want) break;
+      const c0 = a.c, r0 = a.r;
+      if (c0 + w > COLS - 1 || r0 + h > ROWS - 1) continue;
+      const ccx = c0 + (w - 1) / 2, ccr = r0 + (h - 1) / 2;
+      if (Math.abs(ccx - sc) + Math.abs(ccr - sr) < 8) continue;
+      if (placed.some(p => Math.abs(p.ccx - ccx) + Math.abs(p.ccr - ccr) < 7)) continue;
+      // intérieur : pas de S/E/V, peu de sol existant
+      let floorCount = 0, bad = false;
+      const interior = [];
+      for (let rr = r0; rr < r0 + h && !bad; rr++) for (let cc = c0; cc < c0 + w; cc++) {
+        const ch = grid[rr][cc];
+        if (ch === 'S' || ch === 'E' || ch === 'V') { bad = true; break; }
+        if (ch === '.') floorCount++;
+        interior.push({ c: cc, r: rr });
+      }
+      if (bad || floorCount > 5) continue;
+      // anneau : pas de S/E/V (on risque de murer une case de l'anneau)
+      let ringBad = false;
+      for (let rr = r0 - 1; rr <= r0 + h && !ringBad; rr++) for (let cc = c0 - 1; cc <= c0 + w; cc++) {
+        if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS) continue;
+        if (rr >= r0 && rr < r0 + h && cc >= c0 && cc < c0 + w) continue;
+        const ch = grid[rr][cc];
+        if (ch === 'S' || ch === 'E' || ch === 'V') { ringBad = true; break; }
+      }
+      if (ringBad) continue;
+      // creuser + murer toutes les sorties sauf une (essaie chaque sortie comme porte)
+      const saved = {};
+      const save = (c, r) => { saved[c + ',' + r] = grid[r][c]; };
+      for (const s of interior) { save(s.c, s.r); grid[s.r][s.c] = '.'; }
+      const exits = [];
+      for (const s of interior) for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const nc = s.c + dc, nr = s.r + dr;
+        if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
+        if (nc >= c0 && nc < c0 + w && nr >= r0 && nr < r0 + h) continue;
+        const ch = grid[nr][nc];
+        if (ch !== '.' && ch !== 'S' && ch !== 'E' && ch !== 'V') continue;
+        if (!exits.some(e => e.c === nc && e.r === nr)) exits.push({ c: nc, r: nr });
+      }
+      if (exits.length < 1) { for (const k in saved) { const p = k.split(','); grid[+p[1]][+p[0]] = saved[k]; } continue; }
+      let done = false, door = null;
+      for (const cand of exits) {
+        const walled = [];
+        for (const e of exits) {
+          if (e.c === cand.c && e.r === cand.r) continue;
+          save(e.c, e.r); grid[e.r][e.c] = '#'; walled.push(e);
+        }
+        for (const s of interior) grid[s.r][s.c] = '#';
+        const floodOk = gridFloodAll();
+        for (const s of interior) grid[s.r][s.c] = '.';
+        if (floodOk) { done = true; door = cand; break; }
+        for (const e of walled) grid[e.r][e.c] = saved[e.c + ',' + e.r];
+      }
+      if (!done) { for (const k in saved) { const p = k.split(','); grid[+p[1]][+p[0]] = saved[k]; } continue; }
+      const adj = interior.find(s => Math.abs(s.c - door.c) + Math.abs(s.r - door.r) === 1);
+      lockedDoors.push({
+        id: 'door' + levelIdx + '_' + lockedDoors.length,
+        label: DOOR_LABELS[lockedDoors.length + levelIdx * 2] || DOOR_LABELS[lockedDoors.length],
+        c: door.c, r: door.r,
+        x: cellCenterX(door.c), z: cellCenterZ(door.r),
+        outDir: { dc: adj.c - door.c, dr: adj.r - door.r },
+        cells: interior,
+        locked: true, pivot: null, baseRotY: 0, openDelta: Math.PI / 2, glint: null, animT: 0
+      });
+      for (const s of interior) lockedRoomCells.add(lrKey(s.c, s.r));
+      placed.push({ ccx, ccr });
+    }
+  }
+}
+
+// portes métal visibles : cadre + panneau inférieur plein + barreaux + serrure laiton
+function buildLockedDoorMeshes() {
+  for (const d of lockedDoors) {
+    const steel = new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.45, metalness: 0.85 });
+    const steel2 = new THREE.MeshStandardMaterial({ color: 0x33373c, roughness: 0.55, metalness: 0.8 });
+    const brass = new THREE.MeshStandardMaterial({ color: 0xb9985a, roughness: 0.3, metalness: 0.9 });
+    const W = 2.7, H = 2.5;
+    let hx, hz, baseRotY, openDelta;
+    if (d.outDir.dr !== 0) { hx = d.x - 1.45; hz = d.z + d.outDir.dr * 1.5; baseRotY = 0; openDelta = -d.outDir.dr * Math.PI / 2; }
+    else { hx = d.x + d.outDir.dc * 1.5; hz = d.z - 1.45; baseRotY = -Math.PI / 2; openDelta = d.outDir.dc * Math.PI / 2; }
+    const g = new THREE.Group();
+    g.position.set(hx, 0, hz);
+    g.rotation.y = baseRotY;
+    const pivot = new THREE.Group();
+    g.add(pivot);
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(W, 1.15, 0.08), steel2);
+    lower.position.set(W / 2, 0.575, 0);
+    pivot.add(lower);
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(W, 0.14, 0.08), steel2);
+    topRail.position.set(W / 2, 2.34, 0);
+    pivot.add(topRail);
+    const midRail = new THREE.Mesh(new THREE.BoxGeometry(W, 0.08, 0.06), steel);
+    midRail.position.set(W / 2, 1.62, 0);
+    pivot.add(midRail);
+    for (let i = 0; i < 8; i++) {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.12, 8), steel);
+      bar.position.set(0.28 + i * (W - 0.56) / 7, 1.76, 0);
+      pivot.add(bar);
+    }
+    const lock = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.24, 0.1), brass);
+    lock.position.set(W / 2, 1.02, 0);
+    pivot.add(lock);
+    const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.12, 8), new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.9 }));
+    hole.rotation.x = Math.PI / 2;
+    hole.position.set(W / 2, 1.0, 0.02);
+    pivot.add(hole);
+    for (const ey of [0.16, 0.99]) for (const ex of [0.12, W - 0.12]) {
+      const riv = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 6), steel);
+      riv.position.set(ex, ey, 0.05);
+      pivot.add(riv);
+    }
+    for (const hy of [0.45, 2.1]) {
+      const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.22, 8), steel);
+      hinge.position.set(0.02, hy, 0);
+      pivot.add(hinge);
+    }
+    for (const fx of [-0.05, W + 0.05]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.16), steel2);
+      post.position.set(fx, 1.3, 0);
+      g.add(post);
+    }
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    levelGroup.add(g);
+    d.pivot = pivot; d.baseRotY = baseRotY; d.openDelta = openDelta; d.animT = 0;
+    const gl = glowSprite('rgba(255,210,120,1)', 0.7);
+    gl.position.set(d.x + d.outDir.dc * 1.5, 1.15, d.z + d.outDir.dr * 1.5);
+    levelGroup.add(gl);
+    d.glint = gl;
+  }
+}
+
+function nearestDoor() {
+  let best = null, bestD = 1.9;
+  for (const d of lockedDoors) {
+    if (!d.locked) continue;
+    const dist = Math.hypot(d.x - player.x, d.z - player.z);
+    if (dist < bestD) { bestD = dist; best = d; }
+  }
+  return best;
+}
+
+function interactDoor(d) {
+  if (!d.locked) return;
+  if (!player.keyIds || !player.keyIds[d.id]) {
+    toast('Porte ' + d.label + ' verrouillée — il te faut la clé.', 3200);
+    playNoise(0.35, 240, 0.25, 'lowpass');
+    emitNoise(player.x, player.z, 4);
+    return;
+  }
+  d.locked = false;
+  for (const s of d.cells) lockedRoomCells.delete(lrKey(s.c, s.r));
+  if (d.glint) { levelGroup.remove(d.glint); d.glint = null; }
+  d.animT = 0;
+  pickupSound(true);
+  whisper();
+  camShake = Math.max(camShake, 0.4);
+  emitNoise(player.x, player.z, 6);
+  toast("Clé tournée — la porte " + d.label + " grince et s'ouvre…", 3600);
+}
+
+// clé dorée le plus loin possible de sa porte + butin (pile + munitions) dans chaque salle
+function spawnKeysAndLoot() {
+  if (!lockedDoors.length) return;
+  const rnd = wardRng(5150 + levelIdx * 977);
+  const gold = new THREE.MeshStandardMaterial({ color: 0xd8b24a, roughness: 0.25, metalness: 0.95, emissive: 0x6a4d10, emissiveIntensity: 0.35 });
+  for (const d of lockedDoors) {
+    const cands = floorCells.filter(s => s.ch === '.' && !isLockedRoomCell(s.c, s.r) && !isDoorCell(s.c, s.r) &&
+      !(spawnCell && s.c === spawnCell.c && s.r === spawnCell.r));
+    let best = null, bestScore = -1;
+    for (let t2 = 0; t2 < 240 && cands.length; t2++) {
+      const s = cands[Math.floor(rnd() * cands.length)];
+      const dS = Math.abs(s.c - (spawnCell ? spawnCell.c : 0)) + Math.abs(s.r - (spawnCell ? spawnCell.r : 0));
+      if (dS < 5) continue;
+      const dist = Math.hypot(cellCenterX(s.c) - d.x, cellCenterZ(s.r) - d.z);
+      const score = dist + (dist > 12 ? 6 : 0) + rnd() * 2;
+      if (score > bestScore) { bestScore = score; best = s; }
+    }
+    if (best) {
+      const g = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.022, 10, 18), gold);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.x = -0.1;
+      g.add(ring);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.24, 8), gold);
+      shaft.rotation.z = Math.PI / 2;
+      shaft.position.x = 0.05;
+      g.add(shaft);
+      const toothMat = gold;
+      const tooth1 = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.05, 0.018), toothMat);
+      tooth1.position.set(0.14, -0.045, 0);
+      g.add(tooth1);
+      const tooth2 = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.04, 0.018), toothMat);
+      tooth2.position.set(0.08, -0.04, 0);
+      g.add(tooth2);
+      g.position.set(cellCenterX(best.c) + (rnd() - 0.5) * 1.2, 0.06, cellCenterZ(best.r) + (rnd() - 0.5) * 1.2);
+      g.rotation.y = rnd() * Math.PI * 2;
+      g.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+      levelGroup.add(g);
+      const glint = glowSprite('rgba(255,220,120,1)', 0.9);
+      glint.position.set(g.position.x, 0.3, g.position.z);
+      levelGroup.add(glint);
+      const kl = new THREE.PointLight(0xffd24a, 1.2, 4, 2);
+      kl.position.set(g.position.x, 0.4, g.position.z);
+      levelGroup.add(kl);
+      items.push({ mesh: g, glint, kind: 'key', taken: false, data: d.id, label: d.label, light: kl, ph: rnd() * 6.28 });
+    }
+    const cells2 = d.cells.slice();
+    for (const kind of ['battery', 'ammo']) {
+      if (!cells2.length) break;
+      const s = cells2.splice(Math.floor(rnd() * cells2.length), 1)[0];
+      const lg = new THREE.Group();
+      if (kind === 'battery') {
+        const dark = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.5, metalness: 0.4 });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.22, 12), dark);
+        lg.add(body);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 10), new THREE.MeshStandardMaterial({ color: 0xc9955a, roughness: 0.35, metalness: 0.9 }));
+        cap.position.y = 0.125;
+        lg.add(cap);
+      } else {
+        const olive = new THREE.MeshStandardMaterial({ color: 0x4d5539, roughness: 0.7 });
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.2), olive);
+        box.position.y = 0.08;
+        lg.add(box);
+        const brassTip = new THREE.MeshStandardMaterial({ color: 0xb9985a, roughness: 0.3, metalness: 0.9 });
+        for (let i = 0; i < 4; i++) {
+          const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.07, 8), brassTip);
+          tip.rotation.z = Math.PI / 2;
+          tip.position.set(-0.09 + i * 0.06, 0.19, 0);
+          lg.add(tip);
+        }
+      }
+      lg.position.set(cellCenterX(s.c) + (rnd() - 0.5) * 1.4, 0, cellCenterZ(s.r) + (rnd() -0.5) * 1.4);
+      lg.rotation.y = rnd() * Math.PI * 2;
+      lg.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+      levelGroup.add(lg);
+      const gl2 = glowSprite(kind === 'battery' ? 'rgba(224,201,76,1)' : 'rgba(224,138,60,1)', 0.6);
+      gl2.position.set(lg.position.x, 0.26, lg.position.z);
+      levelGroup.add(gl2);
+      items.push({ mesh: lg, glint: gl2, kind, taken: false, ph: rnd() * 6.28 });
+    }
+  }
+}
+
 // ---- caisse du fusil à pompe ----
 let shotgunCrate = null;
 function buildShotgunCrate() {
@@ -1072,6 +1377,7 @@ function buildShotgunCrate() {
     !(exitCell && s.c === exitCell.c && s.r === exitCell.r) &&
     !valveCells.some(v => v.c === s.c && v.r === s.r) &&
     !isBarricadeCell(s.c, s.r) && !isCrawlCell(s.c, s.r) &&
+    !isLockedRoomCell(s.c, s.r) && !isDoorCell(s.c, s.r) &&
     !wardrobes.some(w => Math.hypot(w.x - cellCenterX(s.c), w.z - cellCenterZ(s.r)) < CELL));
   if (!cands.length) return;
   const s = cands[Math.floor(rnd() * cands.length)];
@@ -1418,7 +1724,8 @@ function buildDust() {
 // ---- items réalistes ----
 function spawnLevelItems() {
   const candidates = floorCells.filter(s => s.ch === '.' &&
-    Math.abs(s.c - spawnCell.c) + Math.abs(s.r - spawnCell.r) > 6);
+    Math.abs(s.c - spawnCell.c) + Math.abs(s.r - spawnCell.r) > 6 &&
+    !isLockedRoomCell(s.c, s.r) && !isDoorCell(s.c, s.r));
   const pick = (minGap, taken) => {
     for (let tries = 0; tries < 500; tries++) {
       const s = candidates[Math.floor(Math.random() * candidates.length)];
@@ -1602,7 +1909,7 @@ function collideMove(px, pz, dx, dz, radius) {
     const minC = worldToCellX(x - radius), maxC = worldToCellX(x + radius);
     const minR = worldToCellZ(z - radius), maxR = worldToCellZ(z + radius);
     for (let c = minC; c <= maxC; c++) for (let r = minR; r <= maxR; r++) {
-      if (!isSolidCell(c, r) && !isBarricadeCell(c, r)) {
+      if (!isSolidCell(c, r) && !isBarricadeCell(c, r) && !isLockedRoomCell(c, r)) {
         // passage bas : infranchissable si debout (accroupi requis)
         if (!isCrawlCell(c, r) || player.crouch) continue;
       }
@@ -2267,7 +2574,7 @@ function updateWatcherAI(m, dt, dist) {
         let far = null, farD = -1;
         for (let i = 0; i < 60; i++) {
           const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-          if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r)) continue;
+          if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r) || isDoorCell(s.c, s.r) || isLockedRoomCell(s.c, s.r)) continue;
           const d = Math.abs(s.c - pc) + Math.abs(s.r - pr);
           if (d > farD) { farD = d; far = s; }
         }
@@ -2442,7 +2749,7 @@ function spawnMonster(type, minDistFromPlayer = 10) {
   let best = null, bestD = -1;
   for (let i = 0; i < 200; i++) {
     const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-    if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r)) continue;
+    if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r) || isDoorCell(s.c, s.r) || isLockedRoomCell(s.c, s.r)) continue;
     const d = Math.abs(s.c - worldToCellX(player.x)) + Math.abs(s.r - worldToCellZ(player.z));
     if (d >= minDistFromPlayer && d > bestD) { bestD = d; best = s; }
   }
@@ -2453,7 +2760,8 @@ function spawnMonster(type, minDistFromPlayer = 10) {
     state: 'patrol',
     speed: type === 'vestige' ? 2.2 : type === 'watcher' ? 2.9 : 2.6,
     chaseSpeed: type === 'vestige' ? (isHard() ? 5.3 : 4.7) : type === 'watcher' ? (isHard() ? 4.1 : 3.5) : (isHard() ? 5.4 : 5.0),
-    sightRange: type === 'vestige' ? (isHard() ? 28 : 24) : type === 'watcher' ? 40 : 16,
+    // v13 : portées réduites — on ne te repère plus à travers tout l'asile
+    sightRange: type === 'vestige' ? (isHard() ? 15 : 12) : type === 'watcher' ? (isHard() ? 24 : 19) : (isHard() ? 12 : 9),
     catchDist: type === 'vestige' ? 1.15 : type === 'watcher' ? 1.05 : 0.95,
     path: [], pathTimer: 0, phase: Math.random() * 6,
     lastKnown: null, loseTimer: 0, scanTimer: 0,
@@ -2501,7 +2809,7 @@ function updateMonsterAI(m, dt) {
         let best = null, bestD = -1;
         for (let i = 0; i < 200; i++) {
           const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-          if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r)) continue;
+          if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r) || isDoorCell(s.c, s.r) || isLockedRoomCell(s.c, s.r)) continue;
           const d = Math.abs(s.c - worldToCellX(player.x)) + Math.abs(s.r - worldToCellZ(player.z));
           if (d > bestD) { bestD = d; best = s; }
         }
@@ -2591,14 +2899,14 @@ function updateMonsterAI(m, dt) {
       let far = null, farD = -1;
       for (let i = 0; i < 60; i++) {
         const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-        if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || (m.type !== 'crawler' && isCrawlCell(s.c, s.r))) continue;
+        if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || (m.type !== 'crawler' && isCrawlCell(s.c, s.r)) || isLockedRoomCell(s.c, s.r) || isDoorCell(s.c, s.r)) continue;
         const d = Math.abs(s.c - pc) + Math.abs(s.r - pr);
         if (d > farD) { farD = d; far = s; }
       }
       if (far && farD >= (player.hidden ? 7 : 4)) target = { c: far.c, r: far.r };
       if (!target) {
         const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-        if (!isBarricadeCell(s.c, s.r) && (m.type === 'crawler' || !isCrawlCell(s.c, s.r))) target = { c: s.c, r: s.r };
+        if (!isBarricadeCell(s.c, s.r) && (m.type === 'crawler' || !isCrawlCell(s.c, s.r)) && !isLockedRoomCell(s.c, s.r) && !isDoorCell(s.c, s.r)) target = { c: s.c, r: s.r };
       }
     }
   }
@@ -3047,7 +3355,7 @@ function updateHUD() {
 
 // ---------- Minimap ----------
 let minimapCv = null, minimapCtx = null;
-const MINIMAP_KIND_COLORS = { fuse: '#4ce05a', battery: '#e0c94c', ammo: '#e08a3c', note: '#5a8fd9' };
+const MINIMAP_KIND_COLORS = { fuse: '#4ce05a', battery: '#e0c94c', ammo: '#e08a3c', note: '#5a8fd9', key: '#ffd24a' };
 function drawMinimap() {
   if (!minimapCv) {
     minimapCv = $('minimap');
@@ -3082,6 +3390,12 @@ function drawMinimap() {
     ctx.fillStyle = '#d9a03c';
     const bx = X(Math.floor(shotgunCrate.x / CELL)), bz = Z(Math.floor(shotgunCrate.z / CELL));
     ctx.fillRect(bx - s * 0.32, bz - s * 0.32, s * 0.64, s * 0.64);
+  }
+  for (const d of lockedDoors) {
+    ctx.fillStyle = '#d94848';
+    ctx.fillRect(X(d.c) - s * 0.36, Z(d.r) - s * 0.36, s * 0.72, s * 0.72);
+    ctx.fillStyle = d.locked ? '#ffe9a8' : '#7fd97f';
+    ctx.beginPath(); ctx.arc(X(d.c), Z(d.r), s * 0.14, 0, 7); ctx.fill();
   }
   for (const b of barricades) {
     if (b.removed) continue;
@@ -3425,6 +3739,7 @@ function startRun(idx) {
   player.stamina = 1; player.battery = 1; player.battWarned = false;
   player.exhausted = false; player.regenDelay = 0;
   player.fuses = 0; player.valvesOpened = 0;
+  player.keyIds = {};
   player.hidden = false; player.hideW = null;
   { const ov = $('hide-overlay'); if (ov) ov.classList.remove('active'); }
   stopSample('breath');
@@ -3517,6 +3832,8 @@ function tryInteract() {
   if (w) { hidePlayer(w); return; }
   const cr = nearestCrate();
   if (cr) { openCrate(cr); return; }
+  const drr = nearestDoor();
+  if (drr) { interactDoor(drr); return; }
   const v = nearestValve();
   if (v) {
     v.opened = true;
@@ -3547,6 +3864,14 @@ function animate() {
     const v = f.base * flick;
     f.light.intensity = v;
     f.panel.material.emissiveIntensity = v * 1.6;
+  }
+
+  // animation d'ouverture des portes déverrouillées (1,1 s, ease smoothstep)
+  for (const d of lockedDoors) {
+    if (d.locked || !d.pivot || d.animT >= 1) continue;
+    d.animT = Math.min(1, d.animT + dt / 1.1);
+    const e = d.animT * d.animT * (3 - 2 * d.animT);
+    d.pivot.rotation.y = d.openDelta * e;
   }
 
   if (running && player.alive && !player.won && !uiPaused()) {
@@ -3688,6 +4013,13 @@ function animate() {
           player.battWarned = false;
           pickupSound(false);
           toast('Pile récupérée (+40%)');
+        } else if (it.kind === 'key') {
+          if (!player.keyIds) player.keyIds = {};
+          player.keyIds[it.data] = true;
+          pickupSound(true);
+          whisper();
+          toast('Clé ' + it.label + ' récupérée — trouve la porte ' + it.label + '.', 4200);
+          if (it.light) { levelGroup.remove(it.light); it.light = null; }
         } else if (it.kind === 'ammo') {
           gunRig.reserve += 7;
           pickupSound(false);
@@ -3775,6 +4107,7 @@ function animate() {
     if (player.hidden) { $('interact-hint').textContent = '[ E ] — SORTIR DE L\'ARMOIRE'; showUse = true; }
     else if (nearestWardrobe()) { $('interact-hint').textContent = '[ E ] — SE CACHER'; showUse = true; }
     else if (nearestCrate()) { $('interact-hint').textContent = shotgunRig.owned ? '[ E ] — PRENDRE LES CARTOUCHES' : '[ E ] — OUVRIR LA CAISSE'; showUse = true; }
+    else if (nearestDoor()) { const dd = nearestDoor(); $('interact-hint').textContent = (player.keyIds || {})[dd.id] ? '[ E ] — DÉVERROUILLER LA PORTE' : 'PORTE VERROUILLÉE — TROUVE LA CLÉ'; showUse = true; }
     else if (bTarget) {
       const held = !!keys['KeyE'] || !!input.useHeld;
       if (held) {
@@ -3892,7 +4225,7 @@ window.__BOOT_OK__ = true;
 const __be = document.getElementById('boot-error');
 if (__be) __be.classList.add('hidden');
 preloadModels();
-window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2), wardrobes: () => wardrobes, barricades: () => barricades, crawl: () => crawlCells, crate: () => shotgunCrate, items: () => items, valves: () => valves, props: () => realPropsGroup, solid: (c, r) => isSolidCell(c, r), iscrawl: (c, r) => isCrawlCell(c, r), cc: (c) => cellCenterX(c), cr: (r) => cellCenterZ(r), cellOf: (x, z) => [worldToCellX(x), worldToCellZ(z)], snd: () => SND, hide: () => nearestWardrobe() && hidePlayer(nearestWardrobe()), unhide: () => unhidePlayer(), fire: () => shoot(), tele: (x, z) => { player.x = x; player.z = z; }, shotgunOwned: () => shotgunRig.owned, shotgunAmmo: () => ({ mag: shotgunRig.mag, reserve: shotgunRig.reserve, reloading: shotgunRig.reloading, weapon: activeWeapon }), swap: () => switchWeapon(), bfs: (fc, fr, tc, tr, allow) => { const p = bfsPath(fc, fr, tc, tr, !!allow); return p ? p.length : null; } };
+window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2), wardrobes: () => wardrobes, barricades: () => barricades, crawl: () => crawlCells, crate: () => shotgunCrate, items: () => items, valves: () => valves, props: () => realPropsGroup, doors: () => lockedDoors, roomCells: () => lockedRoomCells, unlock: (i) => { const d = lockedDoors[i]; if (d) { if (!player.keyIds) player.keyIds = {}; player.keyIds[d.id] = true; interactDoor(d); } }, giveKey: (i) => { const d = lockedDoors[i]; if (d) { if (!player.keyIds) player.keyIds = {}; player.keyIds[d.id] = true; } }, solid: (c, r) => isSolidCell(c, r), iscrawl: (c, r) => isCrawlCell(c, r), cc: (c) => cellCenterX(c), cr: (r) => cellCenterZ(r), cellOf: (x, z) => [worldToCellX(x), worldToCellZ(z)], snd: () => SND, hide: () => nearestWardrobe() && hidePlayer(nearestWardrobe()), unhide: () => unhidePlayer(), fire: () => shoot(), tele: (x, z) => { player.x = x; player.z = z; }, shotgunOwned: () => shotgunRig.owned, shotgunAmmo: () => ({ mag: shotgunRig.mag, reserve: shotgunRig.reserve, reloading: shotgunRig.reloading, weapon: activeWeapon }), swap: () => switchWeapon(), bfs: (fc, fr, tc, tr, allow) => { const p = bfsPath(fc, fr, tc, tr, !!allow); return p ? p.length : null; } };
 
 </script>
 </body>
