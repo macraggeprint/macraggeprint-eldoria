@@ -183,6 +183,8 @@ function makeCanvas(w, h, fn) {
   fn(cv.getContext('2d'), w, h);
   const tx = new THREE.CanvasTexture(cv);
   tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+  tx.colorSpace = THREE.SRGBColorSpace; // sans ça, les couleurs sont interprétées linéaires -> rendu délavé
+  try { tx.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); } catch (e) {}
   return tx;
 }
 function noiseOver(ctx, w, h, n, alpha) {
@@ -252,6 +254,18 @@ const wallTex = makeCanvas(512, 512, (ctx, w, h) => {
   }
   cracks(ctx, w, h, 12, 'rgba(26,23,19,0.75)');
   cracks(ctx, w, h, 6, 'rgba(15,13,10,0.9)', 2);
+  for (let i = 0; i < 7; i++) { // moisissures
+    const x = Math.random() * w, y = h * 0.2 + Math.random() * h * 0.5, rr = 18 + Math.random() * 46;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
+    g.addColorStop(0, 'rgba(52,66,38,0.4)'); g.addColorStop(1, 'rgba(52,66,38,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill();
+  }
+  for (let i = 0; i < 6; i++) { // coulures de rouille
+    const x = Math.random() * w, y0 = Math.random() * h * 0.3, len = h * (0.2 + Math.random() * 0.4);
+    const g = ctx.createLinearGradient(x, y0, x, y0 + len);
+    g.addColorStop(0, 'rgba(96,58,26,0.35)'); g.addColorStop(1, 'rgba(96,58,26,0)');
+    ctx.fillStyle = g; ctx.fillRect(x, y0, 2 + Math.random() * 5, len);
+  }
   ctx.fillStyle = 'rgba(52,48,42,0.95)'; ctx.fillRect(0, h * 0.78, w, h * 0.22);
   ctx.fillStyle = 'rgba(30,27,23,0.8)'; ctx.fillRect(0, h * 0.78, w, 4);
   ctx.strokeStyle = 'rgba(22,20,17,0.9)'; ctx.lineWidth = 1.5;
@@ -265,32 +279,60 @@ const wallBump = makeCanvas(512, 512, (ctx, w, h) => {
   for (let i = 0; i < 5; i++) brickPatch(ctx, Math.random() * (w - 120), h * 0.35 + Math.random() * h * 0.4, 60 + Math.random() * 90, 30 + Math.random() * 60, '#606060');
   ctx.fillStyle = '#3a3a3a'; ctx.fillRect(0, h * 0.78, w, h * 0.22);
 });
+wallBump.colorSpace = THREE.NoColorSpace;
 
-const floorTex = makeCanvas(256, 256, (ctx, w, h) => {
+const floorTex = makeCanvas(512, 512, (ctx, w, h) => {
   ctx.fillStyle = '#3d3a34'; ctx.fillRect(0, 0, w, h);
-  noiseOver(ctx, w, h, 7000, 0.3);
-  stains(ctx, w, h, 20, 'rgba(12,10,8,0.5)');
-  stains(ctx, w, h, 3, 'rgba(70,10,10,0.35)');
-  ctx.strokeStyle = 'rgba(20,19,17,1)'; ctx.lineWidth = 2;
+  noiseOver(ctx, w, h, 14000, 0.3);
+  stains(ctx, w, h, 34, 'rgba(12,10,8,0.5)');
+  stains(ctx, w, h, 7, 'rgba(70,10,10,0.4)');
+  stains(ctx, w, h, 5, 'rgba(20,30,16,0.3)');
+  const T = 128; // dalles avec variations de teinte
+  for (let gy = 0; gy < h; gy += T) for (let gx = 0; gx < w; gx += T) {
+    ctx.fillStyle = `rgba(${Math.random() > 0.5 ? '255,250,235' : '10,10,8'},${0.03 + Math.random() * 0.05})`;
+    ctx.fillRect(gx, gy, T, T);
+  }
+  ctx.strokeStyle = 'rgba(20,19,17,1)'; ctx.lineWidth = 3;
   for (let i = 0; i <= 4; i++) {
     ctx.beginPath(); ctx.moveTo(i * w / 4, 0); ctx.lineTo(i * w / 4, h); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, i * h / 4); ctx.lineTo(w, i * h / 4); ctx.stroke();
   }
+  cracks(ctx, w, h, 9, 'rgba(16,14,12,0.8)');
+  for (let i = 0; i < 26; i++) { // éclats / graviers
+    ctx.fillStyle = `rgba(${20 + Math.random() * 30},${18 + Math.random() * 26},${14 + Math.random() * 20},0.5)`;
+    ctx.beginPath(); ctx.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 4, 0, 7); ctx.fill();
+  }
+  noiseOver(ctx, w, h, 5000, 0.15);
 });
-const floorBump = makeCanvas(256, 256, (ctx, w, h) => {
+const floorBump = makeCanvas(512, 512, (ctx, w, h) => {
   ctx.fillStyle = '#7a7a7a'; ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#2c2c2c'; ctx.lineWidth = 3;
+  ctx.strokeStyle = '#2c2c2c'; ctx.lineWidth = 5;
   for (let i = 0; i <= 4; i++) {
     ctx.beginPath(); ctx.moveTo(i * w / 4, 0); ctx.lineTo(i * w / 4, h); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, i * h / 4); ctx.lineTo(w, i * h / 4); ctx.stroke();
   }
-  noiseOver(ctx, w, h, 6000, 0.35);
+  cracks(ctx, w, h, 10, 'rgba(40,40,40,0.9)');
+  noiseOver(ctx, w, h, 9000, 0.4);
 });
+floorBump.colorSpace = THREE.NoColorSpace;
 
-const ceilTex = makeCanvas(128, 128, (ctx, w, h) => {
+const ceilTex = makeCanvas(256, 256, (ctx, w, h) => {
   ctx.fillStyle = '#26251f'; ctx.fillRect(0, 0, w, h);
-  noiseOver(ctx, w, h, 2500, 0.2);
-  stains(ctx, w, h, 10, 'rgba(10,8,6,0.5)');
+  noiseOver(ctx, w, h, 5000, 0.2);
+  stains(ctx, w, h, 16, 'rgba(10,8,6,0.5)');
+  stains(ctx, w, h, 4, 'rgba(70,52,20,0.25)');
+  ctx.strokeStyle = 'rgba(14,13,10,0.9)'; ctx.lineWidth = 2;
+  for (let i = 0; i <= 2; i++) { // dalles de faux plafond
+    ctx.beginPath(); ctx.moveTo(i * w / 2, 0); ctx.lineTo(i * w / 2, h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i * h / 2); ctx.lineTo(w, i * h / 2); ctx.stroke();
+  }
+  for (let i = 0; i < 4; i++) { // auréoles d'humidité
+    const x = Math.random() * w, y = Math.random() * h;
+    for (let rr = 26; rr > 4; rr -= 6) {
+      ctx.strokeStyle = `rgba(58,48,30,${0.10 + Math.random() * 0.08})`;
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.stroke();
+    }
+  }
 });
 
 const paperTex = makeCanvas(64, 64, (ctx, w, h) => {
@@ -363,6 +405,7 @@ function clearLevel() {
   wardrobes.length = 0;
   barricades.length = 0;
   crawlCells.length = 0;
+  hangLamps.length = 0;
   shotgunCrate = null;
   lockedDoors.length = 0;
   lockedRoomCells.clear();
@@ -438,6 +481,7 @@ function buildLevel(idx) {
   }
 
   buildProps();
+  buildHangingLamps();
   buildWardrobes();
   buildBarricades();
   buildCrawlPasses();
@@ -1469,9 +1513,35 @@ function buildDust() {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   dust = new THREE.Points(geo, new THREE.PointsMaterial({
-    color: 0x99917e, size: 0.03, transparent: true, opacity: 0.22, depthWrite: false,
+    color: 0x99917e, size: 0.042, transparent: true, opacity: 0.3, depthWrite: false,
   }));
   scene.add(dust);
+}
+
+// ---- lampes suspendues vacillantes (v14) ----
+const hangLamps = [];
+function buildHangingLamps() {
+  hangLamps.length = 0;
+  const cands = floorCells.filter(s => s.ch === '.' && !isBarricadeCell(s.c, s.r) && !isCrawlCell(s.c, s.r) && !isDoorCell(s.c, s.r) && !isLockedRoomCell(s.c, s.r));
+  const n = Math.min(isTouch ? 5 : 8, cands.length);
+  for (let i = 0; i < n; i++) {
+    const s = cands.splice(Math.floor(Math.random() * cands.length), 1)[0];
+    const g = new THREE.Group();
+    const x = cellCenterX(s.c) + (Math.random() - 0.5) * 1.2, z = cellCenterZ(s.r) + (Math.random() - 0.5) * 1.2;
+    const cordLen = 0.5 + Math.random() * 0.7;
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, cordLen, 5), new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.9 }));
+    cord.position.y = -cordLen / 2; g.add(cord);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.24, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0x5c6158, roughness: 0.6, metalness: 0.7, side: THREE.DoubleSide }));
+    shade.position.y = -cordLen; g.add(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshStandardMaterial({ color: 0x1a1408, emissive: 0xffd9a0, emissiveIntensity: 0 }));
+    bulb.position.y = -cordLen - 0.1; g.add(bulb);
+    const l = new THREE.PointLight(0xffd9a0, 0, 7.5, 2);
+    l.position.y = -cordLen - 0.12; g.add(l);
+    g.position.set(x, WALL_H - 0.02, z);
+    levelGroup.add(g);
+    hangLamps.push({ g, swing: (Math.random() - 0.5) * 0.6, swingT: Math.random() * 6 });
+    flickerLights.push({ light: l, panel: bulb, base: 0.75 + Math.random() * 0.55, t: Math.random() * 10 });
+  }
 }
 
 // ---- items réalistes ----
@@ -2307,6 +2377,37 @@ function playerSees(m) {
   if (dot < 0.72) return false; // cône de vision ~44°
   return lineOfSight(player.x, player.z, m.x, m.z);
 }
+// --- anti-blocage v2 (v14b) : immobile de 0,6 m en 2 s -> nouvelle cible ; vraiment coincé (ex. poche scellée) -> téléporté LOIN, dans une zone d'où le joueur est atteignable ---
+function monsterStuckCheck(m, dt) {
+  if (m.px === undefined) { m.px = m.x; m.pz = m.z; m.stuckT = 0; m.stuckN = 0; return; }
+  if (Math.hypot(m.x - m.px, m.z - m.pz) > 0.6) { m.px = m.x; m.pz = m.z; m.stuckT = 0; m.stuckN = 0; return; }
+  if (m.frozen || m.state === 'search') { m.stuckT = 0; return; } // immobilité légitime (regard / fouille)
+  m.stuckT += dt;
+  if (m.stuckT > 2) {
+    m.stuckT = 0; m.stuckN++;
+    m.path = []; m.pathTimer = 0;
+    if (m.wanderT !== undefined) m.wanderT = -1;
+    if (m.stuckN >= 1 && !playerSees(m)) {
+      const pcell = [worldToCellX(player.x), worldToCellZ(player.z)];
+      let best = null, bestD = -1;
+      for (let i = 0; i < 120; i++) {
+        const s = floorCells[Math.floor(Math.random() * floorCells.length)];
+        if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r) || isDoorCell(s.c, s.r) || isLockedRoomCell(s.c, s.r)) continue;
+        const d = Math.abs(s.c - pcell[0]) + Math.abs(s.r - pcell[1]);
+        if (d <= bestD) continue;
+        if (!bfsPath(s.c, s.r, pcell[0], pcell[1], false)) continue; // d'où il peut réellement te chasser (pas une autre poche)
+        bestD = d; best = s;
+      }
+      if (best) {
+        m.x = cellCenterX(best.c); m.z = cellCenterZ(best.r);
+        m.px = m.x; m.pz = m.z;
+        m.path = []; m.state = 'patrol'; m.lastKnown = null; m.loseTimer = 0;
+        m.stuckN = 0;
+        playNoise(0.3, 120, 0.2);
+      }
+    }
+  }
+}
 function updateWatcherAI(m, dt, dist) {
   const seen = playerSees(m);
   m.frozen = seen;
@@ -2320,7 +2421,7 @@ function updateWatcherAI(m, dt, dist) {
   if (!seen) {
     // joueur caché : il va au dernier point connu, fouille un peu, puis part rôder LOIN
     const arrivedKnown = !m.lastKnown || Math.hypot(m.lastKnown.x - m.x, m.lastKnown.z - m.z) < 1.6;
-    const lost = player.hidden && (m.hiddenT > 8 || arrivedKnown);
+    const lost = player.hidden && (m.hiddenT > 8 || arrivedKnown || (dist < 6 && m.hiddenT > 2));
     if (lost) {
       if (!m.path.length && (m.wanderT === undefined || m.wanderT <= 0)) {
         const pc = worldToCellX(player.x), pr = worldToCellZ(player.z);
@@ -2331,7 +2432,7 @@ function updateWatcherAI(m, dt, dist) {
           const d = Math.abs(s.c - pc) + Math.abs(s.r - pr);
           if (d > farD) { farD = d; far = s; }
         }
-        if (far && farD >= 7) {
+        if (far) {
           const p = bfsPath(worldToCellX(m.x), worldToCellZ(m.z), far.c, far.r, false);
           if (p) m.path = p;
         }
@@ -2360,10 +2461,18 @@ function updateWatcherAI(m, dt, dist) {
       const ddx = tx - m.x, ddz = tz - m.z, dd = Math.hypot(ddx, ddz) || 1;
       if (dd > 0.35) { mvx = ddx / dd; mvz = ddz / dd; }
     }
-    spd = Math.hypot(mvx, mvz) * m.speed;
-    m.x += mvx * m.speed * dt;
-    m.z += mvz * m.speed * dt;
-    if (wardrobes.length && (mvx || mvz)) ({ x: m.x, z: m.z } = resolveWardrobes(m.x, m.z, 0.42));
+    const rush = dist > 7 ? 1.35 : 1;
+    spd = Math.hypot(mvx, mvz) * m.speed * rush;
+    const mBlocked = (x, z) => { const c = worldToCellX(x), r = worldToCellZ(z); return isSolidCell(c, r) || isCrawlCell(c, r) || isLockedRoomCell(c, r); };
+    const nx = m.x + mvx * m.speed * rush * dt, nz = m.z + mvz * m.speed * rush * dt;
+    if (!(mvx || mvz) || !mBlocked(nx, m.z)) m.x = nx;
+    if (!(mvx || mvz) || !mBlocked(m.x, nz)) m.z = nz;
+    if (wardrobes.length && (mvx || mvz)) {
+      const ox = m.x, oz = m.z;
+      ({ x: m.x, z: m.z } = resolveWardrobes(m.x, m.z, 0.42));
+      if (mBlocked(m.x, m.z)) { m.x = ox; m.z = oz; }
+    }
+    monsterStuckCheck(m, dt);
     if (mvx || mvz) {
       const targetRot = Math.atan2(mvx, mvz) + (m.model.gltf ? 0 : Math.PI);
       let dr = targetRot - m.model.group.rotation.y;
@@ -2375,7 +2484,7 @@ function updateWatcherAI(m, dt, dist) {
     if (m.stepAcc > 1.0) {
       m.stepAcc = 0;
       const v = Math.max(0, 0.45 - dist * 0.02);
-      if (v > 0.01) monsterStep(v * 0.8);
+      if (v > 0.01) monsterStep(v * (dist > 7 ? 1.15 : 0.8));
     }
   } else {
     // figé : pivote lentement pour te fixer
@@ -2384,6 +2493,13 @@ function updateWatcherAI(m, dt, dist) {
     while (dr > Math.PI) dr -= Math.PI * 2;
     while (dr < -Math.PI) dr += Math.PI * 2;
     m.model.group.rotation.y += dr * Math.min(1, dt * 2.5);
+    if (dist < 7) {
+      m.furyT = (m.furyT === undefined ? 1.5 : m.furyT) - dt;
+      if (m.furyT <= 0) {
+        m.furyT = 2.2 + Math.random() * 1.8;
+        playSample('growl', { vol: Math.max(0.08, Math.min(0.5, 0.55 - dist * 0.05)), rate: 0.72, once: true });
+      }
+    }
   }
   // murmures qui se rapprochent
   m.whT = (m.whT === undefined ? 2.5 : m.whT) - dt;
@@ -2393,7 +2509,7 @@ function updateWatcherAI(m, dt, dist) {
     playNoise(0.05, 500 + Math.random() * 400, Math.max(0.02, 0.14 - dist * 0.01), 'bandpass');
   }
   updateWatcherAnim(m, spd, dt, seen);
-  if (dist < m.catchDist && player.alive && scareTimer <= 0 && (!player.hidden || m.hiddenT < 2.5)) {
+  if (dist < m.catchDist && player.alive && scareTimer <= 0 && !seen && (!player.hidden || m.hiddenT < 2.5)) {
     if (player.hidden) {
       player.hidden = false;
       stopSample('breath');
@@ -2599,15 +2715,20 @@ function updateMonsterAI(m, dt) {
   if (player.hidden) noiseRadius = 0;
   const sees = monsterCanSee(m);
 
-  // garde-fou anti-camping : s'il traîne près de ta cachette trop longtemps, il abandonne et part loin
-  if (player.hidden && dist < 4.5) {
+  // garde-fou anti-camping v2 : à moins de 6 m de ta cachette plus de 2,5 s -> il abandonne pour de bon 9 s
+  if (m.campCooldown > 0) {
+    m.campCooldown -= dt;
+    if (player.hidden) { m.state = 'patrol'; m.pathTimer = Math.min(m.pathTimer, 0.5); }
+  }
+  if (player.hidden && dist < 6) {
     m.campT = (m.campT || 0) + dt;
-    if (m.campT > 4) {
-      m.campT = 0; m.state = 'patrol'; m.path = []; m.lastKnown = null; m.loseTimer = 0;
+    if (m.campT > 2.5) {
+      m.campT = 0; m.campCooldown = 9; m.state = 'patrol'; m.path = []; m.pathTimer = 0; m.lastKnown = null; m.loseTimer = 0;
     }
   } else m.campT = 0;
 
   if (sees) {
+    m.campCooldown = 0;
     if (m.state !== 'chase') {
       m.state = 'chase';
       playNoise(0.5, m.type === 'crawler' ? 400 : 200, 0.25);
@@ -2684,9 +2805,16 @@ function updateMonsterAI(m, dt) {
     const tdx = tgt.x - m.x, tdz = tgt.z - m.z, td = Math.hypot(tdx, tdz) || 1;
     if (td > 0.35) { mvx = tdx / td; mvz = tdz / td; }
   }
-  m.x += mvx * speed * dt;
-  m.z += mvz * speed * dt;
-  if (wardrobes.length && (mvx || mvz)) ({ x: m.x, z: m.z } = resolveWardrobes(m.x, m.z, 0.42));
+  const mBlocked = (x, z) => { const c = worldToCellX(x), r = worldToCellZ(z); return isSolidCell(c, r) || (m.type !== 'crawler' && isCrawlCell(c, r)) || isLockedRoomCell(c, r); };
+  const nx = m.x + mvx * speed * dt, nz = m.z + mvz * speed * dt;
+  if (!(mvx || mvz) || !mBlocked(nx, m.z)) m.x = nx;
+  if (!(mvx || mvz) || !mBlocked(m.x, nz)) m.z = nz;
+  if (wardrobes.length && (mvx || mvz)) {
+    const ox = m.x, oz = m.z;
+    ({ x: m.x, z: m.z } = resolveWardrobes(m.x, m.z, 0.42));
+    if (mBlocked(m.x, m.z)) { m.x = ox; m.z = oz; } // jamais poussé dans un mur
+  }
+  monsterStuckCheck(m, dt);
 
   if (mvx || mvz) {
     const targetRot = Math.atan2(mvx, mvz) + (m.model.gltf ? 0 : Math.PI);
@@ -3515,14 +3643,13 @@ function startRun(idx) {
     spawnMonster('vestige', 12);
     if (isHard()) spawnWatcher(14);
   } else {
-    spawnMonster('crawler', 9);
-    spawnMonster('crawler', 12);
+    spawnMonster('vestige', 9);
     spawnWatcher(12);
     buildValves();
   }
   $('objective').textContent = idx === 0
     ? 'Trouve les 4 fusibles du bloc sécurité pour ouvrir la porte de sortie. Les armoires peuvent te cacher de lui.'
-    : 'Ouvre les 3 vannes pour vider les cuves, puis rejoins la bonde. Cache-toi dans les armoires s\'il s\'approche.';
+    : 'Ouvre les 3 vannes pour vider les cuves, puis rejoins la bonde. Le Vestige rôde ici aussi — et le Veilleur n\'avance que quand tu ne le regardes pas.';
   running = true;
   updateHUD();
 }
@@ -3612,6 +3739,8 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
 
+  if (dust) dust.position.y = Math.sin(t * 0.13) * 0.12;
+  for (const h of hangLamps) h.g.rotation.z = Math.sin(t * 0.7 + h.swingT) * h.swing * 0.25;
   for (const f of flickerLights) {
     const flick = (Math.sin(t * 13 + f.t) > 0.92 || Math.sin(t * 47 + f.t * 3) > 0.97) ? 0.1 : 1;
     const v = f.base * flick;
@@ -3756,10 +3885,6 @@ function animate() {
           whisper();
           toast(FUSE_BEATS[player.fuses - 1], 6000);
           if (player.fuses >= FUSES_NEEDED) $('objective').textContent = 'La porte de sortie est ouverte — FUIS.';
-          if (player.fuses === (isHard() ? 1 : 2) && !monsters.some(m => m.type === 'crawler')) {
-            spawnMonster('crawler', 10);
-            playNoise(0.5, 700, 0.2, 'highpass');
-          }
           if (player.fuses === 1 && !isHard() && !monsters.some(m => m.type === 'watcher')) spawnWatcher(14);
         } else if (it.kind === 'battery') {
           player.battery = Math.min(1, player.battery + 0.4);
@@ -3978,4 +4103,4 @@ window.__BOOT_OK__ = true;
 const __be = document.getElementById('boot-error');
 if (__be) __be.classList.add('hidden');
 preloadModels();
-window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2), wardrobes: () => wardrobes, barricades: () => barricades, crawl: () => crawlCells, crate: () => shotgunCrate, items: () => items, valves: () => valves, props: () => realPropsGroup, doors: () => lockedDoors, roomCells: () => lockedRoomCells, unlock: (i) => { const d = lockedDoors[i]; if (d) { if (!player.keyIds) player.keyIds = {}; player.keyIds[d.id] = true; interactDoor(d); } }, giveKey: (i) => { const d = lockedDoors[i]; if (d) { if (!player.keyIds) player.keyIds = {}; player.keyIds[d.id] = true; } }, solid: (c, r) => isSolidCell(c, r), iscrawl: (c, r) => isCrawlCell(c, r), cc: (c) => cellCenterX(c), cr: (r) => cellCenterZ(r), cellOf: (x, z) => [worldToCellX(x), worldToCellZ(z)], snd: () => SND, hide: () => nearestWardrobe() && hidePlayer(nearestWardrobe()), unhide: () => unhidePlayer(), fire: () => shoot(), tele: (x, z) => { player.x = x; player.z = z; }, shotgunOwned: () => shotgunRig.owned, shotgunAmmo: () => ({ mag: shotgunRig.mag, reserve: shotgunRig.reserve, reloading: shotgunRig.reloading, weapon: activeWeapon }), swap: () => switchWeapon(), bfs: (fc, fr, tc, tr, allow) => { const p = bfsPath(fc, fr, tc, tr, !!allow); return p ? p.length : null; } };
+window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2), wardrobes: () => wardrobes, barricades: () => barricades, crawl: () => crawlCells, crate: () => shotgunCrate, items: () => items, valves: () => valves, props: () => realPropsGroup, doors: () => lockedDoors, roomCells: () => lockedRoomCells, unlock: (i) => { const d = lockedDoors[i]; if (d) { if (!player.keyIds) player.keyIds = {}; player.keyIds[d.id] = true; interactDoor(d); } }, giveKey: (i) => { const d = lockedDoors[i]; if (d) { if (!player.keyIds) player.keyIds = {}; player.keyIds[d.id] = true; } }, solid: (c, r) => isSolidCell(c, r), iscrawl: (c, r) => isCrawlCell(c, r), cc: (c) => cellCenterX(c), cr: (r) => cellCenterZ(r), cellOf: (x, z) => [worldToCellX(x), worldToCellZ(z)], snd: () => SND, hide: () => nearestWardrobe() && hidePlayer(nearestWardrobe()), unhide: () => unhidePlayer(), fire: () => shoot(), tele: (x, z) => { player.x = x; player.z = z; }, shotgunOwned: () => shotgunRig.owned, shotgunAmmo: () => ({ mag: shotgunRig.mag, reserve: shotgunRig.reserve, reloading: shotgunRig.reloading, weapon: activeWeapon }), swap: () => switchWeapon(), bfs: (fc, fr, tc, tr, allow) => { const p = bfsPath(fc, fr, tc, tr, !!allow); return p ? p.length : null; }, dust: () => dust, hangLamps: () => hangLamps, keys: () => player.keyIds || {} };
