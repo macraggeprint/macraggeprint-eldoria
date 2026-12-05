@@ -123,7 +123,7 @@ function lineOfSight(x1, z1, x2, z2) {
 }
 
 function bfsPath(fromC, fromR, toC, toR, allowCrawl = false) {
-  if (isSolidCell(toC, toR) || isBarricadeCell(toC, toR) || (!allowCrawl && isCrawlCell(toC, toR)) || isSolidCell(fromC, fromR) || isLockedRoomCell(toC, toR)) return null;
+  if (isSolidCell(toC, toR) || isBarricadeCell(toC, toR) || (!allowCrawl && isCrawlCell(toC, toR)) || isSolidCell(fromC, fromR) || isLockedRoomCell(toC, toR) || isSafeCell(toC, toR)) return null;
   const key = (c, r) => r * COLS + c;
   const startK = key(fromC, fromR), goalK = key(toC, toR);
   if (startK === goalK) return [];
@@ -145,7 +145,7 @@ function bfsPath(fromC, fromR, toC, toR, allowCrawl = false) {
     }
     for (const [dc, dr] of dirs) {
       const nc = c + dc, nr = r + dr, nk = key(nc, nr);
-      if (isSolidCell(nc, nr) || isBarricadeCell(nc, nr) || (!allowCrawl && isCrawlCell(nc, nr)) || isLockedRoomCell(nc, nr) || prev.has(nk)) continue;
+      if (isSolidCell(nc, nr) || isBarricadeCell(nc, nr) || (!allowCrawl && isCrawlCell(nc, nr)) || isLockedRoomCell(nc, nr) || isSafeCell(nc, nr) || prev.has(nk)) continue;
       prev.set(nk, k);
       q.push([nc, nr]);
     }
@@ -409,6 +409,7 @@ function clearLevel() {
   shotgunCrate = null;
   lockedDoors.length = 0;
   lockedRoomCells.clear();
+  safeZoneCells.clear();
   for (const m of monsters) scene.remove(m.model.group);
   monsters.length = 0;
 }
@@ -493,6 +494,18 @@ function buildLevel(idx) {
   buildDust();
   spawnLevelItems();
   spawnKeysAndLoot();
+  // v15 : zones sûres — salles (PERMANENT même déverrouillées) + rayon 2 autour du départ
+  safeZoneCells.clear();
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (isLockedRoomCell(c, r)) safeZoneCells.add(lrKey(c, r));
+  if (spawnCell) {
+    for (let dc = -2; dc <= 2; dc++) for (let dr = -2; dr <= 2; dr++) {
+      if (Math.abs(dc) + Math.abs(dr) > 2) continue;
+      const c = spawnCell.c + dc, r = spawnCell.r + dr;
+      if (c >= 0 && r >= 0 && c < COLS && r < ROWS && !isSolidCell(c, r)) safeZoneCells.add(lrKey(c, r));
+    }
+  }
+  buildSafeZoneLights();
+  buildAtmosProps();
   if (levelIdx === 0) buildExitDoor(); else buildDrain();
 }
 
@@ -880,6 +893,28 @@ const DOOR_LABELS = ['INFIRMERIE', 'RÉSERVE', 'ARCHIVES', 'MORGUE'];
 const lockedDoors = [];
 const lockedRoomCells = new Set();
 const lrKey = (c, r) => c + ',' + r;
+// v15 : ZONES SÛRES — l'intérieur des salles (même déverrouillées) + le départ : les monstres ne peuvent pas y entrer
+const safeZoneCells = new Set();
+function isSafeCell(c, r) { return safeZoneCells.has(lrKey(c, r)); }
+function buildSafeZoneLights() {
+  // lueur chaude dans chaque salle + marquage au sol
+  for (const d of lockedDoors) {
+    if (!d.cells || !d.cells.length) continue;
+    let cx = 0, cz = 0;
+    for (const s of d.cells) { cx += cellCenterX(s.c); cz += cellCenterZ(s.r); }
+    cx /= d.cells.length; cz /= d.cells.length;
+    const lamp = new THREE.PointLight(0xffd9a0, 1.1, 9, 2);
+    lamp.position.set(cx, 2.7, cz);
+    levelGroup.add(lamp);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.0, 1.25, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(cx, 0.02, cz);
+    levelGroup.add(ring);
+  }
+}
 function isDoorCell(c, r) { for (const d of lockedDoors) if (d.locked && d.c === c && d.r === r) return true; return false; }
 function isLockedRoomCell(c, r) { return lockedRoomCells.has(lrKey(c, r)); }
 
@@ -1916,6 +1951,16 @@ function hitShotgun(m) {
   if (m.type === 'vestige') {
     m.stun = 3.6;
     toast('COUP DE POMPE — il recule en hurlant !', 2500);
+  } else if (m.type === 'effroi') {
+    m.hp -= 2;
+    if (m.hp <= 0) {
+      m.alive = false;
+      m.respawn = 0;
+      scene.remove(m.model.group);
+      playSample('scream', { vol: 0.45, rate: 0.5, once: true });
+      playNoise(0.6, 2600, 0.25, 'highpass');
+      toast("L'EFFROI EST PULVÉRISÉ — le visage pâle ne reviendra pas.", 3500);
+    } else { m.stun = 1.2; playNoise(0.35, 2400, 0.18, 'highpass'); toast(`L'Effroi recule en pièce — encore ${m.hp} cartouche${m.hp > 1 ? 's' : ''}.`, 1400); }
   } else {
     m.hp -= 2;
     if (m.hp <= 0) {
@@ -2010,6 +2055,20 @@ function hitMonster(m) {
     m.stun = 2.6;
     playNoise(0.4, 150, 0.3);
     toast('Les balles le font reculer... quelques secondes à peine.', 2500);
+  } else if (m.type === 'effroi') {
+    m.hp--;
+    if (m.hp <= 0) {
+      m.alive = false;
+      m.respawn = 0;
+      scene.remove(m.model.group);
+      playSample('scream', { vol: 0.45, rate: 0.5, once: true });
+      playNoise(0.6, 2600, 0.25, 'highpass');
+      toast("L'EFFROI S'EFFONDRE — le visage pâle ne reviendra pas.", 3500);
+    } else {
+      m.stun = 0.9;
+      playNoise(0.3, 2400, 0.16, 'highpass');
+      toast(`L'Effroi recule — encore ${m.hp} balle${m.hp > 1 ? 's' : ''}.`, 1400);
+    }
   } else {
     m.hp--;
     if (m.hp <= 0) {
@@ -2124,6 +2183,48 @@ function ejectShell(isShell) {
 // ============================================================
 //  MONSTRES
 // ============================================================
+// ---- L'EFFROI (v15) : silhouette démesurée, noire, visage pâle SANS traits ----
+function buildEffroiModel() {
+  const g = new THREE.Group();
+  const black = new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.96 });
+  const pale = new THREE.MeshStandardMaterial({ color: 0xd9d5c6, roughness: 0.72, emissive: 0x6b675a, emissiveIntensity: 0.85 });
+  const jambes = new THREE.Group();
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 1.15, 6), black);
+    leg.position.set(side * 0.13, 0.575, 0);
+    jambes.add(leg);
+  }
+  g.add(jambes);
+  const torse = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.2, 0.95, 8), black);
+  torse.position.y = 1.6;
+  g.add(torse);
+  const epaules = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.24), black);
+  epaules.position.y = 2.02;
+  g.add(epaules);
+  // bras démesurés, presque jusqu'aux genoux
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 1.6, 6), black);
+    arm.position.set(side * 0.34, 1.28, 0);
+    arm.rotation.z = side * 0.07;
+    g.add(arm);
+    const main = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.26, 0.06), black);
+    main.position.set(side * 0.385, 0.42, 0);
+    g.add(main);
+  }
+  const cou = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.14, 6), black);
+  cou.position.y = 2.14;
+  g.add(cou);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 12), pale);
+  head.scale.set(0.82, 1.28, 0.88);
+  head.position.y = 2.32;
+  g.add(head);
+  // le visage pâle luie faiblement dans le noir (lisible mais glacé)
+  const faceGlow = glowSprite('rgba(225,220,205,1)', 0.55);
+  faceGlow.position.y = 2.32;
+  g.add(faceGlow);
+  g.traverse(o => { o.castShadow = true; });
+  return { group: g, obj: g, mixer: null, actions: {}, gltf: false, current: null, phase: Math.random() * 6, faceGlow };
+}
 function buildVestigeModel() {
   const g = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ color: 0x1d1a17, roughness: 0.85 });
@@ -2207,6 +2308,11 @@ const MODEL_FILES = {
   vestige2: [
     'models/vestige-pixabay.glb',
     'https://raw.githubusercontent.com/macraggeprint/macraggeprint-eldoria/vibe/asile-horror-3d-1f3f11/asile-nuit-13/models/vestige-pixabay.glb',
+  ],
+  veilleur2: [
+    'models/veilleur2.glb',
+    'https://raw.githubusercontent.com/macraggeprint/macraggeprint-eldoria/vibe/asile-horror-3d-1f3f11/asile-nuit-13/models/veilleur2.glb',
+    'https://raw.githubusercontent.com/oosawak/cc0-monsters/HEAD/files/converted/forest-monster/forest-monster-final.glb',
   ],
   vestige: [
     'models/CesiumMan.glb',
@@ -2329,7 +2435,12 @@ function buildMonsterModel(type) {
     m = instantiateModel('vestige2', { height: 1.95, rotY: 0, tint: 0xffffff, emissive: 0x191512, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1, eyeScale: 0.62, eyeLight: true })
       || instantiateModel('vestige', { height: 1.95, tint: 0x8f867c, emissive: 0x191512, eyes: true, eyesColor: 'rgba(255,40,20,1)', eyeFront: 1, eyeScale: 0.62, eyeLight: true });
   } else if (type === 'watcher') {
-    m = instantiateModel('vestige', { height: 1.85, tint: 0x8f978c, eyes: true, eyesColor: 'rgba(235,235,255,1)', eyeFront: 1 });
+    // v15 : nouveau modèle — créature voûtée massive (CC0), peau d'écorce sombre, yeux rouge braise
+    m = instantiateModel('veilleur2', { height: 2.15, tint: 0x4a3f36, emissive: 0x0d0a08, eyes: true, eyesColor: 'rgba(255,36,18,1)', eyeFront: 1, eyeScale: 0.5, eyeLight: true })
+      || instantiateModel('vestige', { height: 2.0, tint: 0x3a332c, emissive: 0x0d0a08, eyes: true, eyesColor: 'rgba(255,36,18,1)', eyeFront: 1, eyeScale: 0.5, eyeLight: true });
+  } else if (type === 'effroi') {
+    // v15 : l'Effroi a son propre modèle procédural (silhouette noire, visage pâle) — ne PAS utiliser le crawler
+    return buildEffroiModel();
   } else {
     m = instantiateModel('crawler', { length: 1.35, tint: 0x2b2624, eyes: true, eyesColor: 'rgba(255,170,30,1)', eyeFront: 1 });
   }
@@ -2366,7 +2477,107 @@ function updateMonsterAnim(m, spd, dt) {
   m.model.mixer.update(dt);
 }
 
-// ---- LE VEILLEUR : immobile quand tu le regardes, avancé dès que tu détournes les yeux ----
+// ---- L'EFFROI (v15) : n'avance QUE quand tu ne le regardes pas. 4 balles / 2 cartouches. ----
+function updateEffroiAI(m, dt, dist) {
+  const seen = playerSees(m);
+  m.frozen = seen;
+  if (!player.hidden) { m.hiddenT = 0; m.lastKnown = { x: player.x, z: player.z }; }
+  else m.hiddenT = (m.hiddenT || 0) + dt;
+  let spd = 0;
+  if (seen && !player.hidden) {
+    // FIGÉ tant que tu le fixes — comme une statue. Trop longtemps : il disparaît.
+    m.freezeT = (m.freezeT || 0) + dt;
+    const targetRot = Math.atan2(player.x - m.x, player.z - m.z) + (m.model.gltf ? 0 : Math.PI);
+    let dr = targetRot - m.model.group.rotation.y;
+    while (dr > Math.PI) dr -= Math.PI * 2;
+    while (dr < -Math.PI) dr += Math.PI * 2;
+    m.model.group.rotation.y += dr * Math.min(1, dt * 3);
+    if (m.freezeT > 6) {
+      m.freezeT = 0;
+      if (teleportMonsterFar(m, 14)) {
+        playNoise(0.5, 2600, 0.22, 'highpass');
+        toast('Il a DISPARU...', 1800);
+      }
+    }
+  } else {
+    m.freezeT = 0;
+    // il AVANCE vers toi dès que tu détournes les yeux — et il sait toujours où tu es
+    m.pathTimer = (m.pathTimer || 0) - dt;
+    if (m.pathTimer <= 0 || !m.path.length) {
+      const p = bfsPath(worldToCellX(m.x), worldToCellZ(m.z), worldToCellX(player.x), worldToCellZ(player.z), false);
+      if (p) m.path = p;
+      m.pathTimer = 0.5;
+    }
+    let mvx = 0, mvz = 0;
+    if (m.path.length) {
+      const wp = m.path[0];
+      const wdx = wp.x - m.x, wdz = wp.z - m.z, wd = Math.hypot(wdx, wdz);
+      if (wd < 0.35) m.path.shift();
+      else { mvx = wdx / wd; mvz = wdz / wd; }
+    } else if (dist > 0.001) {
+      const ddx = player.x - m.x, ddz = player.z - m.z, dd = Math.hypot(ddx, ddz) || 1;
+      if (dd > 0.35) { mvx = ddx / dd; mvz = ddz / dd; }
+    }
+    spd = Math.hypot(mvx, mvz) * m.chaseSpeed;
+    const mBlocked = (x, z) => { const c = worldToCellX(x), r = worldToCellZ(z); return isSolidCell(c, r) || isCrawlCell(c, r) || isLockedRoomCell(c, r) || isSafeCell(c, r); };
+    const nx = m.x + mvx * m.chaseSpeed * dt, nz = m.z + mvz * m.chaseSpeed * dt;
+    if (!(mvx || mvz) || !mBlocked(nx, m.z)) m.x = nx;
+    if (!(mvx || mvz) || !mBlocked(m.x, nz)) m.z = nz;
+    if (wardrobes.length && (mvx || mvz)) {
+      const ox = m.x, oz = m.z;
+      ({ x: m.x, z: m.z } = resolveWardrobes(m.x, m.z, 0.42));
+      if (mBlocked(m.x, m.z)) { m.x = ox; m.z = oz; }
+    }
+    monsterStuckCheck(m, dt);
+    if (mvx || mvz) {
+      const targetRot = Math.atan2(mvx, mvz) + (m.model.gltf ? 0 : Math.PI);
+      let dr = targetRot - m.model.group.rotation.y;
+      while (dr > Math.PI) dr -= Math.PI * 2;
+      while (dr < -Math.PI) dr += Math.PI * 2;
+      m.model.group.rotation.y += dr * Math.min(1, dt * 8);
+    }
+    m.stepAcc = (m.stepAcc || 0) + spd * dt;
+    if (m.stepAcc > 1.15) {
+      m.stepAcc = 0;
+      const v = Math.max(0, 0.5 - dist * 0.018);
+      if (v > 0.01) monsterStep(v);
+    }
+    // il se rapproche brusquement quand il est loin et invisible (crépitement statique)
+    m.tpT = (m.tpT === undefined ? 6 + Math.random() * 4 : m.tpT) - dt;
+    if (m.tpT <= 0 && dist > 18 && !seen && !player.hidden) {
+      m.tpT = 7 + Math.random() * 5;
+      if (teleportMonsterCloser(m, 8, 12)) playNoise(0.4, 2800, 0.18, 'highpass');
+    }
+  }
+  // animation propre : statue immobile / chancellement lent en marche
+  if (m.model.obj) {
+    if (spd > 0.05) {
+      m.model.phase += dt * (1.7 + spd * 1.1);
+      const ph = m.model.phase, amp = Math.min(1, spd / 3);
+      m.model.obj.rotation.z = Math.sin(ph) * 0.05 * amp;
+      m.model.obj.rotation.x = 0.09 + Math.sin(ph * 2) * 0.025 * amp;
+      m.model.group.position.y = Math.abs(Math.sin(ph)) * 0.06 * amp;
+    } else {
+      m.model.obj.rotation.z *= Math.max(0, 1 - dt * 6);
+      m.model.obj.rotation.x *= Math.max(0, 1 - dt * 6);
+      m.model.group.position.y = 0;
+    }
+  }
+  m.model.group.position.x = m.x;
+  m.model.group.position.z = m.z;
+  // crépitement statique quand il est proche
+  m.stT = (m.stT === undefined ? 3 : m.stT) - dt;
+  if (m.stT <= 0 && dist < 12) {
+    m.stT = 2.5 + Math.random() * 3;
+    playNoise(0.12, 2400, Math.max(0.03, 0.16 - dist * 0.012), 'highpass');
+  }
+  if (dist < m.catchDist && player.alive && scareTimer <= 0 && !player.hidden) {
+    killer = m;
+    die();
+  }
+  return dist;
+}
+// ---- LE VEILLEUR : v15 INVERSÉ — il ne bouge QUE quand tu le regardes ----
 function playerSees(m) {
   if (player.hidden) return false;
   const dx = m.x - camera.position.x, dz = m.z - camera.position.z;
@@ -2376,6 +2587,47 @@ function playerSees(m) {
   const dot = (_v3.x * dx + _v3.z * dz) / (d || 1);
   if (dot < 0.72) return false; // cône de vision ~44°
   return lineOfSight(player.x, player.z, m.x, m.z);
+}
+// --- v15 : téléportation des monstres (anti-camping ultime + anti-blocage + Effroi) ---
+function monsterValidCell(s) {
+  return s.ch === '.' && !isBarricadeCell(s.c, s.r) && !isCrawlCell(s.c, s.r) && !isDoorCell(s.c, s.r) && !isLockedRoomCell(s.c, s.r) && !isSafeCell(s.c, s.r);
+}
+function teleportMonsterFar(m, minD = 12) {
+  if (playerSees(m)) return false; // jamais sous tes yeux
+  const pc = worldToCellX(player.x), pr = worldToCellZ(player.z);
+  let best = null, bestD = -1;
+  for (let i = 0; i < 140; i++) {
+    const s = floorCells[Math.floor(Math.random() * floorCells.length)];
+    if (!monsterValidCell(s)) continue;
+    const d = Math.abs(s.c - pc) + Math.abs(s.r - pr);
+    if (d < minD || d <= bestD) continue;
+    if (!bfsPath(s.c, s.r, pc, pr, false)) continue; // d'où il peut encore te chasser
+    bestD = d; best = s;
+  }
+  if (!best) return false;
+  m.x = cellCenterX(best.c); m.z = cellCenterZ(best.r);
+  m.px = m.x; m.pz = m.z; m.path = []; m.pathTimer = 0;
+  m.state = 'patrol'; m.lastKnown = null; m.loseTimer = 0;
+  m.stuckN = 0; m.stuckT = 0; m.campT = 0;
+  return true;
+}
+function teleportMonsterCloser(m, lo = 8, hi = 12) {
+  if (playerSees(m)) return false;
+  const pc = worldToCellX(player.x), pr = worldToCellZ(player.z);
+  const cands = [];
+  for (let i = 0; i < 140; i++) {
+    const s = floorCells[Math.floor(Math.random() * floorCells.length)];
+    if (!monsterValidCell(s)) continue;
+    const d = Math.abs(s.c - pc) + Math.abs(s.r - pr);
+    if (d < lo || d > hi) continue;
+    if (!bfsPath(s.c, s.r, pc, pr, false)) continue;
+    cands.push(s);
+  }
+  if (!cands.length) return false;
+  const best = cands[Math.floor(Math.random() * cands.length)];
+  m.x = cellCenterX(best.c); m.z = cellCenterZ(best.r);
+  m.px = m.x; m.pz = m.z; m.path = []; m.pathTimer = 0;
+  return true;
 }
 // --- anti-blocage v2 (v14b) : immobile de 0,6 m en 2 s -> nouvelle cible ; vraiment coincé (ex. poche scellée) -> téléporté LOIN, dans une zone d'où le joueur est atteignable ---
 function monsterStuckCheck(m, dt) {
@@ -2388,29 +2640,13 @@ function monsterStuckCheck(m, dt) {
     m.path = []; m.pathTimer = 0;
     if (m.wanderT !== undefined) m.wanderT = -1;
     if (m.stuckN >= 1 && !playerSees(m)) {
-      const pcell = [worldToCellX(player.x), worldToCellZ(player.z)];
-      let best = null, bestD = -1;
-      for (let i = 0; i < 120; i++) {
-        const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-        if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r) || isDoorCell(s.c, s.r) || isLockedRoomCell(s.c, s.r)) continue;
-        const d = Math.abs(s.c - pcell[0]) + Math.abs(s.r - pcell[1]);
-        if (d <= bestD) continue;
-        if (!bfsPath(s.c, s.r, pcell[0], pcell[1], false)) continue; // d'où il peut réellement te chasser (pas une autre poche)
-        bestD = d; best = s;
-      }
-      if (best) {
-        m.x = cellCenterX(best.c); m.z = cellCenterZ(best.r);
-        m.px = m.x; m.pz = m.z;
-        m.path = []; m.state = 'patrol'; m.lastKnown = null; m.loseTimer = 0;
-        m.stuckN = 0;
-        playNoise(0.3, 120, 0.2);
-      }
+      if (teleportMonsterFar(m, 12)) playNoise(0.3, 120, 0.2);
     }
   }
 }
 function updateWatcherAI(m, dt, dist) {
   const seen = playerSees(m);
-  m.frozen = seen;
+  m.frozen = !seen; // v15 INVERSÉ : il ne se déplace QUE quand tu le regardes
   if (!player.hidden) {
     m.hiddenT = 0;
     m.lastKnown = { x: player.x, z: player.z };
@@ -2418,35 +2654,13 @@ function updateWatcherAI(m, dt, dist) {
     m.hiddenT = (m.hiddenT || 0) + dt;
   }
   let spd = 0;
-  if (!seen) {
-    // joueur caché : il va au dernier point connu, fouille un peu, puis part rôder LOIN
-    const arrivedKnown = !m.lastKnown || Math.hypot(m.lastKnown.x - m.x, m.lastKnown.z - m.z) < 1.6;
-    const lost = player.hidden && (m.hiddenT > 8 || arrivedKnown || (dist < 6 && m.hiddenT > 2));
-    if (lost) {
-      if (!m.path.length && (m.wanderT === undefined || m.wanderT <= 0)) {
-        const pc = worldToCellX(player.x), pr = worldToCellZ(player.z);
-        let far = null, farD = -1;
-        for (let i = 0; i < 60; i++) {
-          const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-          if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r) || isDoorCell(s.c, s.r) || isLockedRoomCell(s.c, s.r)) continue;
-          const d = Math.abs(s.c - pc) + Math.abs(s.r - pr);
-          if (d > farD) { farD = d; far = s; }
-        }
-        if (far) {
-          const p = bfsPath(worldToCellX(m.x), worldToCellZ(m.z), far.c, far.r, false);
-          if (p) m.path = p;
-        }
-        m.wanderT = 7;
-      }
-      m.wanderT -= dt;
-    } else {
-      m.pathTimer = (m.pathTimer || 0) - dt;
-      if (m.pathTimer <= 0 || !m.path.length) {
-        const t = m.lastKnown || { x: player.x, z: player.z };
-        const p = bfsPath(worldToCellX(m.x), worldToCellZ(m.z), worldToCellX(t.x), worldToCellZ(t.z), false);
-        if (p) m.path = p;
-        m.pathTimer = 0.5;
-      }
+  if (seen && !player.hidden) {
+    // tu le regardes : il MARCHE vers toi, de plus en plus vite
+    m.pathTimer = (m.pathTimer || 0) - dt;
+    if (m.pathTimer <= 0 || !m.path.length) {
+      const p = bfsPath(worldToCellX(m.x), worldToCellZ(m.z), worldToCellX(player.x), worldToCellZ(player.z), false);
+      if (p) m.path = p;
+      m.pathTimer = 0.5;
     }
     let mvx = 0, mvz = 0;
     if (m.path.length) {
@@ -2454,16 +2668,13 @@ function updateWatcherAI(m, dt, dist) {
       const wdx = wp.x - m.x, wdz = wp.z - m.z, wd = Math.hypot(wdx, wdz);
       if (wd < 0.35) m.path.shift();
       else { mvx = wdx / wd; mvz = wdz / wd; }
-    } else if (dist > 0.001 && !lost) {
-      // pas de chemin BFS : avance vers le dernier point connu (jamais vers ta cachette)
-      const tx = m.lastKnown ? m.lastKnown.x : player.x;
-      const tz = m.lastKnown ? m.lastKnown.z : player.z;
-      const ddx = tx - m.x, ddz = tz - m.z, dd = Math.hypot(ddx, ddz) || 1;
+    } else if (dist > 0.001) {
+      const ddx = player.x - m.x, ddz = player.z - m.z, dd = Math.hypot(ddx, ddz) || 1;
       if (dd > 0.35) { mvx = ddx / dd; mvz = ddz / dd; }
     }
-    const rush = dist > 7 ? 1.35 : 1;
+    const rush = dist > 7 ? 1.2 : 1;
     spd = Math.hypot(mvx, mvz) * m.speed * rush;
-    const mBlocked = (x, z) => { const c = worldToCellX(x), r = worldToCellZ(z); return isSolidCell(c, r) || isCrawlCell(c, r) || isLockedRoomCell(c, r); };
+    const mBlocked = (x, z) => { const c = worldToCellX(x), r = worldToCellZ(z); return isSolidCell(c, r) || isCrawlCell(c, r) || isLockedRoomCell(c, r) || isSafeCell(c, r); };
     const nx = m.x + mvx * m.speed * rush * dt, nz = m.z + mvz * m.speed * rush * dt;
     if (!(mvx || mvz) || !mBlocked(nx, m.z)) m.x = nx;
     if (!(mvx || mvz) || !mBlocked(m.x, nz)) m.z = nz;
@@ -2486,20 +2697,21 @@ function updateWatcherAI(m, dt, dist) {
       const v = Math.max(0, 0.45 - dist * 0.02);
       if (v > 0.01) monsterStep(v * (dist > 7 ? 1.15 : 0.8));
     }
+    if (dist < 8) {
+      m.furyT = (m.furyT === undefined ? 1.2 : m.furyT) - dt;
+      if (m.furyT <= 0) {
+        m.furyT = 2.0 + Math.random() * 1.6;
+        playSample('growl', { vol: Math.max(0.08, Math.min(0.5, 0.55 - dist * 0.05)), rate: 0.72, once: true });
+      }
+    }
   } else {
-    // figé : pivote lentement pour te fixer
+    // figé : statue. Il pivote à peine, il t'attend. Si tu restes caché trop longtemps, il oublie.
     const targetRot = Math.atan2(player.x - m.x, player.z - m.z) + (m.model.gltf ? 0 : Math.PI);
     let dr = targetRot - m.model.group.rotation.y;
     while (dr > Math.PI) dr -= Math.PI * 2;
     while (dr < -Math.PI) dr += Math.PI * 2;
-    m.model.group.rotation.y += dr * Math.min(1, dt * 2.5);
-    if (dist < 7) {
-      m.furyT = (m.furyT === undefined ? 1.5 : m.furyT) - dt;
-      if (m.furyT <= 0) {
-        m.furyT = 2.2 + Math.random() * 1.8;
-        playSample('growl', { vol: Math.max(0.08, Math.min(0.5, 0.55 - dist * 0.05)), rate: 0.72, once: true });
-      }
-    }
+    m.model.group.rotation.y += dr * Math.min(1, dt * 0.8);
+    m.path = [];
   }
   // murmures qui se rapprochent
   m.whT = (m.whT === undefined ? 2.5 : m.whT) - dt;
@@ -2508,16 +2720,8 @@ function updateWatcherAI(m, dt, dist) {
     whisper();
     playNoise(0.05, 500 + Math.random() * 400, Math.max(0.02, 0.14 - dist * 0.01), 'bandpass');
   }
-  updateWatcherAnim(m, spd, dt, seen);
-  if (dist < m.catchDist && player.alive && scareTimer <= 0 && !seen && (!player.hidden || m.hiddenT < 2.5)) {
-    if (player.hidden) {
-      player.hidden = false;
-      stopSample('breath');
-      const ov = $('hide-overlay');
-      if (ov) ov.classList.remove('active');
-      playSample('door', { vol: 0.4, rate: 0.9, once: true });
-      toast("IL T'A TROUVÉE DANS L'ARMOIRE !", 2200);
-    }
+  updateWatcherAnim(m, spd, dt, !seen);
+  if (dist < m.catchDist && player.alive && scareTimer <= 0 && seen && !player.hidden) {
     killer = m;
     die();
   }
@@ -2618,7 +2822,7 @@ function spawnMonster(type, minDistFromPlayer = 10) {
   let best = null, bestD = -1;
   for (let i = 0; i < 200; i++) {
     const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-    if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r) || isDoorCell(s.c, s.r) || isLockedRoomCell(s.c, s.r)) continue;
+    if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r) || isDoorCell(s.c, s.r) || isLockedRoomCell(s.c, s.r) || isSafeCell(s.c, s.r)) continue;
     const d = Math.abs(s.c - worldToCellX(player.x)) + Math.abs(s.r - worldToCellZ(player.z));
     if (d >= minDistFromPlayer && d > bestD) { bestD = d; best = s; }
   }
@@ -2627,14 +2831,15 @@ function spawnMonster(type, minDistFromPlayer = 10) {
     type, model, alive: true,
     x: cellCenterX(best.c), z: cellCenterZ(best.r),
     state: 'patrol',
-    speed: type === 'vestige' ? 2.2 : type === 'watcher' ? 2.9 : 2.6,
-    chaseSpeed: type === 'vestige' ? (isHard() ? 5.3 : 4.7) : type === 'watcher' ? (isHard() ? 4.1 : 3.5) : (isHard() ? 5.4 : 5.0),
+    speed: type === 'vestige' ? 2.2 : type === 'watcher' ? 2.9 : type === 'effroi' ? 2.3 : 2.6,
+    chaseSpeed: type === 'vestige' ? (isHard() ? 5.3 : 4.7) : type === 'watcher' ? (isHard() ? 4.1 : 3.5) : type === 'effroi' ? (isHard() ? 3.9 : 3.4) : (isHard() ? 5.4 : 5.0),
     // v13 : portées réduites — on ne te repère plus à travers tout l'asile
-    sightRange: type === 'vestige' ? (isHard() ? 15 : 12) : type === 'watcher' ? (isHard() ? 24 : 19) : (isHard() ? 12 : 9),
-    catchDist: type === 'vestige' ? 1.15 : type === 'watcher' ? 1.05 : 0.95,
+    // (l'Effroi, lui, sait TOUJOURS où tu es — portée infinie)
+    sightRange: type === 'effroi' ? 60 : type === 'vestige' ? (isHard() ? 15 : 12) : type === 'watcher' ? (isHard() ? 24 : 19) : (isHard() ? 12 : 9),
+    catchDist: type === 'effroi' ? 1.25 : type === 'vestige' ? 1.15 : type === 'watcher' ? 1.05 : 0.95,
     path: [], pathTimer: 0, phase: Math.random() * 6,
     lastKnown: null, loseTimer: 0, scanTimer: 0,
-    stepAcc: 0, stun: 0, hp: 2, respawn: 0, frozen: false,
+    stepAcc: 0, stun: 0, hp: type === 'effroi' ? 4 : 2, respawn: 0, frozen: false,
   };
   monsters.push(m);
   return m;
@@ -2642,9 +2847,15 @@ function spawnMonster(type, minDistFromPlayer = 10) {
 
 function spawnWatcher(dist) {
   spawnMonster('watcher', dist);
-  toast('Quelque chose te regarde… il ne bouge que quand tu ne le regardes pas.', 5000);
+  toast('Le VEILLEUR — il ne bouge QUE quand tu le regardes. Détourne les yeux et il se fige.', 6000);
   whisper();
   playNoise(0.35, 260, 0.3);
+}
+function spawnEffroi(dist) {
+  spawnMonster('effroi', dist);
+  toast('Quelque chose se dresse dans les cuves… L\'EFFROI n\'avance que quand tu ne le regardes pas.', 6500);
+  playNoise(0.5, 2400, 0.2, 'highpass');
+  whisper();
 }
 
 function emitNoise(x, z, radius) {
@@ -2678,7 +2889,7 @@ function updateMonsterAI(m, dt) {
         let best = null, bestD = -1;
         for (let i = 0; i < 200; i++) {
           const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-          if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r) || isDoorCell(s.c, s.r) || isLockedRoomCell(s.c, s.r)) continue;
+          if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || isCrawlCell(s.c, s.r) || isDoorCell(s.c, s.r) || isLockedRoomCell(s.c, s.r) || isSafeCell(s.c, s.r)) continue;
           const d = Math.abs(s.c - worldToCellX(player.x)) + Math.abs(s.r - worldToCellZ(player.z));
           if (d > bestD) { bestD = d; best = s; }
         }
@@ -2702,6 +2913,7 @@ function updateMonsterAI(m, dt) {
   }
 
   if (m.type === 'watcher') return updateWatcherAI(m, dt, dist);
+  if (m.type === 'effroi') return updateEffroiAI(m, dt, dist);
 
   let noiseRadius = 0;
   const moving = Math.abs(input.fwd) > 0.1 || Math.abs(input.strafe) > 0.1 ||
@@ -2724,6 +2936,7 @@ function updateMonsterAI(m, dt) {
     m.campT = (m.campT || 0) + dt;
     if (m.campT > 2.5) {
       m.campT = 0; m.campCooldown = 9; m.state = 'patrol'; m.path = []; m.pathTimer = 0; m.lastKnown = null; m.loseTimer = 0;
+      teleportMonsterFar(m, 10); // v15 ULTIME : il est téléporté loin immédiatement
     }
   } else m.campT = 0;
 
@@ -2773,14 +2986,14 @@ function updateMonsterAI(m, dt) {
       let far = null, farD = -1;
       for (let i = 0; i < 60; i++) {
         const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-        if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || (m.type !== 'crawler' && isCrawlCell(s.c, s.r)) || isLockedRoomCell(s.c, s.r) || isDoorCell(s.c, s.r)) continue;
+        if (s.ch !== '.' || isBarricadeCell(s.c, s.r) || (m.type !== 'crawler' && isCrawlCell(s.c, s.r)) || isLockedRoomCell(s.c, s.r) || isDoorCell(s.c, s.r) || isSafeCell(s.c, s.r)) continue;
         const d = Math.abs(s.c - pc) + Math.abs(s.r - pr);
         if (d > farD) { farD = d; far = s; }
       }
       if (far && farD >= (player.hidden ? 7 : 4)) target = { c: far.c, r: far.r };
       if (!target) {
         const s = floorCells[Math.floor(Math.random() * floorCells.length)];
-        if (!isBarricadeCell(s.c, s.r) && (m.type === 'crawler' || !isCrawlCell(s.c, s.r)) && !isLockedRoomCell(s.c, s.r) && !isDoorCell(s.c, s.r)) target = { c: s.c, r: s.r };
+        if (!isBarricadeCell(s.c, s.r) && (m.type === 'crawler' || !isCrawlCell(s.c, s.r)) && !isLockedRoomCell(s.c, s.r) && !isDoorCell(s.c, s.r) && !isSafeCell(s.c, s.r)) target = { c: s.c, r: s.r };
       }
     }
   }
@@ -2805,7 +3018,7 @@ function updateMonsterAI(m, dt) {
     const tdx = tgt.x - m.x, tdz = tgt.z - m.z, td = Math.hypot(tdx, tdz) || 1;
     if (td > 0.35) { mvx = tdx / td; mvz = tdz / td; }
   }
-  const mBlocked = (x, z) => { const c = worldToCellX(x), r = worldToCellZ(z); return isSolidCell(c, r) || (m.type !== 'crawler' && isCrawlCell(c, r)) || isLockedRoomCell(c, r); };
+  const mBlocked = (x, z) => { const c = worldToCellX(x), r = worldToCellZ(z); return isSolidCell(c, r) || (m.type !== 'crawler' && isCrawlCell(c, r)) || isLockedRoomCell(c, r) || isSafeCell(c, r); };
   const nx = m.x + mvx * speed * dt, nz = m.z + mvz * speed * dt;
   if (!(mvx || mvz) || !mBlocked(nx, m.z)) m.x = nx;
   if (!(mvx || mvz) || !mBlocked(m.x, nz)) m.z = nz;
@@ -3565,7 +3778,7 @@ async function enterLevel(idx) {
     showProloguePage();
     show('prologue');
   } else {
-    toast(PROLOGUE_CUVES, 8000);
+    startCinematic();
     grabControls();
   }
 }
@@ -3596,19 +3809,24 @@ function grabControls() {
 }
 function lockOrNot() {
   grabControls();
-  toast(levelIdx === 0
-    ? 'Quatre fusibles pour la porte de sécurité. Trouve-les avant que lui te trouve...'
-    : 'Trois vannes pour vider les cuves. Puis la bonde.', 5000);
+  startCinematic();
 }
 
 $('resume-btn').addEventListener('click', resume);
+{ // v15 : passer la cinématique
+  const sk = document.getElementById('cine-skip');
+  if (sk) sk.addEventListener('click', (e) => { e.stopPropagation(); endCinematic(); });
+  window.addEventListener('keydown', (e) => {
+    if (cine && cine.active && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); endCinematic(); }
+  });
+}
 $('retry-btn').addEventListener('click', () => location.reload());
 $('win-again').addEventListener('click', () => location.reload());
 $('win-next').addEventListener('click', () => {
   hide('win-screen');
   initAudio();
   startRun(1);
-  toast(PROLOGUE_CUVES, 8000);
+  startCinematic();
   grabControls();
 });
 
@@ -3643,13 +3861,15 @@ function startRun(idx) {
     spawnMonster('vestige', 12);
     if (isHard()) spawnWatcher(14);
   } else {
-    spawnMonster('vestige', 9);
+    spawnEffroi(9);
     spawnWatcher(12);
     buildValves();
   }
   $('objective').textContent = idx === 0
     ? 'Trouve les 4 fusibles du bloc sécurité pour ouvrir la porte de sortie. Les armoires peuvent te cacher de lui.'
-    : 'Ouvre les 3 vannes pour vider les cuves, puis rejoins la bonde. Le Vestige rôde ici aussi — et le Veilleur n\'avance que quand tu ne le regardes pas.';
+    : 'Ouvre les 3 vannes, puis rejoins la bonde. L\'Effroi n\'avance que quand tu ne le regardes PAS (4 balles). Le Veilleur, lui, ne bouge que quand tu LE regardes. Les salles sont sûres.';
+  if (cine && cine.active) endCinematic();
+  buildSonar();
   running = true;
   updateHUD();
 }
@@ -3727,6 +3947,314 @@ function tryInteract() {
 }
 
 // ============================================================
+//  v15 : DÉTECTEUR SONAR (main gauche) — indique si un monstre est proche ou loin
+// ============================================================
+let sonarGroup = null, sonarTex = null, sonarCtx = null, sonarAcc = 1, sonarBeepAcc = 0;
+function buildSonar() {
+  if (sonarGroup) return;
+  sonarGroup = new THREE.Group();
+  const shell = new THREE.Mesh(
+    new THREE.BoxGeometry(0.15, 0.095, 0.035),
+    new THREE.MeshStandardMaterial({ color: 0x1c1e20, roughness: 0.6, metalness: 0.5 })
+  );
+  sonarGroup.add(shell);
+  const rim = new THREE.Mesh(
+    new THREE.BoxGeometry(0.155, 0.1, 0.008),
+    new THREE.MeshStandardMaterial({ color: 0x0c0d0e, roughness: 0.8 })
+  );
+  rim.position.z = 0.014;
+  sonarGroup.add(rim);
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 160;
+  sonarCtx = cv.getContext('2d');
+  sonarTex = new THREE.CanvasTexture(cv);
+  if (sonarTex.colorSpace !== undefined) sonarTex.colorSpace = THREE.SRGBColorSpace;
+  const screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.128, 0.078),
+    new THREE.MeshBasicMaterial({ map: sonarTex })
+  );
+  screen.position.z = 0.02;
+  sonarGroup.add(screen);
+  sonarGroup.position.set(-0.26, -0.24, -0.42);
+  sonarGroup.rotation.set(0.2, 0.44, -0.07);
+  camera.add(sonarGroup);
+}
+function drawSonar(t) {
+  if (!sonarCtx) return;
+  const ctx = sonarCtx, W = 256, H = 160;
+  ctx.fillStyle = '#03140b';
+  ctx.fillRect(0, 0, W, H);
+  const cx = W / 2, cy = H * 0.62, R = 66;
+  ctx.strokeStyle = 'rgba(60,220,120,0.25)';
+  ctx.lineWidth = 1;
+  for (const rr of [R, R * 0.66, R * 0.33]) { ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke(); }
+  // balayage rotatif
+  const ang = t * 2.4;
+  for (let i = 0; i < 14; i++) {
+    const a = ang - i * 0.05;
+    ctx.strokeStyle = `rgba(70,255,140,${(0.30 * (1 - i / 14)).toFixed(3)})`;
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+    ctx.stroke();
+  }
+  // blips des monstres : angle relatif + distance
+  const sy = Math.sin(player.yaw), cyw = Math.cos(player.yaw);
+  for (const m of monsters) {
+    if (!m.alive) continue;
+    const dx = m.x - player.x, dz = m.z - player.z;
+    const d = Math.hypot(dx, dz);
+    const relR = dx * cyw - dz * sy;   // composante droite
+    const relF = -dx * sy - dz * cyw;  // composante avant
+    let bx = (relR / 24) * R, by = -(relF / 24) * R;
+    const bd = Math.hypot(bx, by);
+    if (bd > R) { bx *= R / bd; by *= R / bd; }
+    const heat = Math.max(0, 1 - d / 24);
+    ctx.fillStyle = d < 8 ? `rgba(255,60,50,${(0.5 + heat * 0.5).toFixed(2)})`
+      : d < 16 ? `rgba(255,170,40,${(0.4 + heat * 0.5).toFixed(2)})`
+      : 'rgba(90,255,150,0.55)';
+    const p = 2.4 + heat * 2.6 + (Math.sin(t * 6 + (m.phase || 0)) > 0.6 ? 1.2 : 0);
+    ctx.beginPath(); ctx.arc(cx + bx, cy + by, p, 0, Math.PI * 2); ctx.fill();
+  }
+  // toi, au centre
+  ctx.fillStyle = '#b9ffe0';
+  ctx.beginPath(); ctx.moveTo(cx, cy - 5); ctx.lineTo(cx - 3.5, cy + 4); ctx.lineTo(cx + 3.5, cy + 4);
+  ctx.closePath(); ctx.fill();
+  // liseré danger
+  let nd = Infinity;
+  for (const m of monsters) if (m.alive) { const d = Math.hypot(m.x - player.x, m.z - player.z); if (d < nd) nd = d; }
+  ctx.strokeStyle = nd < 6 ? 'rgba(255,40,40,0.85)' : 'rgba(60,220,120,0.5)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
+  ctx.lineWidth = 1;
+  if (sonarTex) sonarTex.needsUpdate = true;
+}
+function updateSonar(dt, t) {
+  if (!sonarGroup) buildSonar();
+  sonarGroup.position.y = -0.24 + Math.abs(Math.sin(bobT)) * 0.006;
+  sonarAcc += dt;
+  if (sonarAcc > 0.1) { sonarAcc = 0; drawSonar(t); }
+  // bips : intervalle selon la distance du monstre le plus proche (indépendant de la pile)
+  let nd = Infinity;
+  for (const m of monsters) if (m.alive) { const d = Math.hypot(m.x - player.x, m.z - player.z); if (d < nd) nd = d; }
+  if (nd < Infinity) {
+    sonarBeepAcc += dt;
+    const interval = Math.max(0.15, Math.min(1.5, nd / 8));
+    if (sonarBeepAcc > interval) {
+      sonarBeepAcc = 0;
+      if (AC) {
+        const o = AC.createOscillator(); o.type = 'sine'; o.frequency.value = nd < 8 ? 1500 : 1150;
+        const g = AC.createGain();
+        g.gain.setValueAtTime(Math.max(0.04, Math.min(0.12, 0.13 - nd * 0.004)), AC.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + 0.06);
+        o.connect(g); g.connect(master);
+        o.start(); o.stop(AC.currentTime + 0.07);
+      }
+    }
+  } else sonarBeepAcc = 0;
+}
+
+// ============================================================
+//  v15 : CINÉMATIQUES À LA 1ère PERSONNE (dolly lent + sous-titres + letterbox)
+// ============================================================
+let cine = null;
+const CINE_LIB = [
+  [ // Nuit 13
+    { dur: 8.5, mv: 3.2, dyaw: 0.10, pitch: -0.02, text: "Nuit 13. Asile Saint-Aubin, fermé depuis 1974." },
+    { dur: 7.5, mv: 1.8, dyaw: -0.26, pitch: 0.04, text: "Le protocole ÉCHO y a « extrait » la peur de quarante patients." },
+    { dur: 7.0, mv: 0.6, dyaw: 0.42, pitch: -0.01, text: "Un seul n'a jamais été retrouvé." },
+    { dur: 5.5, mv: 0.0, dyaw: -0.24, pitch: 0.0, text: "Quatre fusibles pour la sortie. Ne fais pas de bruit." },
+  ],
+  [ // Les Cuves
+    { dur: 8.5, mv: 3.0, dyaw: -0.12, pitch: -0.03, text: "Sous-sol. Les cuves de Saint-Aubin, encore remplies." },
+    { dur: 7.5, mv: 1.8, dyaw: 0.30, pitch: 0.05, text: "Ici, deux choses rôdent. Une que tu figes en la regardant..." },
+    { dur: 7.0, mv: 0.6, dyaw: -0.40, pitch: -0.02, text: "...et une qui ne bouge QUE quand tu la regardes." },
+    { dur: 5.5, mv: 0.0, dyaw: 0.22, pitch: 0.0, text: "Trois vannes. Puis la bonde. Bonne chance." },
+  ],
+];
+function startCinematic() {
+  if (cine && cine.active) return;
+  const steps = CINE_LIB[Math.min(levelIdx, 1)];
+  let cm = 0, cy = player.yaw;
+  const built = steps.map(s => {
+    const a = { mv0: cm, mv1: cm + s.mv, y0: cy, y1: cy + s.dyaw, pitch: s.pitch || 0, dur: s.dur, text: s.text };
+    cm += s.mv; cy += s.dyaw;
+    return a;
+  });
+  cine = { active: true, t: 0, bx: player.x, bz: player.z, baseYaw: player.yaw, steps: built };
+  document.body.classList.add('cine');
+  const el = document.getElementById('cinematic');
+  if (el) el.classList.add('on');
+  creak();
+  whisper();
+}
+function endCinematic() {
+  if (!cine) return;
+  cine.active = false;
+  document.body.classList.remove('cine');
+  const el = document.getElementById('cinematic');
+  if (el) el.classList.remove('on');
+  const sub = document.getElementById('cine-sub');
+  if (sub) sub.textContent = '';
+  player.x = cine.bx; player.z = cine.bz; player.yaw = cine.baseYaw; player.pitch = 0;
+  cine = null;
+  toast(levelIdx === 0
+    ? 'Quatre fusibles pour la porte de sécurité. Trouve-les avant que lui te trouve...'
+    : 'Trois vannes pour vider les cuves. Puis la bonde.', 5000);
+}
+function updateCinematic(dt, t) {
+  if (!cine || !cine.active) return;
+  cine.t += dt;
+  let acc = 0, st = null, u = 0;
+  for (const s of cine.steps) {
+    if (cine.t < acc + s.dur) { st = s; u = (cine.t - acc) / s.dur; break; }
+    acc += s.dur;
+  }
+  if (!st) { endCinematic(); return; }
+  const e = u * u * (3 - 2 * u); // smoothstep
+  const fwd = { x: -Math.sin(cine.baseYaw), z: -Math.cos(cine.baseYaw) };
+  const dist = st.mv0 + (st.mv1 - st.mv0) * e;
+  const np = collideMove(cine.bx, cine.bz, fwd.x * dist, fwd.z * dist, player.radius);
+  player.x = np.x; player.z = np.z;
+  player.yaw = cine.baseYaw + (st.y0 - cine.baseYaw) + (st.y1 - st.y0) * e;
+  player.pitch = (st.pitch || 0) * Math.sin(e * Math.PI);
+  camera.rotation.order = 'YXZ';
+  camera.position.set(player.x, EYE_H + Math.sin(cine.t * 1.7) * 0.018, player.z);
+  camera.rotation.set(player.pitch, player.yaw, Math.sin(cine.t * 0.9) * 0.004);
+  // sous-titre machine à écrire
+  const sub = document.getElementById('cine-sub');
+  if (sub) {
+    const nch = Math.max(0, Math.min(st.text.length, Math.floor((cine.t - acc) * 26)));
+    sub.textContent = st.text.slice(0, nch);
+  }
+  updateSonar(dt, t);
+}
+
+// ============================================================
+//  v15 : PROPS SUPPLÉMENTAIRES (barils, caisses, perfusions, papiers, graffitis, flaques)
+// ============================================================
+function buildAtmosProps() {
+  const rnd = wardRng(7717 + levelIdx * 3331);
+  if (!_metalTex) { _metalTex = grungeTex('#3a3f42', 'rgba(24,20,16,0.55)', 'metal'); _metalTex.repeat.set(1.5, 1.5); }
+  if (!_woodTex) { _woodTex = grungeTex('#4a3b28', 'rgba(30,20,10,0.5)', 'wood'); _woodTex.repeat.set(1.2, 1.2); }
+  const rustMat = new THREE.MeshStandardMaterial({ color: 0x6e3f2a, roughness: 0.9, metalness: 0.25, map: _metalTex, bumpMap: _metalTex, bumpScale: 0.7 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x5a4630, roughness: 0.9, map: _woodTex, bumpMap: _woodTex, bumpScale: 0.6 });
+  const paleMat = new THREE.MeshStandardMaterial({ color: 0xb9b4a4, roughness: 0.85 });
+  const GRAFF = ['IL NE FAUT PAS DORMIR', 'IL EST ICI', 'NE LE REGARDE PAS', "SORTS D'ICI", 'LES MURS RESPIRENT', '40 - 13 - 40'];
+  const cands = floorCells.filter(s => s.ch === '.' && !isBarricadeCell(s.c, s.r) && !isCrawlCell(s.c, s.r)
+    && !isDoorCell(s.c, s.r) && !isLockedRoomCell(s.c, s.r) && !isSafeCell(s.c, s.r)
+    && spawnCell && (Math.abs(s.c - spawnCell.c) + Math.abs(s.r - spawnCell.r)) > 3);
+  for (let i = cands.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    const tmp = cands[i]; cands[i] = cands[j]; cands[j] = tmp;
+  }
+  const n = Math.min(12 + Math.floor(rnd() * 3), cands.length);
+  for (let i = 0; i < n; i++) {
+    const s = cands[i];
+    const cx = cellCenterX(s.c) + (rnd() - 0.5) * 1.2, cz = cellCenterZ(s.r) + (rnd() - 0.5) * 1.2;
+    const kind = rnd();
+    if (kind < 0.22) { // baril rouillé
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.88, 12), rustMat);
+      b.position.set(cx, 0.44, cz);
+      if (rnd() < 0.35) { b.rotation.z = Math.PI / 2; b.position.y = 0.3; }
+      b.castShadow = b.receiveShadow = true;
+      levelGroup.add(b);
+    } else if (kind < 0.40) { // pile de caisses
+      const g = new THREE.Group();
+      const nb = 1 + Math.floor(rnd() * 3);
+      for (let k = 0; k < nb; k++) {
+        const sz = 0.5 + rnd() * 0.15;
+        const box = new THREE.Mesh(new THREE.BoxGeometry(sz, sz, sz), woodMat);
+        box.position.set((rnd() - 0.5) * 0.15, sz / 2 + k * sz * 0.9, (rnd() - 0.5) * 0.15);
+        box.rotation.y = rnd() * Math.PI;
+        g.add(box);
+      }
+      g.position.set(cx, 0, cz);
+      g.traverse(o => { o.castShadow = o.receiveShadow = true; });
+      levelGroup.add(g);
+    } else if (kind < 0.55) { // perfusion IV (souvent renversée)
+      const g = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.7, 6), rustMat);
+      pole.position.y = 0.85; g.add(pole);
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.03, 10), rustMat);
+      foot.position.y = 0.015; g.add(foot);
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.02, 0.02), rustMat);
+      cross.position.y = 1.68; g.add(cross);
+      const bag = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.16, 4, 8), paleMat);
+      bag.position.set(0.12, 1.5, 0); g.add(bag);
+      g.position.set(cx, 0, cz);
+      g.rotation.y = rnd() * Math.PI * 2;
+      if (rnd() < 0.4) { g.rotation.z = Math.PI / 2 - 0.15; g.position.y = 0.25; }
+      g.traverse(o => { o.castShadow = true; });
+      levelGroup.add(g);
+    } else if (kind < 0.70) { // pile de papiers éparpillés
+      const g = new THREE.Group();
+      const nP = 4 + Math.floor(rnd() * 5);
+      for (let k = 0; k < nP; k++) {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.004, 0.29), paleMat);
+        p.position.set((rnd() - 0.5) * 0.9, 0.004 + k * 0.006, (rnd() - 0.5) * 0.9);
+        p.rotation.y = (rnd() - 0.5) * 0.9;
+        g.add(p);
+      }
+      g.position.set(cx, 0, cz);
+      levelGroup.add(g);
+    } else if (kind < 0.86) { // flaque de sang
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      const c2 = cv.getContext('2d');
+      const gr = c2.createRadialGradient(64, 64, 6, 64, 64, 62);
+      gr.addColorStop(0, 'rgba(70,6,6,0.9)');
+      gr.addColorStop(0.7, 'rgba(48,4,4,0.75)');
+      gr.addColorStop(1, 'rgba(30,2,2,0)');
+      c2.fillStyle = gr; c2.fillRect(0, 0, 128, 128);
+      for (let k = 0; k < 7; k++) {
+        c2.fillStyle = 'rgba(60,5,5,0.8)';
+        c2.beginPath(); c2.arc(20 + rnd() * 88, 20 + rnd() * 88, 2 + rnd() * 5, 0, Math.PI * 2); c2.fill();
+      }
+      const tx = new THREE.CanvasTexture(cv);
+      if (tx.colorSpace !== undefined) tx.colorSpace = THREE.SRGBColorSpace;
+      const dec = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.1 + rnd() * 0.8, 1.1 + rnd() * 0.8),
+        new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })
+      );
+      dec.rotation.x = -Math.PI / 2;
+      dec.rotation.z = rnd() * Math.PI * 2;
+      dec.position.set(cx, 0.015 + i * 0.0004, cz);
+      levelGroup.add(dec);
+    } else { // graffitis muraux
+      const txt = GRAFF[Math.floor(rnd() * GRAFF.length)];
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 192;
+      const c2 = cv.getContext('2d');
+      c2.font = 'bold 52px "Courier New", monospace';
+      c2.textAlign = 'center'; c2.textBaseline = 'middle';
+      c2.save();
+      c2.translate(256, 96);
+      c2.rotate((rnd() - 0.5) * 0.12);
+      c2.fillStyle = 'rgba(120,14,10,0.92)';
+      c2.fillText(txt, 0, 0);
+      c2.fillStyle = 'rgba(90,10,8,0.5)';
+      for (let k = 0; k < 14; k++) c2.fillRect(-240 + rnd() * 480, -80 + rnd() * 160, 3 + rnd() * 14, 2 + rnd() * 4);
+      c2.restore();
+      const tx = new THREE.CanvasTexture(cv);
+      if (tx.colorSpace !== undefined) tx.colorSpace = THREE.SRGBColorSpace;
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (!isSolidCell(s.c + dc, s.r + dr)) continue;
+        const pl = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.9, 0.72),
+          new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })
+        );
+        pl.position.set(
+          cellCenterX(s.c) + dc * (CELL / 2 - 0.03),
+          1.65 + rnd() * 0.25,
+          cellCenterZ(s.r) + dr * (CELL / 2 - 0.03)
+        );
+        pl.rotation.y = dc === 1 ? -Math.PI / 2 : dc === -1 ? Math.PI / 2 : dr === 1 ? Math.PI : 0;
+        levelGroup.add(pl);
+        break;
+      }
+    }
+  }
+}
+
+// ============================================================
 //  BOUCLE PRINCIPALE
 // ============================================================
 const clock = new THREE.Clock();
@@ -3741,6 +4269,7 @@ function animate() {
 
   if (dust) dust.position.y = Math.sin(t * 0.13) * 0.12;
   for (const h of hangLamps) h.g.rotation.z = Math.sin(t * 0.7 + h.swingT) * h.swing * 0.25;
+  if (sonarGroup) sonarGroup.visible = running && player.alive && !player.won;
   for (const f of flickerLights) {
     const flick = (Math.sin(t * 13 + f.t) > 0.92 || Math.sin(t * 47 + f.t * 3) > 0.97) ? 0.1 : 1;
     const v = f.base * flick;
@@ -3756,7 +4285,9 @@ function animate() {
     d.pivot.rotation.y = d.openDelta * e;
   }
 
-  if (running && player.alive && !player.won && !uiPaused()) {
+  if (running && player.alive && !player.won && !uiPaused() && cine && cine.active) {
+    updateCinematic(dt, t);
+  } else if (running && player.alive && !player.won && !uiPaused()) {
     let mvF = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0) + input.fwd;
     let mvR = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0) + input.strafe;
     mvF = Math.max(-1, Math.min(1, mvF));
@@ -4025,13 +4556,14 @@ function animate() {
     msgCooldown -= dt;
 
     updateHUD();
+    updateSonar(dt, t);
 
     const pZone = zoneOf(Math.floor(player.x / CELL), Math.floor(player.z / CELL));
     if (pZone !== lastZone && pZone >= 0 && pZone < 4) {
       lastZone = pZone;
       toast('— ' + ZONE_NAMES[pZone] + ' —', 2200);
     }
-    drawMinimap();
+    // v15 : minimap retirée — remplacée par le détecteur sonar
   }
 
   // douilles éjectées + fumée
@@ -4103,4 +4635,4 @@ window.__BOOT_OK__ = true;
 const __be = document.getElementById('boot-error');
 if (__be) __be.classList.add('hidden');
 preloadModels();
-window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2), wardrobes: () => wardrobes, barricades: () => barricades, crawl: () => crawlCells, crate: () => shotgunCrate, items: () => items, valves: () => valves, props: () => realPropsGroup, doors: () => lockedDoors, roomCells: () => lockedRoomCells, unlock: (i) => { const d = lockedDoors[i]; if (d) { if (!player.keyIds) player.keyIds = {}; player.keyIds[d.id] = true; interactDoor(d); } }, giveKey: (i) => { const d = lockedDoors[i]; if (d) { if (!player.keyIds) player.keyIds = {}; player.keyIds[d.id] = true; } }, solid: (c, r) => isSolidCell(c, r), iscrawl: (c, r) => isCrawlCell(c, r), cc: (c) => cellCenterX(c), cr: (r) => cellCenterZ(r), cellOf: (x, z) => [worldToCellX(x), worldToCellZ(z)], snd: () => SND, hide: () => nearestWardrobe() && hidePlayer(nearestWardrobe()), unhide: () => unhidePlayer(), fire: () => shoot(), tele: (x, z) => { player.x = x; player.z = z; }, shotgunOwned: () => shotgunRig.owned, shotgunAmmo: () => ({ mag: shotgunRig.mag, reserve: shotgunRig.reserve, reloading: shotgunRig.reloading, weapon: activeWeapon }), swap: () => switchWeapon(), bfs: (fc, fr, tc, tr, allow) => { const p = bfsPath(fc, fr, tc, tr, !!allow); return p ? p.length : null; }, dust: () => dust, hangLamps: () => hangLamps, keys: () => player.keyIds || {} };
+window.__GAME = { monsters: () => monsters, gunGroup: () => gunGroup, gltfCache: () => gltfCache, player: () => player, camera: () => camera, scene: () => scene, spawn: (t) => spawnMonster(t, 2), wardrobes: () => wardrobes, barricades: () => barricades, crawl: () => crawlCells, crate: () => shotgunCrate, items: () => items, valves: () => valves, props: () => realPropsGroup, doors: () => lockedDoors, roomCells: () => lockedRoomCells, unlock: (i) => { const d = lockedDoors[i]; if (d) { if (!player.keyIds) player.keyIds = {}; player.keyIds[d.id] = true; interactDoor(d); } }, giveKey: (i) => { const d = lockedDoors[i]; if (d) { if (!player.keyIds) player.keyIds = {}; player.keyIds[d.id] = true; } }, solid: (c, r) => isSolidCell(c, r), iscrawl: (c, r) => isCrawlCell(c, r), cc: (c) => cellCenterX(c), cr: (r) => cellCenterZ(r), cellOf: (x, z) => [worldToCellX(x), worldToCellZ(z)], snd: () => SND, hide: () => nearestWardrobe() && hidePlayer(nearestWardrobe()), unhide: () => unhidePlayer(), fire: () => shoot(), tele: (x, z) => { player.x = x; player.z = z; }, shotgunOwned: () => shotgunRig.owned, shotgunAmmo: () => ({ mag: shotgunRig.mag, reserve: shotgunRig.reserve, reloading: shotgunRig.reloading, weapon: activeWeapon }), swap: () => switchWeapon(), bfs: (fc, fr, tc, tr, allow) => { const p = bfsPath(fc, fr, tc, tr, !!allow); return p ? p.length : null; }, dust: () => dust, hangLamps: () => hangLamps, keys: () => player.keyIds || {}, safe: (c, r) => isSafeCell(c, r), los: (x1, z1, x2, z2) => lineOfSight(x1, z1, x2, z2), safeCells: () => safeZoneCells, effroi: () => monsters.find(m => m.type === 'effroi'), seenNow: (i) => { const m = monsters[i]; return m ? playerSees(m) : null; }, cine: () => (typeof cine !== 'undefined' ? cine : null), skipCine: () => { if (typeof endCinematic === 'function') endCinematic(); }, sonar: () => sonarGroup };

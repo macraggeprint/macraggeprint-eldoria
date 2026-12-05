@@ -8,26 +8,30 @@
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
 <style>
-  :root{ --accent:#a41f1f; }
+  :root{ --accent:#a41f1f; --amber:#c9a83c; }
   *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body{ width:100%; height:100%; overflow:hidden; background:#000; font-family:'Courier New',monospace; color:#cfcfcf; touch-action:none; }
   canvas{ display:block; touch-action:none; }
-  #hud{ position:fixed; inset:0; pointer-events:none; z-index:5; }
-  .bar{ position:absolute; left:24px; bottom:24px; width:200px; }
-  .bar label{ font-size:12px; letter-spacing:2px; color:#9a9a9a; }
-  .bar .track{ height:8px; background:#1a1a1a; border:1px solid #333; margin-top:4px; }
-  .bar .fill{ height:100%; width:100%; background:#7fae4c; transition:width .2s linear; }
-  #battery-fill{ background:#c9a83c; }
-  #fuses{ position:absolute; left:24px; top:20px; font-size:14px; letter-spacing:3px; color:#bdbdbd; text-shadow:0 0 8px #000; }
-  #carnet-count{ position:absolute; left:24px; top:40px; font-size:11px; letter-spacing:2px; color:#7d8fa0; }
-  #ammo{ position:absolute; left:24px; top:58px; font-size:11px; letter-spacing:2px; color:#a89a70; }
-  #objective{ position:absolute; left:24px; top:78px; font-size:12px; letter-spacing:1px; color:#777; max-width:340px; }
+  #hud{ position:fixed; inset:0; pointer-events:none; z-index:5; transition:opacity .8s; }
+  body.cine #hud{ opacity:0; }
+  .bar{ position:absolute; left:24px; bottom:24px; width:190px; }
+  .bar label{ font-size:10px; letter-spacing:3px; color:#8f8f8f; text-shadow:0 0 6px #000; }
+  .bar .track{ height:5px; background:rgba(10,10,10,.8); border:1px solid #3a3a3a; margin-top:4px;
+    box-shadow:0 0 8px rgba(0,0,0,.8), inset 0 0 4px rgba(0,0,0,.9); }
+  .bar .fill{ height:100%; width:100%; background:#7fae4c; transition:width .2s linear; box-shadow:0 0 6px rgba(127,174,76,.45); }
+  #battery-fill{ background:#c9a83c; box-shadow:0 0 6px rgba(201,168,60,.45); }
+  #fuses, #ammo, #carnet-count{ position:absolute; left:24px; background:rgba(0,0,0,.42);
+    border-left:2px solid var(--accent); padding:4px 12px; letter-spacing:3px; text-shadow:0 0 8px #000;
+    backdrop-filter:blur(2px); }
+  #fuses{ top:16px; font-size:14px; color:#e6d9b8; box-shadow:0 0 14px rgba(0,0,0,.5); }
+  #carnet-count{ top:52px; font-size:10px; color:#8fa0b0; }
+  #ammo{ top:78px; font-size:11px; color:#c2b088; }
+  #objective{ position:absolute; left:24px; top:110px; font-size:11px; letter-spacing:1px; color:#8a8a8a;
+    max-width:340px; line-height:1.6; font-style:italic; text-shadow:0 0 8px #000; }
   #toast{ position:absolute; left:50%; top:60%; transform:translateX(-50%); width:min(86vw,640px); font-size:15px; letter-spacing:1px; color:#e8e8e8; text-shadow:0 0 10px #000; opacity:0; transition:opacity .4s; text-align:center; white-space:pre-line; }
-  #crosshair{ position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px; background:rgba(255,255,255,.35); border-radius:50%; }
-  #minimap{ position:absolute; left:50%; top:12px; transform:translateX(-50%); z-index:5; pointer-events:none;
-    width:min(116px, 16vw); height:auto; display:none;
-    border:1px solid rgba(120,120,120,.4); border-radius:4px; background:rgba(0,0,0,.55); }
-  #minimap.on{ display:block; }
+  #crosshair{ position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px; background:rgba(255,255,255,.4); border-radius:50%;
+    box-shadow:0 0 4px rgba(0,0,0,.9); outline:1px solid rgba(255,255,255,.12); outline-offset:3px; }
+  /* v15 : minimap retirée — remplacée par le détecteur sonar en main gauche */
   #interact-hint{ position:absolute; left:50%; top:68%; transform:translateX(-50%); font-size:13px; letter-spacing:2px;
     color:#e8d9a0; text-shadow:0 0 10px #000; opacity:0; transition:opacity .25s; pointer-events:none; }
   #vignette{ position:fixed; inset:0; pointer-events:none; z-index:6;
@@ -43,6 +47,21 @@
   #hide-overlay::after{ content:''; position:absolute; inset:0;
     background:radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,.9) 100%); }
 
+  /* ---- v15 : cinématiques (letterbox + sous-titres + passer) ---- */
+  #cinematic{ position:fixed; inset:0; z-index:15; pointer-events:none; opacity:0; transition:opacity .6s; }
+  #cinematic.on{ opacity:1; }
+  #cinematic .cine-bar{ position:absolute; left:0; right:0; height:0; background:#000; transition:height 1.4s cubic-bezier(.4,0,.2,1); }
+  #cinematic .cine-bar.top{ top:0; }
+  #cinematic .cine-bar.bot{ bottom:0; }
+  #cinematic.on .cine-bar{ height:11vh; }
+  #cine-sub{ position:absolute; left:50%; bottom:13.5vh; transform:translateX(-50%); width:min(86vw,680px);
+    font-size:16px; letter-spacing:1.5px; line-height:1.7; color:#ddd6c8; text-align:center;
+    text-shadow:0 1px 3px #000, 0 0 14px rgba(0,0,0,.9); font-style:italic; min-height:1.6em; }
+  #cine-skip{ position:absolute; top:calc(11vh + 14px); right:18px; pointer-events:auto;
+    background:rgba(0,0,0,.55); color:#9a938a; border:1px solid rgba(255,255,255,.18);
+    font-family:inherit; font-size:11px; letter-spacing:3px; padding:8px 16px; cursor:pointer; }
+  #cine-skip:hover, #cine-skip:active{ color:#fff; border-color:#a41f1f; background:rgba(60,10,8,.7); }
+
   .icon-btn{ position:fixed; z-index:9; pointer-events:auto; background:rgba(10,10,10,.7); color:#bdbdbd;
     border:1px solid #3a3a3a; border-radius:6px; width:46px; height:46px; font-size:20px; font-family:inherit;
     display:flex; align-items:center; justify-content:center; cursor:pointer; }
@@ -52,6 +71,53 @@
 
   .screen{ position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center;
     background:rgba(0,0,0,.94); text-align:center; padding:20px; overflow-y:auto; }
+  /* ---- v15 : VRAI MENU — background en couches, titre vivant ---- */
+  #menu{ background:#060404; overflow:hidden; justify-content:center; }
+  #menu .menu-bg{ position:absolute; inset:0; pointer-events:none; }
+  #menu .mb-corridor{ position:absolute; inset:0;
+    background:
+      radial-gradient(ellipse 60% 38% at 50% 44%, rgba(120,26,16,.20), transparent 70%),
+      radial-gradient(ellipse 120% 70% at 50% 110%, rgba(16,10,6,.9), transparent 60%),
+      linear-gradient(180deg, #0a0505 0%, #050303 55%, #000 100%); }
+  #menu .mb-doors{ position:absolute; left:50%; top:42%; width:min(560px,80vw); height:46vh; transform:translate(-50%,-50%);
+    background:
+      repeating-linear-gradient(90deg, rgba(0,0,0,.85) 0px, rgba(0,0,0,.85) 26px, rgba(38,20,12,.55) 26px, rgba(38,20,12,.55) 30px, rgba(0,0,0,.85) 30px, rgba(0,0,0,.85) 56px),
+      linear-gradient(180deg, rgba(30,14,8,.35), rgba(0,0,0,.9));
+    filter:blur(1px); opacity:.5; }
+  #menu .mb-scanlines{ position:absolute; inset:0; opacity:.5; mix-blend-mode:overlay;
+    background:repeating-linear-gradient(180deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px); }
+  #menu .mb-flicker{ position:absolute; inset:0; background:radial-gradient(ellipse 42% 26% at 50% 40%, rgba(210,90,40,.10), transparent 70%);
+    animation:cineFlicker 7s infinite; }
+  #menu .mb-vignette{ position:absolute; inset:0;
+    background:radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,.72) 75%, rgba(0,0,0,.97) 100%); }
+  @keyframes cineFlicker{
+    0%,100%{ opacity:.25 } 8%{ opacity:.7 } 12%{ opacity:.3 } 40%{ opacity:.45 } 44%{ opacity:.15 }
+    70%{ opacity:.6 } 74%{ opacity:.3 } 90%{ opacity:.5 }
+  }
+  #menu .menu-inner{ position:relative; z-index:2; display:flex; flex-direction:column; align-items:center;
+    max-height:100%; overflow-y:auto; padding:12px; }
+  #menu h1{ font-size:clamp(44px,11vw,96px); letter-spacing:clamp(10px,3vw,26px); color:#d4cfc6; margin:0 0 4px;
+    text-shadow:0 0 18px rgba(164,31,31,.85), 0 0 60px rgba(120,10,10,.5), 0 2px 0 #000;
+    animation:titleFlicker 9s infinite; }
+  @keyframes titleFlicker{
+    0%,100%{ opacity:1 } 41%{ opacity:1 } 42%{ opacity:.55 } 43%{ opacity:1 } 76%{ opacity:1 }
+    77%{ opacity:.7 } 78.5%{ opacity:1 }
+  }
+  #menu h2{ font-size:clamp(13px,2.6vw,18px); letter-spacing:8px; color:#a43228; margin-bottom:18px; font-weight:normal;
+    text-shadow:0 0 14px rgba(164,31,31,.6); }
+  #menu .menu-rule{ width:min(430px,70vw); height:1px; margin:0 0 18px;
+    background:linear-gradient(90deg, transparent, rgba(164,31,31,.8), transparent); }
+  #menu p{ max-width:600px; font-size:13px; line-height:1.9; color:#93897c; margin-bottom:20px; white-space:pre-line;
+    background:rgba(0,0,0,.35); padding:14px 18px; border:1px solid rgba(120,60,40,.22); }
+  #menu .keys{ font-size:11px; color:#6d675e; letter-spacing:1px; line-height:2; margin-bottom:22px;
+    background:rgba(0,0,0,.3); padding:10px 16px; border:1px solid rgba(255,255,255,.06); }
+  #menu button{ pointer-events:auto; background:rgba(16,10,8,.85); color:#d8d2c6; border:1px solid #5a1a12;
+    padding:14px 44px; font-family:inherit; font-size:15px; letter-spacing:4px; cursor:pointer; transition:all .18s; margin:6px;
+    box-shadow:0 0 0 rgba(164,31,31,0), inset 0 0 18px rgba(90,15,10,.18); }
+  #menu button:hover, #menu button:active{ background:#3a0c08; border-color:#c23a24; color:#fff;
+    box-shadow:0 0 22px rgba(164,31,31,.35); }
+  #menu button.small{ font-size:12px; padding:10px 26px; color:#9a938a; letter-spacing:3px; }
+  #menu .menu-foot{ margin-top:14px; font-size:10px; letter-spacing:2px; color:#4d4740; }
   .screen h1{ font-size:clamp(30px,7vw,60px); letter-spacing:12px; color:#b8b8b8; text-shadow:0 0 30px rgba(164,31,31,.6); margin-bottom:8px; }
   .screen h2{ font-size:15px; letter-spacing:4px; color:#8a2222; margin-bottom:24px; font-weight:normal; }
   .screen p{ max-width:620px; font-size:13px; line-height:1.9; color:#8f8f8f; margin-bottom:24px; white-space:pre-line; }
@@ -113,7 +179,12 @@
   <div id="toast"></div>
   <div id="interact-hint">[ E ] — OUVRIR LA VANNE</div>
   <div id="crosshair"></div>
-  <canvas id="minimap" width="176" height="176"></canvas>
+</div>
+<div id="cinematic">
+  <div class="cine-bar top"></div>
+  <div class="cine-bar bot"></div>
+  <div id="cine-sub"></div>
+  <button id="cine-skip">PASSER &#9656;</button>
 </div>
 <div id="hide-overlay"></div>
 <div id="vignette"></div>
@@ -134,22 +205,33 @@
 </div>
 
 <div id="menu" class="screen">
+  <div class="menu-bg">
+    <div class="mb-corridor"></div>
+    <div class="mb-doors"></div>
+    <div class="mb-scanlines"></div>
+    <div class="mb-flicker"></div>
+    <div class="mb-vignette"></div>
+  </div>
+  <div class="menu-inner">
   <h1>ASILE</h1>
   <h2>— NUIT 13 —</h2>
+  <div class="menu-rule"></div>
   <p>Asile psychiatrique Saint-Aubin, fermé en 1974. Le protocole ÉCHO y a « extrait »
      la peur de quarante patients. Un seul n'a jamais été retrouvé.<br><br>
      Ce soir, Léa Vasseur revient chercher la vérité sur son grand-père — armée d'une
-     lampe à moitié morte et du pistolet de service de grand-mère.<br>
+     lampe à moitié morte, d'un détecteur sonar et du pistolet de service de grand-mère.<br>
      Quelque chose, quelque part, vient d'ouvrir les yeux.</p>
   <div class="keys" id="desktop-keys">
     ZQSD / WASD — se déplacer &nbsp;·&nbsp; SOURIS — regarder &nbsp;·&nbsp; CLIC — tirer<br>
-    MAJ — courir (bruyant) &nbsp;·&nbsp; C — s'accroupir &nbsp;·&nbsp; J — carnet<br>
-    E — utiliser &nbsp;·&nbsp; R — recharger (auto quand le chargeur est vide) &nbsp;·&nbsp; ÉCHAP — pause<br>
-    La lampe reste allumée — surveille la jauge de pile et ramasse des piles
+    MAJ — courir (bruyant) &nbsp;·&nbsp; C — s'accroupir &nbsp;·&nbsp; J — carnet &nbsp;·&nbsp; E — utiliser<br>
+    R — recharger (auto) &nbsp;·&nbsp; ESPACE — passer la cinématique &nbsp;·&nbsp; ÉCHAP — pause<br>
+    Le sonar (main gauche) détecte les monstres &nbsp;·&nbsp; les salles déverrouillées restent des zones sûres
   </div>
   <button id="start-btn">NUIT 13 — ENTRER</button>
   <button id="level2-btn" class="small">LES CUVES — VERROUILLÉ</button>
   <button id="hard-btn" class="small">DIFFICILE : NON</button>
+  <div class="menu-foot">CASQUE RECOMMANDÉ — LE SONAR EST TON SEUL AMI</div>
+  </div>
   <p style="margin-top:18px;font-size:11px;color:#555">Casque audio recommandé · 8 documents à découvrir · progression sauvegardée</p>
 </div>
 
