@@ -5,7 +5,6 @@
 - `models/vestige-pixabay.glb` — « Mort-vivant / Créature d'horreur / Épouvantail » par NickPanek ([PanekLabs](https://PanekLabs.com/)), publié sur [Pixabay](https://pixabay.com/fr/3d-models/mort-vivant-cr%C3%A9ature-dhorreur-1712/) (licence contenu Pixabay, usage gratuit). Textures recompressées en 1024×1024 (JPEG q82) pour le Web. Utilisé pour le Vestige.
 - `models/Pistol.glb` — issu de [MultiplayerFPSTutorial](https://github.com/devloglogan/MultiplayerFPSTutorial) par devloglogan (licence MIT).
 - `models/q-guns50-shotgun-1.glb` — « Shotgun » par [Quaternius](https://quaternius.com/) (CC0), via la [shooter-asset-library](https://github.com/Touhid-HZ/shooter-asset-library) de Touhid-HZ. Utilisé pour le fusil à pompe.
-- `models/veilleur2.glb` — « Forest Monster » par [oosawak](https://github.com/oosawak), issu du dépôt [cc0-monsters](https://github.com/oosawak/cc0-monsters) (CC0, fichier `files/converted/forest-monster/forest-monster-final.glb`). Créature humanoïde massive voûtée, riggée, 6 animations (Attack, Dying, Idle, Melee_Hold, Stand, Walk). Utilisé pour le Veilleur (v15).
 - `models/CesiumMan.glb` — modèle d'exemple glTF du [Khronos Group](https://github.com/KhronosGroup/glTF-Sample-Models) (Cesium, avec squelette et animation). Repli du Vestige.
 - `models/Fox.glb` — modèle d'exemple glTF du [Khronos Group](https://github.com/KhronosGroup/glTF-Sample-Models) par PixelMannen (CC0), animations Survey / Walk / Run. Utilisé pour le Rampant.
 

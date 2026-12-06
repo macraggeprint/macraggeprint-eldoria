@@ -1751,7 +1751,7 @@ function buildValves() {
 // ============================================================
 const player = {
   x: 0, z: 0, yaw: Math.PI, pitch: 0,
-  walkSpeed: 3.4, sprintSpeed: 6.2, crouchSpeed: 1.5,
+  walkSpeed: 3.9, sprintSpeed: 7.2, crouchSpeed: 1.8,
   stamina: 1, battery: 1, crouch: false, exhausted: false, regenDelay: 0,
   radius: 0.35, fuses: 0, valvesOpened: 0,
   alive: true, won: false, stepAcc: 0,
@@ -2306,8 +2306,9 @@ const gltfCache = {};
 let modelsPromise = null, pistolApplied = false;
 const MODEL_FILES = {
   vestige2: [
+    'models/vestige-rigged.glb',
+    'https://raw.githubusercontent.com/macraggeprint/macraggeprint-eldoria/vibe/asile-horror-3d-1f3f11/asile-nuit-13/models/vestige-rigged.glb',
     'models/vestige-pixabay.glb',
-    'https://raw.githubusercontent.com/macraggeprint/macraggeprint-eldoria/vibe/asile-horror-3d-1f3f11/asile-nuit-13/models/vestige-pixabay.glb',
   ],
   veilleur2: [
     'models/veilleur2.glb',
@@ -2323,6 +2324,14 @@ const MODEL_FILES = {
     'models/Fox.glb',
     'https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Models@main/2.0/Fox/glTF-Binary/Fox.glb',
     'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/main/2.0/Fox/glTF-Binary/Fox.glb',
+  ],
+  lantern: [
+    'models/lantern.glb',
+    'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/glTF-Binary/Lantern.glb',
+  ],
+  chair: [
+    'models/chair.glb',
+    'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/SheenChair/glTF-Binary/SheenChair.glb',
   ],
   debris: [
     'models/debris-chunks.glb',
@@ -2427,7 +2436,10 @@ function instantiateModel(type, opts) {
   const mixer = new THREE.AnimationMixer(obj);
   const actions = {};
   for (const clip of src.animations) actions[clip.name] = mixer.clipAction(clip);
-  return { group, mixer, actions, obj, gltf: true, current: null, phase: Math.random() * 6 };
+  // v16 : collecter les os (modèles riggés) pour l'animation procédurale
+  const bones = {};
+  obj.traverse(o => { if (o.isBone && o.name) bones[o.name] = o; });
+  return { group, mixer, actions, obj, gltf: true, current: null, phase: Math.random() * 6, bones };
 }
 function buildMonsterModel(type) {
   let m = null;
@@ -2447,8 +2459,34 @@ function buildMonsterModel(type) {
   if (m) return m;
   return type === 'vestige' ? buildVestigeModel() : buildCrawlerModel();
 }
+// v16 : le Vestige articulé — squelette 17 os greffé sur le mesh Pixabay
+function updateVestigeBones(m, spd, dt) {
+  const B = m.model.bones; if (!B || !B.Hips) return;
+  const amp = Math.min(1, spd / 2.2);
+  m.model.bonePhase = (m.model.bonePhase || 0) + dt * (1.6 + spd * 2.6) * (0.35 + amp * 0.65);
+  const ph = m.model.bonePhase, s = Math.sin(ph);
+  const walk = 0.22 + amp * 0.85;
+  if (B.LeftUpLeg) B.LeftUpLeg.rotation.x = s * 0.5 * walk;
+  if (B.RightUpLeg) B.RightUpLeg.rotation.x = -s * 0.5 * walk;
+  if (B.LeftLeg) B.LeftLeg.rotation.x = Math.max(0, -s) * 0.55 * walk;
+  if (B.RightLeg) B.RightLeg.rotation.x = Math.max(0, s) * 0.55 * walk;
+  if (B.Spine) B.Spine.rotation.x = 0.14 + Math.abs(s) * 0.05 * amp;
+  if (B.Chest) B.Chest.rotation.y = s * 0.08 * amp;
+  if (B.Head) B.Head.rotation.y = -s * 0.1 * amp;
+  const chase = m.state === 'chase';
+  const swing = chase ? Math.sin(ph * 2.2) * 0.55 : s * 0.22 * amp;
+  const lift = chase ? 1.75 : 1.15 + 0.15 * amp;
+  if (B.LeftArm) B.LeftArm.rotation.set(0, -lift - swing, -0.25);
+  if (B.RightArm) B.RightArm.rotation.set(0, lift + swing, 0.25);
+  if (B.LeftForeArm) B.LeftForeArm.rotation.y = -0.25 - (chase ? 0.3 : 0.1);
+  if (B.RightForeArm) B.RightForeArm.rotation.y = 0.25 + (chase ? 0.3 : 0.1);
+  if (B.LeftHand) B.LeftHand.rotation.z = Math.sin(ph * 3.1) * 0.15;
+  if (B.RightHand) B.RightHand.rotation.z = Math.cos(ph * 2.7) * 0.15;
+  m.model.group.position.y = Math.abs(Math.sin(ph)) * 0.05 * amp;
+}
 function updateMonsterAnim(m, spd, dt) {
   const clips = Object.keys(m.model.actions);
+  if (m.model.bones && m.model.bones.Hips && !clips.length) { updateVestigeBones(m, spd, dt); m.model.mixer.update(dt); return; }
   if (!clips.length) {
     // Marche procédurale : chancellement latéral + torsion + inclinaison avant + oscillation verticale
     const amp = Math.min(1, spd / 2.6);
@@ -4015,6 +4053,33 @@ function drawSonar(t) {
     const p = 2.4 + heat * 2.6 + (Math.sin(t * 6 + (m.phase || 0)) > 0.6 ? 1.2 : 0);
     ctx.beginPath(); ctx.arc(cx + bx, cy + by, p, 0, Math.PI * 2); ctx.fill();
   }
+  // v16 : blips des objets — CYAN en losange (objectifs) / blanc en pointe (utilitaires), distincts des monstres
+  const sy2 = Math.sin(player.yaw), cy2 = Math.cos(player.yaw);
+  const itemBlip = (wx, wz, style) => {
+    const dx = wx - player.x, dz = wz - player.z;
+    const relR = dx * cy2 - dz * sy2, relF = -dx * sy2 - dz * cy2;
+    let bx = (relR / 30) * R, by = -(relF / 30) * R;
+    const bd = Math.hypot(bx, by);
+    if (bd > R) { bx *= R / bd; by *= R / bd; }
+    ctx.save(); ctx.translate(cx + bx, cy + by);
+    if (style === 'obj') {
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = 'rgba(110,235,255,0.85)';
+      ctx.fillRect(-2.6, -2.6, 5.2, 5.2);
+      ctx.strokeStyle = 'rgba(200,250,255,0.5)';
+      ctx.strokeRect(-2.6, -2.6, 5.2, 5.2);
+    } else {
+      ctx.fillStyle = 'rgba(210,240,255,0.55)';
+      ctx.beginPath(); ctx.arc(0, 0, 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  };
+  for (const it of items) {
+    if (it.taken || !it.mesh) continue;
+    if (it.kind === 'fuse' || it.kind === 'key') itemBlip(it.mesh.position.x, it.mesh.position.z, 'obj');
+    else if (it.kind === 'battery' || it.kind === 'ammo') itemBlip(it.mesh.position.x, it.mesh.position.z, 'util');
+  }
+  for (const v of valves) if (v && !v.opened && v.mesh) itemBlip(v.mesh.position.x, v.mesh.position.z, 'obj');
   // toi, au centre
   ctx.fillStyle = '#b9ffe0';
   ctx.beginPath(); ctx.moveTo(cx, cy - 5); ctx.lineTo(cx - 3.5, cy + 4); ctx.lineTo(cx + 3.5, cy + 4);
@@ -4147,6 +4212,30 @@ function buildAtmosProps() {
     const j = Math.floor(rnd() * (i + 1));
     const tmp = cands[i]; cands[i] = cands[j]; cands[j] = tmp;
   }
+  // v16 : props GLB réalistes (CC0) — fauteuils d'attente et vieilles lanternes de rue
+  const used = new Set(cands.slice(0, Math.min(15, cands.length)).map(s => s.c + ',' + s.r));
+  const rest = cands.filter(s => !used.has(s.c + ',' + s.r));
+  const placeGLB = (key, height, idx, opts) => {
+    if (idx >= rest.length) return;
+    const s = rest[idx];
+    const inst = instantiateModel(key, { height, tint: 0xffffff });
+    if (!inst) return;
+    inst.group.position.set(cellCenterX(s.c) + (rnd() - 0.5) * 0.9, 0, cellCenterZ(s.r) + (rnd() - 0.5) * 0.9);
+    inst.group.rotation.y = rnd() * Math.PI * 2;
+    if (opts && opts.tilt) inst.group.rotation.z = (rnd() < 0.5 ? -1 : 1) * (0.25 + rnd() * 0.3);
+    inst.group.traverse(o => { o.castShadow = o.receiveShadow = true; });
+    levelGroup.add(inst.group);
+    if (opts && opts.light) {
+      const l = new THREE.PointLight(0xffb45e, 0.55, 4.5, 2);
+      l.position.set(inst.group.position.x, 1.35, inst.group.position.z);
+      levelGroup.add(l);
+      flickerLights.push({ light: l, panel: null, base: 0.4 + rnd() * 0.3, t: rnd() * 10 });
+    }
+  };
+  const nChair = Math.min(3 + Math.floor(rnd() * 3), rest.length);
+  for (let i = 0; i < nChair; i++) placeGLB('chair', 0.95, i);
+  const nLant = Math.min(2 + Math.floor(rnd() * 2), rest.length - nChair);
+  for (let i = 0; i < nLant; i++) placeGLB('lantern', 1.9, nChair + i, { tilt: rnd() < 0.6, light: rnd() < 0.6 });
   const n = Math.min(12 + Math.floor(rnd() * 3), cands.length);
   for (let i = 0; i < n; i++) {
     const s = cands[i];
@@ -4274,7 +4363,7 @@ function animate() {
     const flick = (Math.sin(t * 13 + f.t) > 0.92 || Math.sin(t * 47 + f.t * 3) > 0.97) ? 0.1 : 1;
     const v = f.base * flick;
     f.light.intensity = v;
-    f.panel.material.emissiveIntensity = v * 1.6;
+    if (f.panel) f.panel.material.emissiveIntensity = v * 1.6;
   }
 
   // animation d'ouverture des portes déverrouillées (1,1 s, ease smoothstep)
@@ -4332,12 +4421,12 @@ function animate() {
       if (isCrawlCell(fc, fr)) { toast('Passage bas — accroupis-toi pour t\'y glisser.', 2600); msgCooldown = 2.5; }
     }
     if (sprinting) {
-      player.stamina = Math.max(0, player.stamina - dt * (0.30 + (1 - player.stamina) * 0.18));
+      player.stamina = Math.max(0, player.stamina - dt * (0.22 + (1 - player.stamina) * 0.12));
       player.regenDelay = 0.9;
     } else {
       player.regenDelay = Math.max(0, (player.regenDelay || 0) - dt);
       if (player.regenDelay <= 0) {
-        player.stamina = Math.min(1, player.stamina + dt * (player.exhausted ? 0.085 : 0.11));
+        player.stamina = Math.min(1, player.stamina + dt * (player.exhausted ? 0.11 : 0.15));
       }
     }
     if (player.exhausted || player.stamina < 0.3) {

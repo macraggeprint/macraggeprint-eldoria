@@ -44,8 +44,10 @@ sounds_js = 'sounds: {\n' + '\n'.join(sound_entries) + '\n  }'
 embed = ('window.__EMBED__ = {\n'
          f"  gltfloader: 'data:text/javascript;base64,{b64(bundle.encode())}',\n"
          f"  skeletonutils: '{fileuri(VENDOR / 'SkeletonUtils.js')}',\n"
-         f"  vestige2: '{modeluri(SRC / 'models' / 'vestige-pixabay.glb')}',\n"
+         f"  vestige2: '{modeluri(SRC / 'models' / 'vestige-rigged.glb')}',\n"
          f"  veilleur2: '{modeluri(SRC / 'models' / 'veilleur2.glb')}',\n"
+         f"  lantern: '{modeluri(SRC / 'models' / 'lantern.glb')}',\n"
+         f"  chair: '{modeluri(SRC / 'models' / 'chair.glb')}',\n"
          f"  vestige: '{modeluri(SRC / 'models' / 'CesiumMan.glb')}',\n"
          f"  crawler: '{modeluri(SRC / 'models' / 'Fox.glb')}',\n"
          f"  pistol: '{modeluri(SRC / 'models' / 'm1911-pistol.glb')}',\n"
