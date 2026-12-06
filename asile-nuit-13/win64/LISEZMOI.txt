@@ -1,0 +1,18 @@
+ASILE - Nuit 13 (v16) - Windows 64 bits
+========================================
+
+INSTALLATION :
+1. Télécharge les 3 fichiers du dossier win64 :
+   - AsileNuit13.zip.001
+   - AsileNuit13.zip.002
+   - INSTALLER.bat
+2. Mets les 3 fichiers dans le MÊME dossier.
+3. Double-clic sur INSTALLER.bat : le jeu s'assemble, s'installe et se lance.
+
+Le jeu se trouve ensuite dans : AsileNuit13-win32-x64\AsileNuit13.exe
+Aucune installation supplémentaire, aucune connexion internet requise.
+
+Si Windows SmartScreen affiche « Windows a protégé votre PC » :
+cliquer « Informations complémentaires » puis « Exécuter quand même ».
+
+Astuce : F11 pour le plein écran dans le jeu.
