@@ -279,7 +279,7 @@
     <div class="menuTag">Aventure steampunk &middot; exploration &middot; chapitre I</div>
     <h1>BRASSFALL</h1>
     <h2>Protocole Aether</h2>
-    <p class="lore"><b>ELDORIA, an 1887.</b> La grande horloge qui régule toute la vapeur de la capitale s'est arrêtée net. Les automates se sont détraqués, et un colosse de laiton de 9 mètres — <b>VULTUR-9</b> — s'est planté devant le cadran. Vous êtes Cliquot, unité d'assistance de l'horloger royal. L'Empire vous largue dans <b>l'usine désaffectée des Horlogers</b>, murée de hauts murs de brique : explorez-la, retrouvez les 3 rouages&hellip; et rendez son tick-tick à l'Empire.</p>
+    <p class="lore"><b>ELDORIA, an 1887.</b> La grande horloge qui régule toute la vapeur de la capitale s'est arrêtée net. Les automates se sont détraqués, et un colosse de laiton de 9 mètres — <b>VULTUR-9</b> — s'est planté devant le cadran. Vous êtes Cliquot, unité d'assistance de l'horloger royal. L'Empire vous largue dans <b>la cité fortifiée des Horlogers</b> — un dédale de rues bordées de briques et de laiton, derrière de hauts murs : explorez-les, retrouvez les 3 rouages&hellip; et rendez son tick-tick à l'Empire.</p>
     <button class="btn" id="startBtn">Commencer l'aventure</button>
     <div class="controls">
       <div><b>Z Q S D / W A S D</b> se déplacer &middot; <b>Souris</b> viser &amp; tirer &middot; <b>E</b> interagir &middot; <b>Espace</b> sauter</div>
@@ -38586,11 +38586,11 @@ function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
   // ---------- maisons (toutes différentes) ----------
   const housePlacements = [];
   const propPlacements = [];
-  function makeHouse(angle, dist, style) {
+  function makeHouse(angle, dist, style, rotY) {
     const h = new Group();
     const puffIdx0 = smokePuffs.length;
-    const w = 8 + rng() * 6;
-    const d = 7 + rng() * 5;
+    const w = 7 + rng() * 4;
+    const d = 6 + rng() * 4;
     const floors = 1 + Math.floor(rng() * 3);
     const fh = 3.4 + rng() * 0.7;
     const H = floors * fh;
@@ -38599,7 +38599,7 @@ function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
     const px = Math.cos(angle) * dist;
     const pz = Math.sin(angle) * dist;
     h.position.set(px, 0, pz);
-    h.rotation.y = -angle + Math.PI / 2 + (rng() - 0.5) * 0.25;
+    h.rotation.y = rotY != null ? rotY : -angle + Math.PI / 2 + (rng() - 0.5) * 0.25;
     const body = new Mesh(new BoxGeometry(w, H, d), wallMat);
     body.position.y = H / 2;
     body.castShadow = true;
@@ -38703,11 +38703,44 @@ function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
     housePlacements.push({ h, px, pz, rot: h.rotation.y, r: Math.max(w, d) * 0.72, p0: puffIdx0, hgt: H });
     return h;
   }
-  const houseCount = 16;
-  for (let i = 0; i < houseCount; i++) {
-    const angle = i / houseCount * TAU + 0.22 + rng() * 0.25;
-    const dist = 52 + rng() * 30;
-    makeHouse(angle, dist, i % 4 === 0 ? "tower" : "flat");
+  // --- ville steampunk en damier : rues passantes + ilots de maisons face aux rues ---
+  const streetLines = [0, 48, -48];
+  const clearZones = [
+    [-48, -28, 11], [52, 44, 11], [-6, 66, 11],
+    [13.8, -8.8, 13], [-15, -13, 21],
+    [-56, -38, 17], [38, 36, 17],
+    [36.3, 24.8, 12], [0, 0, 24],
+    [18, 6, 5], [-14, 22, 5], [8, -24, 5], [-26, -10, 5], [30, 14, 5],
+    [-6, 34, 5], [24, -18, 5], [-20, -2, 5], [12, 40, 5], [-34, 20, 5],
+    [6, -30, 5], [-6, 30, 5], [30, 6, 5], [-30, -6, 5]
+  ];
+  for (const [mx, mz] of [[38, 12], [44, 18], [-42, 32], [-47, 38], [-38, 42], [40, -46], [35, -53], [49, -41], [4, 58], [13, 63], [-2, 52], [-20, -42], [-13, -47], [34, 24]]) clearZones.push([mx, mz, 6]);
+  const spotTaken = (x, z, pad) => clearZones.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr + pad);
+  const nearCross = (t) => streetLines.some((c2) => Math.abs(t - c2) < 9);
+  const bldTaken = [];
+  let bi = 0;
+  for (const axis of ["z", "x"]) {
+    for (const c of streetLines) {
+      for (const side of [-1, 1]) {
+        for (const off of [16, 32]) {
+          const lat = c + side * off;
+          if (streetLines.some((c2) => Math.abs(lat - c2) < 10)) continue;
+          for (let t = -82; t <= 82; t += 16) {
+            if (nearCross(t)) continue;
+            const x = axis === "z" ? t : lat;
+            const z = axis === "z" ? lat : t;
+            const rr = Math.hypot(x, z);
+            if (rr > 86 || rr < 25) continue;
+            if (spotTaken(x, z, 3)) continue;
+            if (bldTaken.some(([px2, pz2]) => Math.hypot(x - px2, z - pz2) < 15.9)) continue;
+            bldTaken.push([x, z]);
+            const rot = axis === "z" ? (side > 0 ? Math.PI : 0) : side > 0 ? -Math.PI / 2 : Math.PI / 2;
+            makeHouse(Math.atan2(z, x), rr, bi % 5 === 0 ? "tower" : "flat", rot + (rng() - 0.5) * 0.14);
+            bi++;
+          }
+        }
+      }
+    }
   }
 
   // atelier du cadran (bâtiment spécial face à l'horloge)
@@ -38888,30 +38921,10 @@ function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
     propPlacements.push({ g, x, z, kind: "pipe", puffs });
     return g;
   }
-  const propSpots = [];
-  for (let i = 0; i < 26; i++) {
-    const a = rng() * TAU;
-    const d = 20 + rng() * 62;
-    propSpots.push([Math.cos(a) * d, Math.sin(a) * d]);
-  }
-  propSpots.forEach(([x, z], i) => {
-    const t = i % 5;
-    if (t === 0) makeBarrelStack(x, z);
-    else if (t === 1) makeCrates(x, z);
-    else if (t === 2) makeLamp(x, z);
-    else if (t === 3) makeCart(x, z, rng() * TAU);
-    else if (i % 2) makeCogPile(x, z);
-    else makePipeThing(x, z, rng() * TAU);
-  });
-  makeLamp(20, 6);
-  makeLamp(-18, -10);
-  makeLamp(6, 24);
-  makeLamp(-26, 16);
-  makeLamp(30, -22);
-  makeBarrelStack(24, -4);
-  makeCrates(-14, 12);
-  makeCogPile(9, 20);
-  makeCart(-8, -22, 0.7);
+  makeLamp(14, 7);
+  makeLamp(-14, -7);
+  makeLamp(-9, 14);
+  makeLamp(9, -14);
 
   // ---------- modèles 3D (Quaternius, CC0) : maisons, props, décor ----------
   const WMODELS = {};
@@ -38977,21 +38990,24 @@ function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
     (opts.parent || group).add(g);
     return { g, h: b.size.y * s, s };
   }
+  let streetPropCount = 0;
   const CITY_KEYS = ["bld1", "bld2", "bld3", "bld4", "bld5", "bld6", "bld7", "bld8", "h1", "h2", "h3", "inn", "forge"];
   function applyWorldModels() {
     spawnNPCs();
     for (let i = 0; i < 60; i++) {
       const a = rng() * TAU, d = 18 + rng() * 74;
+      const rx = Math.cos(a) * d, rz = Math.sin(a) * d;
+      if (streetLines.some((c2) => Math.abs(rx - c2) < 4 || Math.abs(rz - c2) < 4)) continue;
       const key = ["rock1", "rock2", "rock3"][i % 3];
       if (!WMODELS[key]) continue;
       const s = 0.4 + rng() * 0.75;
-      placeModel(key, Math.cos(a) * d, Math.sin(a) * d, 1.15 * s, 1.15 * s, rng() * TAU, { yOff: -0.04, noShadow: false });
+      placeModel(key, rx, rz, 1.15 * s, 1.15 * s, rng() * TAU, { yOff: -0.04, noShadow: false });
     }
     for (let i = 0; i < housePlacements.length; i++) {
       const p = housePlacements[i];
       const key = CITY_KEYS[i % CITY_KEYS.length];
       if (!WMODELS[key]) continue;
-      const placed = placeModel(key, p.px, p.pz, p.r * 2 * 0.95, 15, p.rot + (i >= 7 ? 0.35 : 0));
+      const placed = placeModel(key, p.px, p.pz, p.r * 2 * 0.95, 15, p.rot);
       if (!placed) continue;
       p.h.clear();
       for (let j = p.p0; j < smokePuffs.length; j++) {
@@ -39023,12 +39039,56 @@ function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
       placeModel(key, x, z, tw, tw * 2.2, rng() * TAU);
       if (tw >= 2.2) colliders.push({ x, z, r: tw * 0.42 });
     }
+    // --- mobilier urbain 100% GLB le long des rues ---
+    const propKindCycle = ["lamp", "cart", "barrel", "bench", "crate", "jerrycan"];
+    const propTw = { cart: 2.8, barrel: 1.5, bench: 1.4, crate: 1.2, jerrycan: 0.95 };
+    let propCount = 0;
+    const propPlaced = [];
+    for (const axis of ["z", "x"]) {
+      for (const c of streetLines) {
+        for (const side of [-1, 1]) {
+          for (let t = -80; t <= 80; t += 18) {
+            if (nearCross(t)) continue;
+            const lat = c + side * 6;
+            const x = axis === "z" ? t : lat;
+            const z = axis === "z" ? lat : t;
+            const rr2 = Math.hypot(x, z);
+            if (rr2 > 86 || rr2 < 19) continue;
+            if (spotTaken(x, z, 3)) continue;
+            if (propPlaced.some(([px2, pz2]) => Math.hypot(x - px2, z - pz2) < 15)) continue;
+            propPlaced.push([x, z]);
+            streetPropCount++;
+            const key = propKindCycle[propCount % propKindCycle.length];
+            propCount++;
+            if (key === "lamp") {
+              const placed = placeModel("lamp", x, z, 2.2, 4.8, axis === "z" ? 0 : Math.PI / 2);
+              if (placed) {
+                colliders.push({ x, z, r: 0.35 });
+                if (lampLights.length < 8) {
+                  const pl = new PointLight(16767280, 9, 17, 2);
+                  pl.position.set(x, placed.h * 0.93, z);
+                  group.add(pl);
+                  lampLights.push(pl);
+                }
+              }
+            } else {
+              if (!WMODELS[key]) continue;
+              const tw2 = propTw[key];
+              placeModel(key, x, z, tw2, tw2 * 1.9, rng() * TAU);
+              if (tw2 >= 1.8) colliders.push({ x, z, r: tw2 * 0.42 });
+            }
+          }
+        }
+      }
+    }
     for (let i = 0; i < 9; i++) {
       const a = rng() * TAU, d = 22 + rng() * 66;
       const key = ["rock1", "rock2", "rock3"][i % 3];
       if (!WMODELS[key]) continue;
       const s = 0.8 + rng() * 1.6;
       const rx = Math.cos(a) * d, rz = Math.sin(a) * d;
+      if (streetLines.some((c2) => Math.abs(rx - c2) < 9 || Math.abs(rz - c2) < 9)) continue;
+      if (spotTaken(rx, rz, 4)) continue;
       placeModel(key, rx, rz, 1.2 * s, 1.2 * s, rng() * TAU);
       colliders.push({ x: rx, z: rz, r: 0.7 * s });
     }
@@ -39198,7 +39258,7 @@ function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
     g.position.set(x, 0, z);
     g.add(inst);
     group.add(g);
-    const a = rng() * TAU, rd = 12 + rng() * 40;
+    const st0 = streetTarget(x, z);
     npcs.push({
       g,
       anim: makeClipPlayer(inst, WCLIPS[key] || []),
@@ -39206,10 +39266,21 @@ function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
       speed: opts.speed || 1.5 + rng() * 0.6,
       runSpeed: opts.runSpeed || 5,
       waitT: 1 + rng() * 4,
-      tx: Math.cos(a) * rd,
-      tz: Math.sin(a) * rd,
+      tx: st0[0],
+      tz: st0[1],
       curClip: null
     });
+  }
+  function streetTarget(x, z) {
+    let best = 1e9, bc = 0;
+    for (const c of streetLines) {
+      if (Math.abs(z - c) < best) { best = Math.abs(z - c); bc = c; }
+      if (Math.abs(x - c) < best) { best = Math.abs(x - c); bc = c; }
+    }
+    const ew = Math.abs(z - bc) <= Math.abs(x - bc);
+    const along = Math.max(-80, Math.min(80, (ew ? x : z) + (rng() * 44 - 22)));
+    const lat = bc + (rng() * 6 - 3);
+    return ew ? [along, lat] : [lat, along];
   }
   function npcFace(n, ux, uz, dt) {
     const ty = Math.atan2(ux, uz);
@@ -39258,9 +39329,9 @@ function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
       const d = Math.hypot(dx, dz);
       if (d < 0.9) {
         n.waitT = 2 + rng() * 5;
-        const a = rng() * TAU, rd = 10 + rng() * 46;
-        n.tx = Math.cos(a) * rd;
-        n.tz = Math.sin(a) * rd;
+        const st = streetTarget(n.g.position.x, n.g.position.z);
+        n.tx = st[0];
+        n.tz = st[1];
         continue;
       }
       const ux = dx / d, uz = dz / d;
@@ -39274,6 +39345,8 @@ function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
     const tints = [14209216, 13621456, 14471352, 13160648, 13682880, 13158616, 14532352, 13613172, 14276472, 13405184];
     const spots = [[18, 6], [-14, 22], [8, -24], [-26, -10], [30, 14], [-6, 34], [24, -18], [-20, -2], [12, 40], [-34, 20]];
     for (let i = 0; i < spots.length; i++) spawnNPC("worker", spots[i][0] + rng() * 6 - 3, spots[i][1] + rng() * 6 - 3, { tint: tints[i % tints.length], scale: 1.72 + rng() * 0.2 });
+    const streetSpots = [[6, -30], [-6, 30], [30, 6], [-30, -6], [48, 6], [6, 48]];
+    for (let i = 0; i < streetSpots.length; i++) spawnNPC("worker", streetSpots[i][0] + rng() * 3 - 1.5, streetSpots[i][1] + rng() * 3 - 1.5, { tint: tints[(i + 3) % tints.length], scale: 1.72 + rng() * 0.2 });
     spawnNPC("npc", 10, -14, { scale: 1.85 });
     spawnNPC("npc", -12, 12, { scale: 1.9 });
     spawnNPC("npc", 20, 18, { scale: 1.8 });
@@ -39284,6 +39357,7 @@ function createWorld(scene2, textureLoader2, maxAniso, gltfLoader2) {
     group,
     colliders,
     npcs,
+    get cityStats() { return { blds: housePlacements.length, streetProps: streetPropCount, lamps: lampLights.length, houses: housePlacements.map((p) => [+p.px.toFixed(1), +p.pz.toFixed(1)]) }; },
     gears: spinning,
     steamSources: [],
     conduit: clockGrp,
@@ -40473,7 +40547,8 @@ var Gruntbot = class {
       g.position.x *= 94 / dr;
       g.position.z *= 94 / dr;
     }
-    const faceTarget = moving && Math.abs(mvx) + Math.abs(mvz) > 1e-4 ? Math.atan2(mvx, mvz) : Math.atan2(dir.x, dir.z);
+    const aiming = this.aggroed && (kind === "shoot" || kind === "burst") && dist < this.type.range * 1.35;
+    const faceTarget = aiming ? Math.atan2(dir.x, dir.z) : moving && Math.abs(mvx) + Math.abs(mvz) > 1e-4 ? Math.atan2(mvx, mvz) : Math.atan2(dir.x, dir.z);
     if (this.faceYaw === void 0) this.faceYaw = faceTarget;
     let dyaw = faceTarget - this.faceYaw;
     dyaw = ((dyaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
@@ -42830,7 +42905,7 @@ function freePlayer() {
   pieces.reveal();
   refreshStats();
   robot.hide();
-  robot.speak("Syst\xE8mes en ligne. Les 3 rouages de l'horloge sont marqu\xE9s par des faisceaux, \xE9gar\xE9s dans l'usine d\xE9saffect\xE9e. Et gare aux automates de secteur : ils n'ont pas l'air d'aimer les horlogers.", 6.5);
+  robot.speak("Syst\xE8mes en ligne. Les 3 rouages de l'horloge sont marqu\xE9s par des faisceaux, \xE9gar\xE9s dans les rues de la cit\xE9 des Horlogers. Et gare aux automates de secteur : ils n'ont pas l'air d'aimer les horlogers.", 6.5);
 }
 function startRepair() {
   state.mission = "repair";
