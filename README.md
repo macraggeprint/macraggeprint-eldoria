@@ -20,15 +20,15 @@ Action-RPG 3D en un seul fichier HTML (Three.js r128). Ouvrez `les-cendres-deldo
 
 ## ASHFALL — Dernière Liaison
 
-Jeu open world solo en un seul fichier HTML autonome : `ashfall.html` (~33 Mo — tous les modèles et textures sont embarqués, seule Three.js est chargée via CDN). **La map battlefield_1 desert fournie est le terrain de jeu** : le joueur, les ennemis et les véhicules suivent le relief via une heightmap.
+Jeu open world solo en un seul fichier HTML autonome : `ashfall.html` (~54 Mo — tous les modèles et textures sont embarqués, seule Three.js est chargée via CDN). **La map battlefield_1 desert fournie est le terrain de jeu** : le joueur, les ennemis et les véhicules suivent le relief via une heightmap.
 
 - **Histoire** : 2189, la Vallée de Kestrel. Incarne Rook, dernier coursier de la Résistance : 4 missions (station relais, 3 jeux de codes, brouilleur, Titan), dialogues radio de Mara, finale.
 - **PC** : ZQSD/flèches pour marcher, souris pour viser, clic gauche pour tirer, R pour recharger, E pour interagir, 1/2, F ou molette pour changer d'arme, Maj pour sprinter, Espace pour sauter, Échap pour pause.
 - **Mobile** : joystick gauche, glisser à droite pour viser, boutons FEU / RECHARGE / ARME / E (action : codes, monter un Stryker).
 - **Bots tanks** : le Christian II MBT fourni (USDZ converti via Blender) sert d'ennemi tank — 600 PV, poursuite, tourelle vers le joueur, obus en arc ; aussi un tank bot en mission 4.
-- **Arsenal** : fusil d'assaut AR-15 et lance-grenades LG-40 (roquettes à explosion, dégâts de zone), avec le modèle FBX fourni pour le lance-grenades.
-- **Véhicules** : 3 Stryker MGS conduisibles — approche et **E** pour monter, ZQSD pour conduire, **E** pour sortir (points cyan sur la minimap). **Clic gauche** : canon 105 mm avec tourelle orientable à la souris, obus explosifs, munitions et rechargement.
-- **Terrain et ennemis** : la map `battlefield_1_-_desert_map.glb` est le terrain jouable (texture 8K réduite en 2K, relief suivi par le joueur, les bots et les véhicules) ; le Tactical Soldier fourni est utilisé comme ennemi piéton aux côtés des robots Sentinelles.
+- **Arsenal** : fusil d'assaut AR-15 et lance-grenades LG-40 (roquettes à explosion, dégâts de zone), avec le modèle fourni converti en GLB et orienté vers l’avant.
+- **Véhicules** : 3 Stryker MGS conduisibles — approche et **E** pour monter, ZQSD pour conduire, **E** pour sortir (points cyan sur la minimap). **Clic gauche** : canon 105 mm avec tourelle lissée, caméra qui suit le viseur, obus explosifs, munitions et rechargement ; le véhicule suit le relief.
+- **Terrain et ennemis** : la map `battlefield_1_-_desert_map.glb` est le terrain jouable (texture 8K d’origine, maillage aligné et heightmap 512×512, relief suivi par le joueur, les bots et les véhicules) ; le Tactical Soldier fourni est utilisé comme ennemi piéton aux côtés des robots Sentinelles.
 - **HUD** : minimap, boussole avec distance à l'objectif, suivi des missions, sous-titres, barres de vie et munitions.
 - **Menus** : menu principal (nouvelle partie / continuer avec sauvegarde locale / options / crédits), pause, écran de mort avec retry de mission, écran de fin, et un menu **COMMANDES** détaillant les contrôles à pied et du Stryker.
 
