@@ -18,13 +18,16 @@ Action-RPG 3D en un seul fichier HTML (Three.js r128). Ouvrez `les-cendres-deldo
 - Créatures : modèles GLB animés (three.js examples) avec repli procédural automatique si le CDN est indisponible.
 - Vorgath, Seigneur-Dragon : 3 phases — corps à corps et ondes de choc, charge enflammée et souffle continu, puis pluie de météores.
 
-## Eldoria FPS
+## ASHFALL — Dernière Liaison
 
-Jeu FPS à la première personne en un seul fichier HTML : `fps-eldoria.html` (modèle du robot intégré au fichier, Three.js via CDN).
+Jeu open world solo en un seul fichier HTML : `ashfall.html` (histoire originale, modèle du robot intégré au fichier, Three.js via CDN).
 
-- **PC** : ZQSD/flèches pour marcher, souris pour viser, clic gauche pour tirer, R pour recharger, Maj pour sprinter, Espace pour sauter, Échap pour pause.
-- **Mobile** : joystick gauche, glisser à droite pour viser, boutons FEU / RECHARGE.
-- Vagues croissantes de robots d'assaut animés (poursuite, ligne de vue, attaques à distance), arme automatique avec recul, trousses de soin, score.
+- **Histoire** : 2189, la Vallée de Kestrel. Incarne Rook, dernier coursier de la Résistance : 4 missions (station relais, 3 jeux de codes, brouilleur, Titan), dialogues radio de Mara, finale.
+- **PC** : ZQSD/flèches pour marcher, souris pour viser, clic gauche pour tirer, R pour recharger, E pour interagir, 1/2, F ou molette pour changer d'arme, Maj pour sprinter, Espace pour sauter, Échap pour pause.
+- **Mobile** : joystick gauche, glisser à droite pour viser, boutons FEU / RECHARGE / ARME.
+- **Arsenal** : fusil d'assaut AR-15 et lance-grenades LG-40 (roquettes à explosion, dégâts de zone).
+- **HUD** : minimap, boussole avec distance à l'objectif, suivi des missions, sous-titres, barres de vie et munitions.
+- **Menus** : menu principal (nouvelle partie / continuer avec sauvegarde locale / options / crédits), pause, écran de mort avec retry de mission, écran de fin.
 
 ## Crédits
 
