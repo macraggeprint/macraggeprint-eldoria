@@ -20,21 +20,20 @@ Action-RPG 3D en un seul fichier HTML (Three.js r128). Ouvrez `les-cendres-deldo
 
 ## ASHFALL — Dernière Liaison
 
-Jeu open world solo en un seul fichier HTML autonome : `ashfall.html` (~54 Mo — tous les modèles et textures sont embarqués, seule Three.js est chargée via CDN). **La map battlefield_1 desert fournie est le terrain de jeu** : le joueur, les ennemis et les véhicules suivent le relief via une heightmap.
+Jeu FPS solo en un seul fichier HTML autonome : `ashfall.html` (~28 Mo — modèles et textures embarqués, seule Three.js est chargée via CDN). **La nouvelle map `abandoned_city_street_for_games.glb` remplace l’ancien désert.**
 
-- **Histoire** : 2189, la Vallée de Kestrel. Incarne Rook, dernier coursier de la Résistance : 4 missions (station relais, 3 jeux de codes, brouilleur, Titan), dialogues radio de Mara, finale.
-- **PC** : ZQSD/flèches pour marcher, souris pour viser, clic gauche pour tirer, R pour recharger, E pour interagir, 1/2, F ou molette pour changer d'arme, Maj pour sprinter, Espace pour sauter, Échap pour pause.
-- **Mobile** : joystick gauche, glisser à droite pour viser, boutons FEU / RECHARGE / ARME / E (action : codes, monter un Stryker).
-- **Bots tanks** : le Christian II MBT fourni (USDZ converti via Blender) sert d'ennemi tank — 600 PV, poursuite, tourelle vers le joueur, obus en arc ; aussi un tank bot en mission 4.
-- **Arsenal** : fusil d'assaut AR-15 et lance-grenades LG-40 (roquettes à explosion, dégâts de zone), avec le modèle fourni converti en GLB et orienté vers l’avant.
-- **Véhicules** : 3 Stryker MGS conduisibles — approche et **E** pour monter, ZQSD pour conduire, **E** pour sortir (points cyan sur la minimap). **Clic gauche** : canon 105 mm avec tourelle lissée, caméra qui suit le viseur, obus explosifs, munitions et rechargement ; le véhicule suit le relief.
-- **Terrain et ennemis** : la map `battlefield_1_-_desert_map.glb` est le terrain jouable (texture 8K d’origine, maillage aligné et heightmap 512×512, relief suivi par le joueur, les bots et les véhicules) ; le Tactical Soldier fourni est utilisé comme ennemi piéton aux côtés des robots Sentinelles.
-- **HUD** : minimap, boussole avec distance à l'objectif, suivi des missions, sous-titres, barres de vie et munitions.
-- **Menus** : menu principal (nouvelle partie / continuer avec sauvegarde locale / options / crédits), pause, écran de mort avec retry de mission, écran de fin, et un menu **COMMANDES** détaillant les contrôles à pied et du Stryker.
+- **Histoire** : 2189, la Vallée de Kestrel. Incarne Rook, dernier coursier de la Résistance : 4 missions, dialogues radio de Mara et finale.
+- **PC** : ZQSD/flèches pour marcher, souris pour viser, clic gauche pour tirer, R pour recharger, E pour interagir, 1/2, F ou molette pour changer d’arme, Maj pour sprinter, Espace pour sauter, Échap pour pause.
+- **Mobile** : joystick gauche, glisser à droite pour viser, boutons FEU / RECHARGE / ARME / E.
+- **Vue animée** : le modèle Fennec fourni est utilisé comme viewmodel à la première personne, avec 13 animations (`draw_first`, `fire`, `reload`, `inspect`, `semi_on`, etc.).
+- **Ennemis** : les soldats et robots conservent leurs animations ; le modèle `gun.glb` fourni est attaché à chaque ennemi et orienté dans sa direction de tir.
+- **Arsenal** : fusil animé et lance-grenades avec roquettes explosives.
+- **HUD** : minimap, boussole, suivi des missions, sous-titres, barres de vie et munitions.
+- **Menus** : menu principal, pause, options, commandes, crédits, écran de mort avec retry et écran de fin.
 
 ## Crédits
 
 - Modèles GLB : exemples officiels three.js r128 (Soldier, Horse, Flamingo, Parrot, Stork, RobotExpressive) — [mrdoob/three.js](https://github.com/mrdoob/three.js), licence MIT.
-- Modèles fournis par le propriétaire du dépôt : Grenade Launcher (FBX + textures Shumikha, converti en GLB), M1128 Stryker MGS (GLB), Christian II MBT (USDZ converti via Blender), battlefield_1 desert map (GLB) — convertis, optimisés et embarqués dans `ashfall.html`.
+- Modèles fournis par le propriétaire du dépôt : `abandoned_city_street_for_games.glb`, `gun.glb` et `mw_2019_fennec_vipers_gmod_mw_base.glb` — textures optimisées et assets embarqués dans `ashfall.html`.
 - Modèle FBX du héros : fourni par l'auteur du jeu.
 - Moteur : [Three.js](https://threejs.org) r128, licence MIT.
