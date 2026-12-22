@@ -700,7 +700,7 @@ function updateRockets(dt){
     currentRocket = r;
     r.life -= dt;
     const prev = r.mesh.position.clone();
-    r.vel.y -= 4*dt;
+    r.vel.y -= (r.gravity===undefined?4:r.gravity)*dt;
     const next = prev.clone().addScaledVector(r.vel,dt);
     const dir = next.clone().sub(prev);
     const dist = dir.length();
@@ -715,16 +715,26 @@ function updateRockets(dt){
         const jh = raycaster.intersectObject(jammer.group,true);
         if(jh.length){ spawnExplosion(jh[0].point); explodeAt(jh[0].point); exploded = true; }
       }
+      if(!exploded){
+        let bestD = Infinity, bestPoint = null;
+        for(const b of bots){
+          if(b.dead) continue;
+          for(const box of [b.bodyBox,b.headBox]){
+            const p = raycaster.ray.intersectBox(box,new THREE.Vector3());
+            if(p){ const d = p.distanceTo(prev); if(d<bestD){ bestD=d; bestPoint=p; } }
+          }
+        }
+        if(bestPoint && bestD<=dist+0.2){ spawnExplosion(bestPoint); explodeAt(bestPoint); exploded = true; }
+      }
       raycaster.far = 200;
     }
     if(!exploded){
+      const prox = (currentRocket && currentRocket.botProx) || 1.3;
       for(const b of bots){
-        if(!b.dead && next.distanceTo(botCenter(b))<1.3){
-          spawnExplosion(next); explodeAt(next); exploded = true; break;
-        }
+        if(!b.dead && next.distanceTo(botCenter(b))<prox){ spawnExplosion(next); explodeAt(next); exploded = true; break; }
       }
     }
-    if(exploded || r.life<=0 || next.y<0){
+    if(exploded || r.life<=0 || next.y<heightAt(next.x,next.z)){
       if(!exploded){ spawnExplosion(next); explodeAt(next); }
       scene.remove(r.mesh);
       rockets.splice(i,1);
@@ -862,10 +872,10 @@ function playBotAnim(bot,name,fade=0.25,once=false){
 function updateBotBoxes(bot){
   const p = bot.obj.position;
   const s = bot.isBoss?1.7:1;
-  bot.bodyBox.min.set(p.x-0.45*s,0.15,p.z-0.45*s);
-  bot.bodyBox.max.set(p.x+0.45*s,1.45*s,p.z+0.45*s);
-  bot.headBox.min.set(p.x-0.2*s,1.45*s,p.z-0.2*s);
-  bot.headBox.max.set(p.x+0.2*s,1.95*s,p.z+0.2*s);
+  bot.bodyBox.min.set(p.x-0.45*s,p.y+0.15,p.z-0.45*s);
+  bot.bodyBox.max.set(p.x+0.45*s,p.y+1.45*s,p.z+0.45*s);
+  bot.headBox.min.set(p.x-0.2*s,p.y+1.45*s,p.z-0.2*s);
+  bot.headBox.max.set(p.x+0.2*s,p.y+1.95*s,p.z+0.2*s);
 }
 function botCenter(b){ const c = b.obj.position.clone(); c.y += 1; return c; }
 function damageBot(bot,dmg,headshot){
@@ -1145,7 +1155,7 @@ function currentInteraction(){
 }
 function enterVehicle(v){
   state.driving = v;
-  state.turretAim = v.heading;
+  state.turretAim = 0;
   state.tankCooldown = 0;
   firing = false;
   weaponRoot.visible = false;
@@ -1173,13 +1183,14 @@ function startTankReload(){
 function fireTank(v){
   if(state.tankShells<=0){ startTankReload(); return; }
   state.tankShells--; state.tankCooldown = 2.2;
-  const dir = new THREE.Vector3(Math.sin(state.turretAim),0.03,Math.cos(state.turretAim)).normalize();
+  const aim = v.heading + state.turretAim;
+  const dir = new THREE.Vector3(Math.sin(aim),0.01,Math.cos(aim)).normalize();
   const from = v.obj.position.clone(); from.y += 2.4;
   from.x += dir.x*3; from.z += dir.z*3;
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.12,8,8),new THREE.MeshStandardMaterial({color:0x33383f,roughness:0.5,metalness:0.6}));
   mesh.position.copy(from);
   scene.add(mesh);
-  rockets.push({mesh,vel:dir.multiplyScalar(45),life:4,radius:10,dmg:320});
+  rockets.push({mesh,vel:dir.multiplyScalar(60),life:4,radius:10,dmg:320,gravity:0,botProx:2.5});
   spawnSpark(from,0xffc060,6);
   sfx.launcher();
   if(state.tankShells===0) setTimeout(startTankReload,400);
@@ -1210,9 +1221,13 @@ function updateDriving(dt){
     v.obj.position.x = nx; v.obj.position.z = nz;
   }else v.speed = 0;
   v.obj.rotation.y = v.heading;
-  if(v.turret && v.turretBase){
-    _q.setFromAxisAngle(_Y, state.turretAim - v.heading);
-    v.turret.quaternion.copy(_q).multiply(v.turretBase);
+  if(v.turret && v.turretBase && v.turret.parent){
+    v.obj.updateMatrixWorld(true);
+    const pq = new THREE.Quaternion();
+    v.turret.parent.getWorldQuaternion(pq);
+    const inv = pq.clone().invert();
+    const qDelta = new THREE.Quaternion().setFromAxisAngle(_Y, state.turretAim);
+    v.turret.quaternion.copy(inv.multiply(qDelta).multiply(pq).multiply(v.turretBase));
   }
   v.obj.position.y = heightAt(v.obj.position.x,v.obj.position.z);
   updateVehicleCollider(v);
@@ -1675,7 +1690,7 @@ function showCredits(){
 function showControls(){
   $('overlaybox').innerHTML = `
     <h1 style="font-size:28px">COMMANDES</h1>
-    <p><b>PC — À pied</b><br>ZQSD/flèches : marcher · Souris : viser · Clic gauche : tirer<br>R : recharger · 1/2, F ou molette : changer d'arme<br>Maj : sprinter · Espace : sauter · Échap : pause</p>
+    <p><b>PC — À pied</b><br>ZQSD/flèches : marcher · Souris : viser · Clic gauche : tirer<br>R : recharger · <b>1</b> : fusil · <b>G</b> : lance-grenades · F/molette : alterner<br>Maj : sprinter · Espace : sauter · Échap : pause</p>
     <p><b>PC — Stryker</b><br>Approche d'un Stryker (points cyan sur la minimap) puis <b>E</b> pour monter<br><b>Z</b> accélérer · <b>S</b> freiner/reculer · <b>Q/D</b> tourner · <b>E</b> pour descendre<br><b>Clic gauche</b> : tirer le canon 105 mm · <b>Souris</b> : orienter la tourelle<br>La caméra suit automatiquement le véhicule.</p>
     <p><b>Autre</b><br><b>E</b> : ramasser un jeu de codes.<br>Mobile : joystick + glisser pour viser, boutons FEU / RECHARGE / ARME / E.</p>
     <div class="menu"><button id="controlsback">RETOUR</button></div>`;
@@ -1714,6 +1729,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Digit1') switchWeapon('rifle');
   if(e.code==='Digit2') switchWeapon('launcher');
   if(e.code==='KeyF') switchWeapon();
+  if(e.code==='KeyG') switchWeapon('launcher');
   if(e.code==='Escape' && state.mode==='playing' && isTouch) showPause();
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
 });
