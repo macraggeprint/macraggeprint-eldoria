@@ -18,8 +18,16 @@ Action-RPG 3D en un seul fichier HTML (Three.js r128). Ouvrez `les-cendres-deldo
 - Créatures : modèles GLB animés (three.js examples) avec repli procédural automatique si le CDN est indisponible.
 - Vorgath, Seigneur-Dragon : 3 phases — corps à corps et ondes de choc, charge enflammée et souffle continu, puis pluie de météores.
 
+## Eldoria FPS
+
+Jeu FPS à la première personne en un seul fichier HTML : `fps-eldoria.html` (modèle du robot intégré au fichier, Three.js via CDN).
+
+- **PC** : ZQSD/flèches pour marcher, souris pour viser, clic gauche pour tirer, R pour recharger, Maj pour sprinter, Espace pour sauter, Échap pour pause.
+- **Mobile** : joystick gauche, glisser à droite pour viser, boutons FEU / RECHARGE.
+- Vagues croissantes de robots d'assaut animés (poursuite, ligne de vue, attaques à distance), arme automatique avec recul, trousses de soin, score.
+
 ## Crédits
 
-- Modèles GLB : exemples officiels three.js r128 (Soldier, Horse, Flamingo, Parrot, Stork) — [mrdoob/three.js](https://github.com/mrdoob/three.js), licence MIT.
+- Modèles GLB : exemples officiels three.js r128 (Soldier, Horse, Flamingo, Parrot, Stork, RobotExpressive) — [mrdoob/three.js](https://github.com/mrdoob/three.js), licence MIT.
 - Modèle FBX du héros : fourni par l'auteur du jeu.
 - Moteur : [Three.js](https://threejs.org) r128, licence MIT.
