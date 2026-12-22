@@ -26,7 +26,7 @@ Jeu open world solo en un seul fichier HTML autonome : `ashfall.html` (~33 Mo �
 - **PC** : ZQSD/flèches pour marcher, souris pour viser, clic gauche pour tirer, R pour recharger, E pour interagir, 1/2, F ou molette pour changer d'arme, Maj pour sprinter, Espace pour sauter, Échap pour pause.
 - **Mobile** : joystick gauche, glisser à droite pour viser, boutons FEU / RECHARGE / ARME / E (action : codes, monter un Stryker).
 - **Arsenal** : fusil d'assaut AR-15 et lance-grenades LG-40 (roquettes à explosion, dégâts de zone), avec le modèle FBX fourni pour le lance-grenades.
-- **Véhicules** : 3 Stryker MGS conduisibles — approche et **E** pour monter, ZQSD pour conduire, **E** pour sortir (points cyan sur la minimap).
+- **Véhicules** : 3 Stryker MGS conduisibles — approche et **E** pour monter, ZQSD pour conduire, **E** pour sortir (points cyan sur la minimap). **Clic gauche** : canon 105 mm avec tourelle orientable à la souris, obus explosifs, munitions et rechargement.
 - **Terrain et ennemis** : le terrain Field (extrait de `Field(free).blend` via Blender) est jouable (relief et collines) ; le Tactical Soldier fourni est utilisé comme ennemi piéton aux côtés des robots Sentinelles.
 - **HUD** : minimap, boussole avec distance à l'objectif, suivi des missions, sous-titres, barres de vie et munitions.
 - **Menus** : menu principal (nouvelle partie / continuer avec sauvegarde locale / options / crédits), pause, écran de mort avec retry de mission, écran de fin, et un menu **COMMANDES** détaillant les contrôles à pied et du Stryker.
@@ -34,6 +34,6 @@ Jeu open world solo en un seul fichier HTML autonome : `ashfall.html` (~33 Mo �
 ## Crédits
 
 - Modèles GLB : exemples officiels three.js r128 (Soldier, Horse, Flamingo, Parrot, Stork, RobotExpressive) — [mrdoob/three.js](https://github.com/mrdoob/three.js), licence MIT.
-- Modèles fournis par le propriétaire du dépôt : Grenade Launcher (FBX + textures Shumikha), M1128 Stryker MGS (GLB), Tactical Soldier (OBJ), Field (free) (BLEND — objet Ground exporté via Blender) — convertis, optimisés et embarqués dans `ashfall.html`.
+- Modèles fournis par le propriétaire du dépôt : Grenade Launcher (FBX + textures Shumikha, converti en GLB), M1128 Stryker MGS (GLB), Field (free) (BLEND — objet Ground exporté via Blender) — convertis, optimisés et embarqués dans `ashfall.html`.
 - Modèle FBX du héros : fourni par l'auteur du jeu.
 - Moteur : [Three.js](https://threejs.org) r128, licence MIT.
